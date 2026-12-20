@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Space Doodles</title>
+<meta name="claude:search" content="A touch-friendly drawing app for kids with big buttons, adjustable brush sizes and stylus pressure. Children paint with brush, crayon, rainbow and sparkle tools, fill areas, and place stamps of planets, moons, animals, balls, monsters and faces that can wear silly or monster faces. Drawings save to a gallery and open again, with playful sounds. Similar to Tux Paint or a kids' paint program, styled like a night sky.">
+<meta name="theme-color" content="#0b1433">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--pan:#18235a;--pan2:#222f6e;--ink:#eef1ff;--mut:#aab4e6;--acc:#ffd23f;--out:#1b1f3b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;overflow:hidden}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.4 'Baloo 2',system-ui,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;font-weight:600;color:inherit;background:var(--pan);border:0;border-radius:14px;min-width:44px;min-height:44px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.35}
+button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:6px;padding:6px 8px}
+h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;font-weight:800;line-height:1;white-space:nowrap}
+h1 svg{width:30px;height:30px;flex:none}
+#save{background:var(--acc);color:var(--out);padding:0 14px}
+@media(max-width:420px){h1 span{display:none}}
+</style>
+<header>
+  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="17" rx="15" ry="5" fill="none" stroke="#ffd23f" stroke-width="2.5" transform="rotate(-18 16 17)"/><circle cx="16" cy="16" r="8.5" fill="#ff8c5a" stroke="#1b1f3b" stroke-width="1.5"/><circle cx="13" cy="15" r="1.4" fill="#1b1f3b"/><circle cx="19" cy="15" r="1.4" fill="#1b1f3b"/><path d="M13 18.5q3 2.5 6 0" fill="none" stroke="#1b1f3b" stroke-width="1.5" stroke-linecap="round"/></svg><span>Space Doodles</span></h1>
+  <button id="undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
+  <button id="redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
+  <button id="new" aria-label="New picture"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10v7M8.5 13.5h7"/></svg></button>
+  <button id="gal" aria-label="My drawings and settings"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg></button>
+  <button id="save"><svg viewBox="0 0 24 24"><path d="M12 3v11M7.5 9.5L12 14l4.5-4.5"/><path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></svg>Save</button>
+</header>
+
+<style>
+#stage{flex:1;position:relative;overflow:hidden;margin:0 8px;border-radius:18px;background:#fff;touch-action:none;box-shadow:0 0 0 3px #2a3a85}
+#stage canvas{position:absolute;left:0;top:0;touch-action:none}
+</style>
+<main id="stage"><canvas id="paper" width="1" height="1"></canvas><canvas id="over" width="1" height="1" aria-label="Drawing paper"></canvas></main>
+
+<style>
+.dock{display:grid;gap:7px;padding:8px 8px 10px}
+.row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px}
+.row::-webkit-scrollbar{display:none}
+#tools{overflow:visible;gap:5px}
+.tool{flex:1 1 0;flex-direction:column;gap:0;min-width:0;min-height:58px;padding:4px 0;font-size:min(13px,3.2vw);line-height:1.1;overflow:hidden}
+.tool[aria-pressed=true]{background:var(--acc);color:var(--out)}
+#colors{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;padding:3px}
+.sw{height:38px;min-height:38px;min-width:0;padding:0;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(0,0,0,.28)}
+.sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--acc)}
+.pick{position:relative;overflow:hidden;background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red);display:grid;place-items:center;font-weight:800;color:#fff;text-shadow:0 1px 2px #000}
+.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#cats{gap:5px;padding-bottom:0}
+.cat{flex:none;min-height:36px;padding:0 12px;border-radius:999px;font-size:14px;background:var(--pan)}
+.cat[aria-pressed=true]{background:#fff;color:var(--out)}
+.stp{flex:0 0 64px;height:64px;padding:0;background:var(--pan2)}
+.stp canvas{width:56px;height:56px}
+.fc{flex:0 0 54px;height:54px;padding:0;background:var(--pan2)}
+.fc canvas{width:46px;height:46px}
+.stp[aria-pressed=true],.fc[aria-pressed=true]{background:var(--acc)}
+.sizer{display:flex;align-items:center;gap:10px;padding:0 4px}
+.sizer span{font-size:14px;color:var(--mut);width:40px}
+input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
+#dot{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:12px;background:#fff;overflow:hidden}
+#dot i{display:block;border-radius:50%}
+</style>
+<section class="dock">
+  <div class="row" id="tools" role="toolbar" aria-label="Tools"></div>
+  <div id="colors" aria-label="Colors"></div>
+  <div class="row" id="cats" aria-label="Stamp groups" hidden></div>
+  <div class="row" id="stamps" aria-label="Stamps" hidden></div>
+  <div class="row" id="faces" aria-label="Faces" hidden></div>
+  <div class="sizer"><span id="szl">Size</span><input type="range" id="sz" min="2" max="70" value="14" aria-label="Size"><div id="dot"><i></i></div></div>
+</section>
+
+<style>
+.ov{position:fixed;inset:0;z-index:5;display:grid;place-items:end center;background:rgba(4,8,28,.72)}
+.sheet{width:min(100%,680px);max-height:88dvh;overflow:auto;background:var(--pan);border-radius:22px 22px 0 0;padding:16px 16px 22px}
+.sheet h2{margin:0 0 10px;font-size:26px;line-height:1.1;font-weight:800}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.bar button{flex:1 1 140px}
+.pri{background:var(--acc);color:var(--out)}
+.ghost{background:var(--pan2)}
+#nm{width:100%;font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid #34449a;background:#0f1846;color:var(--ink);-webkit-user-select:text;user-select:text}
+#svst,#gnote{color:var(--mut);font-size:14px;min-height:20px;margin:8px 0 0}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.opts button{flex:1 1 130px;background:var(--pan2);font-size:15px}
+#glist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.card{background:var(--pan2);border-radius:16px;padding:8px;display:grid;gap:6px}
+.card img{width:100%;height:120px;object-fit:contain;background:#fff;border-radius:10px}
+.card p{margin:0;font-size:15px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card div{display:flex;gap:6px}
+.card button{flex:1;font-size:14px;padding:0 6px}
+.card .del{background:#3a2350}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9;background:var(--acc);color:var(--out);font-weight:800;padding:10px 18px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:90vw;text-align:center}
+</style>
+<div class="ov" id="svov" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="svh">
+    <h2 id="svh">Save this drawing</h2>
+    <input id="nm" maxlength="60" aria-label="Drawing name" autocomplete="off">
+    <div class="bar">
+      <button id="sv" class="pri">Save</button>
+      <button id="svnew" class="ghost" hidden>Save as new</button>
+      <button id="dlb" class="ghost">Download picture</button>
+      <button id="shb" class="ghost" hidden>Share</button>
+      <button id="svx" class="ghost">Cancel</button>
+    </div>
+    <p id="svst" aria-live="polite"></p>
+  </div>
+</div>
+<div class="ov" id="gov" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="gh">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><h2 id="gh" style="margin:0 auto 0 0">My drawings</h2><button id="gx" class="ghost">Close</button></div>
+    <div class="opts">
+      <button id="snd" aria-pressed="true">Sounds: on</button>
+      <button id="fing" aria-pressed="true">Finger drawing: on</button>
+      <button id="inst" hidden>Install app</button>
+    </div>
+    <div id="glist"></div>
+    <p id="gnote" aria-live="polite"></p>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+
+<script src="stamps.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const {CATS,FACES,ST,drawStamp,drawThumb,starPath}=window.SD_STAMPS;
+const paper=$('paper'),over=$('over'),stage=$('stage');
+const ctx=paper.getContext('2d',{willReadFrequently:true}),octx=over.getContext('2d');
+const DPR=Math.min(window.devicePixelRatio||1,2);
+const inClaude=!!(window.claude&&window.claude.use);
+const COLORS=['#1b1f3b','#ffffff','#9aa3b5','#e8452c','#ff8c1a','#ffd23f','#8bd346','#2e9e5b','#2ec4b6','#4aa8ff','#3557d6','#8e5bd9','#ff6fae','#8b5a3c'];
+const SV='<svg viewBox="0 0 24 24">';
+const TOOLS=[
+ ['brush','Brush','<path d="M4 20c3 0 5-1.5 5-4l9.5-11.5 2 2L9 16c-2.5 0-5 1.5-5 4z"/>'],
+ ['crayon','Crayon','<path d="M5 19l1-4L16 5l3 3L9 18z"/><path d="M14 7l3 3"/>'],
+ ['rainbow','Rainbow','<path d="M2 18a10 10 0 0120 0"/><path d="M6 18a6 6 0 0112 0"/><path d="M10 18a2 2 0 014 0"/>'],
+ ['sparkle','Sparkle','<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>'],
+ ['eraser','Eraser','<path d="M4 15l8-8 6 6-5 5H7z"/><path d="M10 20h10"/>'],
+ ['fill','Fill','<path d="M4 11l6-6 7 7-6 6z"/><path d="M19.5 14c0 2 1.5 3 1.5 4.3a1.5 1.5 0 01-3 0c0-1.3 1.5-2.3 1.5-4.3z"/>'],
+ ['stamp','Stamps','<circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10.5" ry="3.6" transform="rotate(-20 12 12)"/>']
+];
+const lget=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lset=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
+const S={tool:'brush',color:'#3557d6',size:14,ssize:50,cat:'planets',stamp:'earth',face:'happy',fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
+let undo=[],redo=[],dirty=false,stT=0;
+const soon=()=>{clearTimeout(stT);stT=setTimeout(()=>stash(),1200)};
+
+/* ---------- sounds (made with Web Audio, no files) ---------- */
+let AC=null;
+function ac(){if(!S.sound)return null;try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}}
+function env(a,g,t,peak,dur){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+dur)}
+const SFX={
+ boing(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),l=a.createOscillator(),lg=a.createGain(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(520,t);o.frequency.exponentialRampToValueAtTime(170,t+.45);l.frequency.value=24;lg.gain.value=45;l.connect(lg).connect(o.frequency);env(a,g,t,.32,.5);o.connect(g).connect(a.destination);o.start(t);l.start(t);o.stop(t+.52);l.stop(t+.52)},
+ bloop(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(260,t);o.frequency.exponentialRampToValueAtTime(900,t+.16);env(a,g,t,.28,.22);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.24)},
+ chime(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),g=a.createGain(),n=[1047,1175,1319,1568,1760,2093];o.type='triangle';o.frequency.value=n[Math.random()*n.length|0];env(a,g,t,.07,.3);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.32)},
+ raspberry(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),am=a.createOscillator(),amg=a.createGain(),mid=a.createGain(),f=a.createBiquadFilter(),g=a.createGain();
+  o.type='sawtooth';o.frequency.setValueAtTime(110,t);o.frequency.linearRampToValueAtTime(80,t+.4);am.type='square';am.frequency.value=31;amg.gain.value=.5;mid.gain.value=.5;am.connect(amg).connect(mid.gain);
+  f.type='lowpass';f.frequency.value=1100;env(a,g,t,.35,.42);o.connect(mid).connect(f).connect(g).connect(a.destination);o.start(t);am.start(t);o.stop(t+.45);am.stop(t+.45)},
+ sq:null,
+ squeakStart(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),l=a.createOscillator(),lg=a.createGain(),f=a.createBiquadFilter(),g=a.createGain();
+  o.type='triangle';o.frequency.value=700;l.frequency.value=13;lg.gain.value=90;l.connect(lg).connect(o.frequency);f.type='bandpass';f.frequency.value=1200;f.Q.value=2;g.gain.value=0;
+  o.connect(f).connect(g).connect(a.destination);o.start(t);l.start(t);this.sq={o,l,g,f}},
+ squeak(speed){const q=this.sq;if(!q||!AC)return;const t=AC.currentTime,s=Math.min(speed,3);q.o.frequency.setTargetAtTime(560+s*380,t,.03);q.f.frequency.setTargetAtTime(900+s*500,t,.05);q.g.gain.setTargetAtTime(s>.08?.16:0,t,.04)},
+ squeakStop(){const q=this.sq;if(!q||!AC)return;const t=AC.currentTime;q.g.gain.setTargetAtTime(0,t,.03);q.o.stop(t+.2);q.l.stop(t+.2);this.sq=null}
+};
+
+/* ---------- canvas setup ---------- */
+function fit(){
+ const r=stage.getBoundingClientRect(),w=Math.ceil(r.width*DPR),h=Math.ceil(r.height*DPR);
+ if(w<2||h<2||(paper.width>=w&&paper.height>=h))return;
+ const nw=Math.max(w,paper.width),nh=Math.max(h,paper.height);
+ const old=document.createElement('canvas');old.width=paper.width;old.height=paper.height;old.getContext('2d').drawImage(paper,0,0);
+ paper.width=over.width=nw;paper.height=over.height=nh;
+ for(const c of[paper,over]){c.style.width=nw/DPR+'px';c.style.height=nh/DPR+'px'}
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,nw,nh);ctx.drawImage(old,0,0);
+}
+const ro=new ResizeObserver(fit);ro.observe(stage);
+
+function pushUndo(){try{undo.push(ctx.getImageData(0,0,paper.width,paper.height))}catch(e){}if(undo.length>8)undo.shift();redo=[];dirty=true;soon();btns()}
+function swap(from,to){if(!from.length)return;try{to.push(ctx.getImageData(0,0,paper.width,paper.height))}catch(e){}ctx.fillStyle='#fff';ctx.fillRect(0,0,paper.width,paper.height);ctx.putImageData(from.pop(),0,0);dirty=true;soon();btns()}
+function btns(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length}
+$('undo').onclick=()=>swap(undo,redo);
+$('redo').onclick=()=>swap(redo,undo);
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();swap(undo,redo)}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();swap(redo,undo)}});
+
+/* ---------- painting ---------- */
+let act=null,last=null,hue=0,acc=0,lastT=0,lastChime=0;
+function pt(e){const r=over.getBoundingClientRect(),pen=e.pointerType==='pen';return{x:(e.clientX-r.left)*DPR,y:(e.clientY-r.top)*DPR,pr:pen&&e.pressure>0?e.pressure:.5}}
+const wid=p=>Math.max(1,S.size*DPR*(.25+p.pr*1.5));
+function rgb(h){const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255]}
+function sparkStar(p){const s=p.w*(.4+Math.random()*.5),a=Math.random()*6.283,d=Math.random()*p.w*.7,x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d;
+ starPath(ctx,x,y,s,s*.42,Math.random()<.5?4:5);ctx.fillStyle=Math.random()<.45?S.color:`hsl(${Math.random()*360|0} 95% 62%)`;ctx.fill();
+ ctx.beginPath();ctx.arc(x,y,s*.18,0,7);ctx.fillStyle='#fff';ctx.fill();
+ const now=performance.now();if(now-lastChime>110){lastChime=now;SFX.chime()}}
+function seg(a,b){
+ const t=S.tool,d=Math.hypot(b.x-a.x,b.y-a.y);
+ if(t==='brush'||t==='eraser'||t==='rainbow'){
+  let col=t==='eraser'?'#fff':S.color;
+  if(t==='rainbow'){hue=(hue+d*.7/DPR)%360;col=`hsl(${hue|0} 92% 55%)`}
+  ctx.strokeStyle=col;ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=(a.w+b.w)/2;
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x+(d?0:.01),b.y);ctx.stroke();
+ }else if(t==='crayon'){
+  const n=Math.max(1,Math.ceil(d/(1.5*DPR)));ctx.fillStyle=S.color;
+  for(let i=d?1:0;i<=n;i++){const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n,w=a.w+(b.w-a.w)*i/n,m=Math.ceil(w/DPR/1.5)+4;
+   for(let k=0;k<m;k++){const g=Math.random()*6.283,rr=Math.sqrt(Math.random())*w/2,s=(1+Math.random()*1.8)*DPR;ctx.globalAlpha=.3+Math.random()*.45;ctx.fillRect(x+Math.cos(g)*rr,y+Math.sin(g)*rr,s,s)}}
+  ctx.globalAlpha=1;
+ }else if(t==='sparkle'){
+  if(!d){sparkStar(b);return}
+  acc+=d;const sp=Math.max(8*DPR,b.w*.8);while(acc>=sp){acc-=sp;sparkStar(b)}
+ }
+}
+function ghost(p){octx.clearRect(0,0,over.width,over.height);if(!p)return;
+ if(S.tool==='stamp'){octx.globalAlpha=act===null?.45:.9;drawStamp(octx,S.stamp,p.x,p.y,S.ssize*DPR,S.face);octx.globalAlpha=1;return}
+ octx.beginPath();octx.arc(p.x,p.y,wid(p)/2,0,7);octx.lineWidth=1.5*DPR;octx.strokeStyle='rgba(27,31,59,.6)';octx.stroke()}
+
+over.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='pen'&&!S.penSeen){S.penSeen=true;S.fingers=false;fingUI();toast('Pen found! Fingers won\'t draw now (change it in My drawings)')}
+ if(e.pointerType==='touch'&&S.penSeen&&!S.fingers)return;
+ if(act!==null)return;
+ e.preventDefault();act=e.pointerId;try{over.setPointerCapture(e.pointerId)}catch(_){}
+ const p=pt(e);last=p;lastT=e.timeStamp;
+ if(S.tool==='stamp'){ghost(p);return}
+ if(S.tool==='fill')return;
+ octx.clearRect(0,0,over.width,over.height);
+ if(S.tool==='eraser'){SFX.raspberry();SFX.squeakStart()}
+ pushUndo();p.w=wid(p);acc=0;seg(p,p);
+});
+over.addEventListener('pointermove',e=>{
+ if(act===null){if(e.pointerType==='pen'||e.pointerType==='mouse')ghost(S.tool==='fill'?null:pt(e));return}
+ if(e.pointerId!==act)return;
+ let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];
+ const before=last;
+ for(const ev of evs){const p=pt(ev);
+  if(S.tool==='stamp'||S.tool==='fill'){last=p;continue}
+  p.w=wid(p);seg(last,p);last=p}
+ if(S.tool==='stamp')ghost(last);
+ if(S.tool==='eraser'&&before){const dt=Math.max(1,e.timeStamp-lastT);SFX.squeak(Math.hypot(last.x-before.x,last.y-before.y)/DPR/dt)}
+ lastT=e.timeStamp;
+});
+function end(e){
+ if(e.pointerId!==act)return;act=null;
+ if(S.tool==='eraser')SFX.squeakStop();
+ if(e.type==='pointerup'&&last){
+  if(S.tool==='stamp'){pushUndo();drawStamp(ctx,S.stamp,last.x,last.y,S.ssize*DPR,S.face);SFX.boing()}
+  else if(S.tool==='fill'){pushUndo();if(flood(last.x,last.y,S.color))SFX.bloop();else{undo.pop();btns()}}
+ }
+ last=null;octx.clearRect(0,0,over.width,over.height);soon();
+}
+over.addEventListener('pointerup',end);
+over.addEventListener('pointercancel',end);
+over.addEventListener('pointerleave',()=>{if(act===null)octx.clearRect(0,0,over.width,over.height)});
+
+function flood(fx,fy,hex){
+ const x=Math.floor(fx),y=Math.floor(fy),w=paper.width,h=paper.height;
+ if(x<0||y<0||x>=w||y>=h)return false;
+ const img=ctx.getImageData(0,0,w,h),d=img.data,[R,G,B]=rgb(hex),i0=(y*w+x)*4,r0=d[i0],g0=d[i0+1],b0=d[i0+2];
+ if(Math.abs(r0-R)+Math.abs(g0-G)+Math.abs(b0-B)<10)return false;
+ const T=120,seen=new Uint8Array(w*h),diff=j=>{const k=j*4;return Math.abs(d[k]-r0)+Math.abs(d[k+1]-g0)+Math.abs(d[k+2]-b0)};
+ const ok=j=>!seen[j]&&diff(j)<=T,st=[y*w+x];
+ while(st.length){const j=st.pop();if(!ok(j))continue;const row=j-j%w;let l=j,r=j;while(l>row&&ok(l-1))l--;while(r<row+w-1&&ok(r+1))r++;
+  let up=false,dn=false;
+  for(let q=l;q<=r;q++){seen[q]=1;
+   if(q>=w){const u=ok(q-w);if(u&&!up)st.push(q-w);up=u}
+   if(q<w*h-w){const v=ok(q+w);if(v&&!dn)st.push(q+w);dn=v}}}
+ for(let j=0;j<w*h;j++){if(seen[j]===1){for(const n of[j-1,j+1,j-w,j+w])if(n>=0&&n<w*h&&!seen[n]&&diff(n)<=T*2.6)seen[n]=2}}
+ for(let j=0;j<w*h;j++)if(seen[j]){const k=j*4;d[k]=R;d[k+1]=G;d[k+2]=B;d[k+3]=255}
+ ctx.putImageData(img,0,0);return true;
+}
+
+/* ---------- UI ---------- */
+const tools=$('tools'),colors=$('colors'),cats=$('cats'),stamps=$('stamps'),faces=$('faces');
+tools.innerHTML=TOOLS.map(([id,l,p])=>`<button class="tool" data-t="${id}" aria-pressed="false">${SV}${p}</svg>${l}</button>`).join('');
+tools.onclick=e=>{const b=e.target.closest('.tool');if(b)setTool(b.dataset.t)};
+colors.innerHTML=COLORS.map(c=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="Color ${c}" aria-pressed="false"></button>`).join('')+'<label class="sw pick" aria-label="Pick any color">+<input type="color" id="cpick" value="#ff6fae"></label>';
+colors.onclick=e=>{const b=e.target.closest('.sw[data-c]');if(b)setColor(b.dataset.c)};
+$('cpick').addEventListener('input',e=>setColor(e.target.value));
+cats.innerHTML=CATS.map(([k,l])=>`<button class="cat" data-k="${k}" aria-pressed="false">${l}</button>`).join('');
+cats.onclick=e=>{const b=e.target.closest('.cat');if(!b)return;S.cat=b.dataset.k;press(cats,'k',S.cat);const first=Object.values(ST).find(s=>s.cat===S.cat);if(ST[S.stamp].cat!==S.cat&&first)S.stamp=first.id;buildStamps();thumbsF();dot()};
+faces.innerHTML=FACES.map(([k,l])=>`<button class="fc" data-f="${k}" aria-label="${l}" aria-pressed="false"><canvas></canvas></button>`).join('');
+stamps.onclick=e=>{const b=e.target.closest('.stp');if(!b)return;S.stamp=b.dataset.s;press(stamps,'s',S.stamp);thumbsF();dot()};
+faces.onclick=e=>{const b=e.target.closest('.fc');if(!b)return;S.face=b.dataset.f;press(faces,'f',S.face);thumbsS();dot()};
+function press(root,key,val){for(const b of root.children)if(b.dataset[key]!==undefined)b.setAttribute('aria-pressed',b.dataset[key]===val)}
+function buildStamps(){stamps.innerHTML=Object.values(ST).filter(s=>s.cat===S.cat).map(s=>`<button class="stp" data-s="${s.id}" aria-label="${s.label}" aria-pressed="${s.id===S.stamp}"><canvas></canvas></button>`).join('');stamps.scrollLeft=0;thumbsS()}
+function thumbsS(){for(const b of stamps.children)drawThumb(b.firstChild,b.dataset.s,S.face,56)}
+function thumbsF(){for(const b of faces.children)drawThumb(b.firstChild,S.stamp,b.dataset.f,46)}
+function setColor(c){S.color=c;press(colors,'c',c);if(S.tool==='eraser'||S.tool==='stamp')setTool('brush');dot()}
+function setTool(t){
+ S.tool=t;press(tools,'t',t);const st=t==='stamp';
+ colors.hidden=st;cats.hidden=stamps.hidden=faces.hidden=!st;
+ const sz=$('sz');if(st){sz.min=14;sz.max=150;sz.value=S.ssize}else{sz.min=2;sz.max=70;sz.value=S.size}
+ $('szl').textContent=st?'Stamp':'Size';dot();
+}
+$('sz').addEventListener('input',e=>{const v=+e.target.value;if(S.tool==='stamp')S.ssize=v;else S.size=v;dot()});
+function dot(){const el=$('dot');
+ if(S.tool==='stamp'){el.innerHTML='';const cv=document.createElement('canvas');cv.style.width=cv.style.height='42px';el.appendChild(cv);drawThumb(cv,S.stamp,S.face,42);cv.style.transform=`scale(${.35+.65*(S.ssize-14)/136})`;return}
+ const s=Math.min(42,Math.max(3,S.size));el.innerHTML=`<i style="width:${s}px;height:${s}px;background:${S.tool==='eraser'?'#fff;box-shadow:inset 0 0 0 2px #9aa3b5':S.tool==='rainbow'?'conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red)':S.color}"></i>`}
+function fingUI(){const b=$('fing');b.textContent='Finger drawing: '+(S.fingers?'on':'off');b.setAttribute('aria-pressed',S.fingers)}
+$('fing').onclick=()=>{S.fingers=!S.fingers;fingUI()};
+function sndUI(){const b=$('snd');b.textContent='Sounds: '+(S.sound?'on':'off');b.setAttribute('aria-pressed',S.sound)}
+$('snd').onclick=()=>{S.sound=!S.sound;lset('spacedoodles.sound',S.sound?'on':'off');sndUI();if(S.sound)SFX.boing()};
+
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)}
+
+$('new').onclick=()=>{pushUndo();ctx.fillStyle='#fff';ctx.fillRect(0,0,paper.width,paper.height);S.cur=null;toast('Fresh paper! Undo brings the old one back')};
+
+/* ---------- storage: on-device (IndexedDB) by default; Claude cloud inside Claude ---------- */
+const DBN='spacedoodles';let idbP=null;
+function idbOpen(){if(!idbP)idbP=new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('no idb'));const q=indexedDB.open(DBN,1);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains('drawings'))d.createObjectStore('drawings',{keyPath:'id'});if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta')};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});return idbP}
+function idb(store,mode,op){return idbOpen().then(d=>new Promise((res,rej)=>{const t=d.transaction(store,mode),r=op(t.objectStore(store));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}))}
+const use=n=>{try{return inClaude?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
+let DB=null,AS=null,DL=null,mode='idb',items=[],urls=[];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const toBlob=()=>new Promise(r=>paper.toBlob(r,'image/png'));
+function dataBlob(u){const[h,b]=u.split(',');const bin=atob(b),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:(h.match(/:(.*?);/)||[])[1]||'image/png'})}
+const ready=(inClaude?Promise.all([use('db'),use('assets'),use('downloads')]):Promise.resolve([null,null,null])).then(async([a,b,c])=>{
+ DB=a;AS=b;DL=c;mode=a&&b?'cloud':'idb';
+ if(mode==='idb')await migrate();
+ listen();
+});
+async function migrate(){const old=lget('spacedoodles.gallery');if(!old)return;try{for(const it of JSON.parse(old))await idb('drawings','readwrite',s=>s.put({id:it.id,name:it.name,at:it.at,blob:dataBlob(it.src)}));localStorage.removeItem('spacedoodles.gallery')}catch(e){}}
+async function listen(){
+ if(mode==='cloud'){
+  const tm=setTimeout(()=>{if(!items.length)$('gnote').textContent='Still looking for your saved drawings…'},10000);
+  try{DB.collection('drawings').orderBy('at','desc').onSnapshot(s=>{clearTimeout(tm);items=s.docs.map(d=>{const v=d.data();return{id:d.id,name:v.name,at:v.at,img:v.img,src:'/_blob/'+v.img}});renderGal()},()=>{clearTimeout(tm);$('gnote').textContent="Couldn't load saved drawings right now."})}
+  catch(e){clearTimeout(tm);mode='idb';loadIdb()}
+ }else loadIdb();
+}
+async function loadIdb(){
+ try{const all=await idb('drawings','readonly',s=>s.getAll());urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
+  items=(all||[]).sort((a,b)=>b.at-a.at).map(it=>{const u=URL.createObjectURL(it.blob);urls.push(u);return{id:it.id,name:it.name,at:it.at,src:u}});renderGal()}
+ catch(e){items=[];renderGal();$('gnote').textContent="This browser won't let the app keep drawings. Use Download to keep a copy."}
+}
+function renderGal(){
+ const g=$('glist');g.textContent='';
+ $('gnote').textContent=items.length?(mode==='idb'?'Saved on this device.':''):'No saved drawings yet. Tap Save to keep one here.';
+ for(const it of items){
+  const card=document.createElement('div');card.className='card';
+  const im=document.createElement('img');im.src=it.src;im.alt=it.name||'Drawing';im.loading='lazy';
+  const p=document.createElement('p');p.textContent=it.name||'Drawing';
+  const row=document.createElement('div');
+  const op=document.createElement('button');op.textContent='Open';op.className='pri';op.onclick=()=>openItem(it);
+  const dl=document.createElement('button');dl.textContent='Delete';dl.className='del';dl.onclick=()=>delItem(it,dl);
+  row.append(op,dl);card.append(im,p,row);g.appendChild(card);
+ }
+}
+function openItem(it){
+ const img=new Image();
+ img.onload=()=>{pushUndo();ctx.fillStyle='#fff';ctx.fillRect(0,0,paper.width,paper.height);const sc=Math.min(1,paper.width/img.width,paper.height/img.height);ctx.drawImage(img,0,0,img.width*sc,img.height*sc);S.cur={id:it.id,name:it.name,img:it.img,mode};$('gov').hidden=true;toast('Opened "'+(it.name||'drawing')+'"')};
+ img.onerror=()=>toast("Couldn't open that one");
+ img.src=it.src;
+}
+async function delItem(it,btn){
+ if(btn.dataset.sure!=='1'){btn.dataset.sure='1';btn.textContent='Tap again';setTimeout(()=>{btn.dataset.sure='';btn.textContent='Delete'},3000);return}
+ btn.disabled=true;
+ try{
+  if(mode==='cloud'){await DB.doc('drawings/'+it.id).delete();if(it.img)AS.delete(it.img).catch(()=>{})}
+  else{await idb('drawings','readwrite',s=>s.delete(it.id));await loadIdb()}
+  if(S.cur&&S.cur.id===it.id)S.cur=null;toast('Deleted');
+ }catch(e){btn.disabled=false;toast("Couldn't delete that one")}
+}
+const canShare=()=>!inClaude&&navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/png'})],'a.png',{type:'image/png'})]});
+function openSave(){
+ $('nm').value=S.cur?S.cur.name:'Drawing '+new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'});
+ $('sv').textContent=S.cur?'Update this drawing':'Save';$('svnew').hidden=!S.cur;$('svst').textContent='';
+ $('dlb').hidden=inClaude&&!DL;try{$('shb').hidden=!canShare()}catch(e){$('shb').hidden=true}
+ for(const b of['sv','svnew','dlb','shb'])$(b).disabled=false;$('svov').hidden=false;
+}
+$('save').onclick=openSave;
+$('svx').onclick=()=>$('svov').hidden=true;
+$('sv').onclick=()=>doSave(false);
+$('svnew').onclick=()=>doSave(true);
+async function doSave(asNew){
+ const name=$('nm').value.trim()||'My drawing',st=$('svst');
+ for(const b of['sv','svnew','dlb','shb'])$(b).disabled=true;st.textContent='Saving…';
+ await Promise.race([ready,wait(8000)]);
+ try{
+  const blob=await toBlob(),at=Date.now();
+  if(mode==='cloud'){
+   const up=await AS.upload(blob,{type:'image/png'});
+   if(S.cur&&!asNew&&S.cur.mode==='cloud'){const old=S.cur.img;await DB.doc('drawings/'+S.cur.id).set({name,img:up.id,at});S.cur={...S.cur,name,img:up.id};if(old&&old!==up.id)AS.delete(old).catch(()=>{})}
+   else{const id=newId();await DB.doc('drawings/'+id).set({name,img:up.id,at});S.cur={id,name,img:up.id,mode}}
+  }else{
+   const id=S.cur&&!asNew&&S.cur.mode==='idb'?S.cur.id:newId();
+   await idb('drawings','readwrite',s=>s.put({id,name,at,blob}));S.cur={id,name,mode};await loadIdb();
+  }
+  $('svov').hidden=true;toast('Saved!');SFX.boing();
+ }catch(e){
+  const c=e&&e.code;
+  st.textContent=c==='quota_or_state'||(e&&e.name==='QuotaExceededError')?'Storage is full. Delete an old drawing and try again.':c==='rate_limited'?'Too fast! Wait a moment and try again.':"Couldn't save. Try again in a moment.";
+  for(const b of['sv','svnew','dlb','shb'])$(b).disabled=false;
+ }
+}
+const fname=()=>($('nm').value.trim()||'drawing').replace(/[^\w\- ]+/g,'').trim()||'drawing';
+$('dlb').onclick=async()=>{
+ const st=$('svst');const blob=await toBlob(),fn=fname()+'.png';
+ if(inClaude){if(!DL)return;try{await DL.save({filename:fn,data:blob});st.textContent='Downloaded.'}catch(e){const c=e&&e.code;if(c==='declined')return;st.textContent=c==='host_unavailable'?"This app can't save files. Open the page in a browser to download.":"Couldn't download the picture."}return}
+ const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},2000);st.textContent='Downloaded.';
+};
+$('shb').onclick=async()=>{try{const blob=await toBlob();await navigator.share({files:[new File([blob],fname()+'.png',{type:'image/png'})],title:$('nm').value})}catch(e){}};
+$('gal').onclick=()=>{$('gov').hidden=false};
+$('gx').onclick=()=>$('gov').hidden=true;
+for(const o of['svov','gov'])$(o).addEventListener('click',e=>{if(e.target.id===o)$(o).hidden=true});
+
+/* ---------- install as an app (outside Claude) ---------- */
+let installEvt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('inst').hidden=false});
+$('inst').onclick=async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;$('inst').hidden=true};
+if(!inClaude&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!inClaude&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+
+/* ---------- keep the current picture across app restarts ---------- */
+async function stash(){if(!dirty)return;dirty=false;try{const b=await toBlob();await idb('meta','readwrite',s=>s.put(b,'draft'))}catch(e){lset('spacedoodles.draft',paper.toDataURL('image/jpeg',.9))}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stash()});
+addEventListener('pagehide',stash);
+setInterval(stash,15000);
+if(window.claude&&window.claude.hot)window.claude.hot.snapshot(()=>({img:paper.toDataURL('image/jpeg',.92),cur:S.cur}));
+
+function drawSrc(src){const img=new Image();img.onload=()=>{fit();ctx.drawImage(img,0,0);if(typeof src!=='string')URL.revokeObjectURL(img.src)};img.src=typeof src==='string'?src:URL.createObjectURL(src)}
+async function start(data){
+ fit();setTool('brush');setColor(S.color);press(cats,'k',S.cat);buildStamps();press(faces,'f',S.face);thumbsF();btns();fingUI();sndUI();
+ if(data&&data.cur)S.cur=data.cur;
+ if(data&&data.img)drawSrc(data.img);
+ else{let d=null;try{d=await idb('meta','readonly',s=>s.get('draft'))}catch(e){}if(d)drawSrc(d);else{const l=lget('spacedoodles.draft');if(l)drawSrc(l)}}
+ if(document.fonts)document.fonts.ready.then(()=>{thumbsS();thumbsF()});
+}
+const hot=window.claude&&window.claude.hot;
+hot&&hot.ready?hot.ready(start):start((hot&&hot.data)||{});
+}
+</script>
+</body>
+</html>
