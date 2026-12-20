@@ -337,11 +337,24 @@ const FX={
   for(let y=0;y<W;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;if(!d[i+3])continue;
    const g=.38+.42*hash(x>>1,y>>1)+.34*hash((x+2*y)>>2,7);d[i+3]*=Math.min(1,g);for(let k=0;k<3;k++)d[i+k]+=(255-d[i+k])*.1}
   c.putImageData(img,0,0)},
- pixel(cv,c,r){
-  const W=cv.width,b=Math.max(2,Math.round(r/7)),n=Math.ceil(W/b),sm=document.createElement('canvas');sm.width=sm.height=n;
-  const sc=sm.getContext('2d',{willReadFrequently:true});sc.drawImage(cv,0,0,n,n);const img=sc.getImageData(0,0,n,n),d=img.data;
-  for(let i=0;i<d.length;i+=4){d[i+3]=d[i+3]>110?255:0;for(let k=0;k<3;k++)d[i+k]=Math.round(d[i+k]/32)*32}
-  sc.putImageData(img,0,0);c.clearRect(0,0,W,W);c.imageSmoothingEnabled=false;c.drawImage(sm,0,0,n*b,n*b)},
+ pixel(cv,c,r,col,body){ // chunky blocks; face features and dark ink win their block so faces stay readable
+  const W=cv.width,b=Math.max(2,Math.round(r/12)),n=Math.ceil(W/b),d=c.getImageData(0,0,W,W).data,
+   bd=body&&body.getContext('2d').getImageData(0,0,W,W).data,sm=document.createElement('canvas');sm.width=sm.height=n;
+  const sc=sm.getContext('2d'),o=sc.createImageData(n,n),q=o.data,A=new Float64Array(20);
+  for(let by=0;by<n;by++)for(let bx=0;bx<n;bx++){A.fill(0);let cnt=0,mx=0;
+   const y1=Math.min(W,by*b+b),x1=Math.min(W,bx*b+b);
+   for(let y=by*b;y<y1;y++)for(let x=bx*b;x<x1;x++){const i=(y*W+x)*4,a=d[i+3];cnt++;if(a>mx)mx=a;if(a>8){A[16]+=a;A[17]+=d[i]*a;A[18]+=d[i+1]*a;A[19]+=d[i+2]*a}if(a<110)continue;
+    const R=d[i],G=d[i+1],B=d[i+2],L=R*.3+G*.59+B*.11;A[0]++;A[1]+=R;A[2]+=G;A[3]+=B;
+    if(L<70){A[4]++;A[5]+=R;A[6]+=G;A[7]+=B}
+    if(bd&&Math.abs(R-bd[i])+Math.abs(G-bd[i+1])+Math.abs(B-bd[i+2])+Math.abs(a-bd[i+3])>90){
+     if(L<128){A[8]++;A[9]+=R;A[10]+=G;A[11]+=B}else{A[12]++;A[13]+=R;A[14]+=G;A[15]+=B}}}
+   const j=(by*n+bx)*4;
+   if(mx<200){const m=A[16]/cnt;if(m<20)continue; // see-through parts (shine, craters...) stay see-through
+    for(let k=0;k<3;k++)q[j+k]=Math.min(255,Math.round(A[17+k]/A[16]/32)*32);q[j+3]=Math.min(255,Math.max(48,Math.round(m/40)*40));continue}
+   if(A[0]<cnt*.45)continue;
+   let k=0;if(A[8]+A[12]>=cnt*.18)k=A[8]*1.6>=A[12]?8:12;else if(A[4]>=cnt*.3)k=4;
+   for(let m=0;m<3;m++)q[j+m]=Math.min(255,Math.round(A[k+1+m]/A[k]/32)*32);q[j+3]=255}
+  sc.putImageData(o,0,0);c.clearRect(0,0,W,W);c.imageSmoothingEnabled=false;c.drawImage(sm,0,0,n*b,n*b)},
  shadow(cv,c,r,col){c.globalCompositeOperation='source-in';c.fillStyle=col||OUT;c.fillRect(0,0,cv.width,cv.height);c.globalCompositeOperation='source-over'},
  sticker(cv,c,r){
   const W=cv.width,k=Math.max(3,r*.12),t=document.createElement('canvas'),o=document.createElement('canvas');t.width=t.height=o.width=o.height=W;
@@ -352,8 +365,11 @@ const FX={
 };
 function render(id,f,r,style,col){
  const E=ext(r),cv=document.createElement('canvas');cv.width=cv.height=E*2;const c=cv.getContext('2d',{willReadFrequently:true});
- FLAT=style!=='cartoon'&&style!=='sticker';try{drawStamp(c,id,E,E,r,f)}finally{FLAT=false}
- if(FX[style])FX[style](cv,c,r,col);return cv;
+ let body=null;FLAT=style!=='cartoon'&&style!=='sticker';
+ try{drawStamp(c,id,E,E,r,f);
+  if(style==='pixel'&&f!=='none'){body=document.createElement('canvas');body.width=body.height=E*2;drawStamp(body.getContext('2d'),id,E,E,r,'none')}}
+ finally{FLAT=false}
+ if(FX[style])FX[style](cv,c,r,col,body);return cv;
 }
 const CACHE=new Map();
 /* Draws a stamp in an art style and returns the half-size of the area it may cover. */

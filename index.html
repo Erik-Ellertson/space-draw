@@ -76,6 +76,21 @@ h1 svg{width:30px;height:30px;flex:none}
 .fc{flex:0 0 50px;height:50px;padding:0;background:var(--pan2)}
 .fc canvas{width:42px;height:42px}
 .stp[aria-pressed=true],.fc[aria-pressed=true]{background:var(--acc)}
+/* scrolling rows: fade + arrow on any side that has more to see */
+.sc{position:relative;min-width:0}
+.sc::before,.sc::after{content:'';position:absolute;top:0;bottom:0;width:34px;pointer-events:none;opacity:0;transition:opacity .2s;z-index:1}
+.sc::before{left:0;background:linear-gradient(to right,var(--bg) 15%,transparent)}
+.sc::after{right:0;background:linear-gradient(to left,var(--bg) 15%,transparent)}
+.sc.l::before,.sc.r::after{opacity:1}
+.sca{position:absolute;top:50%;z-index:2;min-width:0;min-height:0;width:30px;height:30px;padding:0;margin-top:-15px;border-radius:50%;background:#fff;color:var(--out);box-shadow:0 2px 8px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s}
+.sca svg{width:18px;height:18px;stroke-width:3}
+.sca.l{left:2px}.sca.r{right:2px}
+.sc.l>.sca.l,.sc.r>.sca.r{opacity:.95;pointer-events:auto}
+/* face + style: indented under the stamps, labelled, joined by a bracket line */
+.mods{display:grid;gap:4px;margin-left:12px;padding:2px 0 2px 8px;border-left:3px solid var(--pan2);border-radius:0 0 0 10px}
+.mod{display:flex;align-items:center;gap:6px;min-width:0}
+.ml{flex:0 0 34px;font-size:13px;font-weight:800;line-height:1;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;writing-mode:vertical-rl;transform:rotate(180deg);text-align:center}
+.mod .sc{flex:1}
 .sizer{display:flex;align-items:center;gap:10px;padding:0 4px}
 .sizer span{font-size:14px;color:var(--mut);width:40px}
 input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
@@ -85,10 +100,12 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 <section class="dock">
   <div class="row" id="tools" role="toolbar" aria-label="Tools"></div>
   <div id="colors" aria-label="Colors"></div>
-  <div class="row" id="cats" aria-label="Stamp groups" hidden></div>
-  <div class="row" id="stamps" aria-label="Stamps" hidden></div>
-  <div class="row" id="faces" aria-label="Faces" hidden></div>
-  <div class="row" id="styles" aria-label="Art styles" hidden></div>
+  <div class="sc" hidden><div class="row" id="cats" aria-label="Stamp groups"></div></div>
+  <div class="sc" hidden><div class="row" id="stamps" aria-label="Stamps"></div></div>
+  <div class="mods" id="mods" hidden>
+   <div class="mod" id="facem"><span class="ml" aria-hidden="true">Face</span><div class="sc"><div class="row" id="faces" aria-label="Face for this stamp"></div></div></div>
+   <div class="mod" id="stylem"><span class="ml" aria-hidden="true">Style</span><div class="sc"><div class="row" id="styles" aria-label="Art style for this stamp"></div></div></div>
+  </div>
   <div class="sizer"><span id="szl">Size</span><input type="range" id="sz" min="0" max="1000" value="500" aria-label="Size"><div id="dot"><i></i></div></div>
 </section>
 
@@ -405,7 +422,7 @@ stamps.onclick=e=>{const b=e.target.closest('.stp');if(!b)return;S.stamp=b.datas
 faces.onclick=e=>{const b=e.target.closest('.fc');if(!b)return;S.face=b.dataset.f;press(faces,'f',S.face);thumbsS();thumbsY();dot()};
 styles.onclick=e=>{const b=e.target.closest('.sty');if(!b)return;S.style=b.dataset.y;press(styles,'y',S.style);rows();thumbsS();thumbsF();dot()};
 function press(root,key,val){for(const b of root.children)if(b.dataset[key]!==undefined)b.setAttribute('aria-pressed',b.dataset[key]===val)}
-function buildStamps(){stamps.innerHTML=Object.values(ST).filter(s=>s.cat===S.cat).map(s=>`<button class="stp" data-s="${s.id}" aria-label="${s.label}" title="${s.label}" aria-pressed="${s.id===S.stamp}"><canvas></canvas></button>`).join('');stamps.scrollLeft=0;thumbsS()}
+function buildStamps(){stamps.innerHTML=Object.values(ST).filter(s=>s.cat===S.cat).map(s=>`<button class="stp" data-s="${s.id}" aria-label="${s.label}" title="${s.label}" aria-pressed="${s.id===S.stamp}"><canvas></canvas></button>`).join('');stamps.scrollLeft=0;thumbsS();edge(stamps)}
 function thumbsS(){for(const b of stamps.children)drawThumb(b.firstChild,b.dataset.s,S.face,56,S.style,S.color)}
 function thumbsF(){for(const b of faces.children)drawThumb(b.firstChild,S.stamp,b.dataset.f,42,S.style,S.color)}
 function thumbsY(){for(const b of styles.children)drawThumb(b.firstChild,S.stamp,S.face,42,b.dataset.y,S.color)}
@@ -420,7 +437,18 @@ function setColor(c){
 const SZ={brush:[.35,70],stamp:[4,150]};
 const toSize=(t,[lo,hi])=>lo*Math.pow(hi/lo,t/1000),fromSize=(v,[lo,hi])=>Math.round(1000*Math.log(v/lo)/Math.log(hi/lo));
 // silhouettes show the colours instead of faces; parts have no face to change
-function rows(){const st=S.tool==='stamp';cats.hidden=stamps.hidden=styles.hidden=!st;colors.hidden=st&&S.style!=='shadow';faces.hidden=!st||S.style==='shadow'||ST[S.stamp].cat==='parts'}
+function rows(){const st=S.tool==='stamp';cats.parentNode.hidden=stamps.parentNode.hidden=$('mods').hidden=!st;colors.hidden=st&&S.style!=='shadow';$('facem').hidden=S.style==='shadow'||ST[S.stamp].cat==='parts';edges()}
+/* scroll hints: each row's wrapper gets .l / .r when there is more to scroll that way */
+const ARW=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+function edge(r){const w=r.parentNode,m=r.scrollWidth-r.clientWidth;w.classList.toggle('l',r.scrollLeft>2);w.classList.toggle('r',r.scrollLeft<m-2)}
+function edges(){for(const r of[cats,stamps,faces,styles])edge(r)}
+for(const r of[cats,stamps,faces,styles]){
+ const w=r.parentNode;w.insertAdjacentHTML('beforeend',`<button class="sca l" tabindex="-1" aria-hidden="true">${ARW('M15 5l-7 7 7 7')}</button><button class="sca r" tabindex="-1" aria-hidden="true">${ARW('M9 5l7 7-7 7')}</button>`);
+ w.querySelector('.sca.l').onclick=()=>r.scrollBy({left:-r.clientWidth*.7,behavior:'smooth'});
+ w.querySelector('.sca.r').onclick=()=>r.scrollBy({left:r.clientWidth*.7,behavior:'smooth'});
+ r.addEventListener('scroll',()=>edge(r),{passive:true});
+}
+if(window.ResizeObserver){const ro=new ResizeObserver(edges);for(const r of[cats,stamps,faces,styles])ro.observe(r)}
 function setTool(t){
  S.tool=t;press(tools,'t',t);const st=t==='stamp';
  rows();
