@@ -1,0 +1,9 @@
+<resources>
+    <color name="night">#FF0B1433</color>
+    <style name="Theme.SpaceDoodles" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:statusBarColor">@color/night</item>
+        <item name="android:navigationBarColor">@color/night</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

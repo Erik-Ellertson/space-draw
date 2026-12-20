@@ -1,8 +1,15 @@
 # Space Doodles
 
-A drawing app for kids. It runs fully on the phone, works offline, and keeps drawings on the device (in the browser's IndexedDB storage).
+A drawing app for kids. It runs fully on the phone, works offline, and keeps drawings on the device (in IndexedDB storage).
 
-## Put it on your phone
+There are two ways to run it, built from the same files:
+
+- **Android app** (recommended): a ~200 KB APK with everything inside it. It has no internet permission at all. See [android/README.md](android/README.md).
+- **Web app**: served from GitHub Pages and installable from Chrome. Details below.
+
+Undo has no step limit. Each step stores only the area it changed, compressed. The history is kept with the current picture, so undo still works after the app is closed and opened again. "New picture" is a step too, so undo brings the old picture back. As a safety net for phone storage, the oldest steps are dropped once the history passes about 200 MB.
+
+## Put the web version on your phone
 
 The app has to be served over HTTPS once so Android can install it. Any static host works. Two easy options:
 
@@ -15,7 +22,9 @@ Then open the site in Chrome on the phone and tap **Install app** (in the My dra
 
 - `index.html` – the app
 - `stamps.js` – all stamps and faces, drawn in code (no images)
-- `sw.js` – offline support
+- `sw.js` – offline support (web version only)
+- `fonts/` – the Baloo 2 font (SIL Open Font License), bundled so nothing loads from the internet
+- `android/` – the Android app project; it copies the files above into the APK when it builds
 - `manifest.webmanifest`, `icon-*.png` – app name and icons
 
 ## Notes

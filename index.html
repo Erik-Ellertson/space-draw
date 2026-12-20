@@ -9,9 +9,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/baloo2-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:'Baloo 2';font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/baloo2-latin.woff2) format('woff2')}
 :root{color-scheme:dark;--bg:#0b1433;--pan:#18235a;--pan2:#222f6e;--ink:#eef1ff;--mut:#aab4e6;--acc:#ffd23f;--out:#1b1f3b}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;overflow:hidden}
@@ -141,6 +141,8 @@ const paper=$('paper'),over=$('over'),stage=$('stage');
 const ctx=paper.getContext('2d',{willReadFrequently:true}),octx=over.getContext('2d');
 const DPR=Math.min(window.devicePixelRatio||1,2);
 const inClaude=!!(window.claude&&window.claude.use);
+const AND=window.SpaceDoodlesAndroid||null; // set by the Android app
+const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)});
 const COLORS=['#1b1f3b','#ffffff','#9aa3b5','#e8452c','#ff8c1a','#ffd23f','#8bd346','#2e9e5b','#2ec4b6','#4aa8ff','#3557d6','#8e5bd9','#ff6fae','#8b5a3c'];
 const SV='<svg viewBox="0 0 24 24">';
 const TOOLS=[
@@ -155,7 +157,7 @@ const TOOLS=[
 const lget=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lset=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
 const S={tool:'brush',color:'#3557d6',size:14,ssize:50,cat:'planets',stamp:'earth',face:'happy',fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
-let undo=[],redo=[],dirty=false,stT=0;
+let dirty=false,stT=0;
 const soon=()=>{clearTimeout(stT);stT=setTimeout(()=>stash(),1200)};
 
 /* ---------- sounds (made with Web Audio, no files) ---------- */
@@ -186,15 +188,85 @@ function fit(){
  paper.width=over.width=nw;paper.height=over.height=nh;
  for(const c of[paper,over]){c.style.width=nw/DPR+'px';c.style.height=nh/DPR+'px'}
  ctx.fillStyle='#fff';ctx.fillRect(0,0,nw,nh);ctx.drawImage(old,0,0);
+ const ob=document.createElement('canvas');ob.width=base.width;ob.height=base.height;ob.getContext('2d').drawImage(base,0,0);
+ base.width=nw;base.height=nh;bctx.fillStyle='#fff';bctx.fillRect(0,0,nw,nh);bctx.drawImage(ob,0,0);
 }
 const ro=new ResizeObserver(fit);ro.observe(stage);
 
-function pushUndo(){try{undo.push(ctx.getImageData(0,0,paper.width,paper.height))}catch(e){}if(undo.length>8)undo.shift();redo=[];dirty=true;soon();btns()}
-function swap(from,to){if(!from.length)return;try{to.push(ctx.getImageData(0,0,paper.width,paper.height))}catch(e){}ctx.fillStyle='#fff';ctx.fillRect(0,0,paper.width,paper.height);ctx.putImageData(from.pop(),0,0);dirty=true;soon();btns()}
-function btns(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length}
-$('undo').onclick=()=>swap(undo,redo);
-$('redo').onclick=()=>swap(redo,undo);
-addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();swap(undo,redo)}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();swap(redo,undo)}});
+/* ---------- history: unlimited undo/redo ----------
+ Each action stores only the rectangle it changed (before + after pixels).
+ Patches are PNG-compressed in the background, kept in IndexedDB, and survive app restarts.
+ `base` mirrors the paper as of the last committed action. */
+const base=document.createElement('canvas'),bctx=base.getContext('2d',{willReadFrequently:true});
+base.width=base.height=1;
+let hist=[],pos=0,box=null,busy=false,seq=0,rawBytes=0,chain=Promise.resolve();
+const RAW_MAX=48e6,HOT=4,DISK_MAX=200e6;let diskBytes=0;
+function syncBase(){if(base.width!==paper.width||base.height!==paper.height){base.width=paper.width;base.height=paper.height}bctx.drawImage(paper,0,0)}
+function begin(){box=null}
+function grow(x,y,r){const a=x-r,b=y-r,c=x+r,d=y+r;if(!box)box=[a,b,c,d];else{if(a<box[0])box[0]=a;if(b<box[1])box[1]=b;if(c>box[2])box[2]=c;if(d>box[3])box[3]=d}}
+function growAll(){box=[0,0,paper.width,paper.height]}
+function commit(){
+ const b=box;box=null;if(!b)return;
+ const x=Math.max(0,Math.floor(b[0])),y=Math.max(0,Math.floor(b[1])),w=Math.min(paper.width,Math.ceil(b[2]))-x,h=Math.min(paper.height,Math.ceil(b[3]))-y;
+ if(w<1||h<1)return;
+ let bi,ai;try{bi=bctx.getImageData(x,y,w,h);ai=ctx.getImageData(x,y,w,h)}catch(e){syncBase();return}
+ bctx.putImageData(ai,x,y);
+ dropFrom(pos);
+ const en={id:++seq,x,y,w,h,b:{raw:bi},a:{raw:ai}};rawBytes+=bi.data.length*2;
+ hist.push(en);pos=hist.length;dirty=true;soon();btns();encode(en);
+}
+const size=e=>(e.b.blob?e.b.blob.size:0)+(e.a.blob?e.a.blob.size:0);
+function dropFrom(i,n){const gone=hist.splice(i,n===undefined?hist.length:n);if(!gone.length)return;for(const e of gone){diskBytes-=size(e);for(const s of[e.b,e.a])if(s.raw){rawBytes-=s.raw.data.length;s.raw=null}}
+ const ids=gone.map(e=>e.id);idb('hist','readwrite',st=>{for(const id of ids)st.delete(id)}).catch(()=>{})}
+async function pngOf(im){
+ if(window.OffscreenCanvas){const oc=new OffscreenCanvas(im.width,im.height);oc.getContext('2d').putImageData(im,0,0);return oc.convertToBlob({type:'image/png'})}
+ const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').putImageData(im,0,0);return new Promise(r=>c.toBlob(r,'image/png'))}
+function encode(en){chain=chain.then(async()=>{
+ if(!hist.includes(en))return;
+ try{for(const s of[en.b,en.a])if(!s.blob&&s.raw)s.blob=await pngOf(s.raw)}catch(e){return}
+ if(!hist.includes(en))return;
+ diskBytes+=size(en);
+ // only a safety net for phone storage: the very oldest steps go once history passes ~200 MB
+ let n=0,t=diskBytes;while(t>DISK_MAX&&n<pos-HOT)t-=size(hist[n++]);
+ if(n){dropFrom(0,n);pos-=n;btns()}
+ idb('hist','readwrite',st=>st.put({id:en.id,x:en.x,y:en.y,w:en.w,h:en.h,b:en.b.blob,a:en.a.blob})).catch(()=>{});
+ trim();
+})}
+function trim(){ // free raw pixels far from the current spot once their PNG exists
+ if(rawBytes<=RAW_MAX)return;
+ const order=hist.map((e,i)=>[Math.abs(i-pos),e]).sort((p,q)=>q[0]-p[0]);
+ for(const[d,e]of order){if(rawBytes<=RAW_MAX||d<HOT)break;for(const s of[e.b,e.a])if(s.raw&&s.blob){rawBytes-=s.raw.data.length;s.raw=null}}
+}
+async function paint(en,side){
+ const s=en[side];
+ if(s.raw){ctx.putImageData(s.raw,en.x,en.y);bctx.putImageData(s.raw,en.x,en.y);return}
+ const bm=await createImageBitmap(s.blob);
+ ctx.drawImage(bm,en.x,en.y);bctx.drawImage(bm,en.x,en.y);bm.close&&bm.close();
+}
+async function step(dir){
+ if(busy||act!==null)return;const i=dir<0?pos-1:pos;if(i<0||i>=hist.length)return;
+ busy=true;try{await paint(hist[i],dir<0?'b':'a');pos=i+(dir<0?0:1);dirty=true;soon()}catch(e){toast("Couldn't undo that step")}
+ busy=false;btns();trim();
+}
+function btns(){$('undo').disabled=!pos;$('redo').disabled=pos>=hist.length}
+$('undo').onclick=()=>step(-1);
+$('redo').onclick=()=>step(1);
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();step(-1)}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();step(1)}});
+function histState(){return{ids:hist.map(e=>e.id),pos,seq}}
+async function restoreHist(){
+ let st=null;try{st=await idb('meta','readonly',s=>s.get('hist'))}catch(e){}
+ if(!st||!st.ids||!st.ids.length||hist.length)return;
+ seq=st.seq||0;let rows=[];
+ try{rows=await idb('hist','readonly',s=>s.getAll())}catch(e){return}
+ const by=new Map(rows.map(r=>[r.id,r]));
+ // keep only the unbroken run of steps around the saved spot
+ let lo=st.pos,hi=st.pos;while(lo>0&&by.has(st.ids[lo-1]))lo--;while(hi<st.ids.length&&by.has(st.ids[hi]))hi++;
+ hist=st.ids.slice(lo,hi).map(id=>{const r=by.get(id);return{id,x:r.x,y:r.y,w:r.w,h:r.h,b:{blob:r.b},a:{blob:r.a}}});pos=st.pos-lo;
+ diskBytes=hist.reduce((t,e)=>t+size(e),0);
+ const keep=new Set(hist.map(e=>e.id)),stale=rows.filter(r=>!keep.has(r.id)).map(r=>r.id);
+ if(stale.length)idb('hist','readwrite',s=>{for(const id of stale)s.delete(id)}).catch(()=>{});
+ btns();
+}
 
 /* ---------- painting ---------- */
 let act=null,last=null,hue=0,acc=0,lastT=0,lastChime=0;
@@ -206,7 +278,8 @@ function sparkStar(p){const s=p.w*(.4+Math.random()*.5),a=Math.random()*6.283,d=
  ctx.beginPath();ctx.arc(x,y,s*.18,0,7);ctx.fillStyle='#fff';ctx.fill();
  const now=performance.now();if(now-lastChime>110){lastChime=now;SFX.chime()}}
 function seg(a,b){
- const t=S.tool,d=Math.hypot(b.x-a.x,b.y-a.y);
+ const t=S.tool,d=Math.hypot(b.x-a.x,b.y-a.y),pad=Math.max(a.w,b.w)*1.7+4*DPR;
+ grow(a.x,a.y,pad);grow(b.x,b.y,pad);
  if(t==='brush'||t==='eraser'||t==='rainbow'){
   let col=t==='eraser'?'#fff':S.color;
   if(t==='rainbow'){hue=(hue+d*.7/DPR)%360;col=`hsl(${hue|0} 92% 55%)`}
@@ -229,14 +302,14 @@ function ghost(p){octx.clearRect(0,0,over.width,over.height);if(!p)return;
 over.addEventListener('pointerdown',e=>{
  if(e.pointerType==='pen'&&!S.penSeen){S.penSeen=true;S.fingers=false;fingUI();toast('Pen found! Fingers won\'t draw now (change it in My drawings)')}
  if(e.pointerType==='touch'&&S.penSeen&&!S.fingers)return;
- if(act!==null)return;
+ if(act!==null||busy)return;
  e.preventDefault();act=e.pointerId;try{over.setPointerCapture(e.pointerId)}catch(_){}
  const p=pt(e);last=p;lastT=e.timeStamp;
  if(S.tool==='stamp'){ghost(p);return}
  if(S.tool==='fill')return;
  octx.clearRect(0,0,over.width,over.height);
  if(S.tool==='eraser'){SFX.raspberry();SFX.squeakStart()}
- pushUndo();p.w=wid(p);acc=0;seg(p,p);
+ begin();p.w=wid(p);acc=0;seg(p,p);
 });
 over.addEventListener('pointermove',e=>{
  if(act===null){if(e.pointerType==='pen'||e.pointerType==='mouse')ghost(S.tool==='fill'?null:pt(e));return}
@@ -254,9 +327,10 @@ function end(e){
  if(e.pointerId!==act)return;act=null;
  if(S.tool==='eraser')SFX.squeakStop();
  if(e.type==='pointerup'&&last){
-  if(S.tool==='stamp'){pushUndo();drawStamp(ctx,S.stamp,last.x,last.y,S.ssize*DPR,S.face);SFX.boing()}
-  else if(S.tool==='fill'){pushUndo();if(flood(last.x,last.y,S.color))SFX.bloop();else{undo.pop();btns()}}
+  if(S.tool==='stamp'){begin();const r=S.ssize*DPR;drawStamp(ctx,S.stamp,last.x,last.y,r,S.face);grow(last.x,last.y,r*2.6+6*DPR);SFX.boing()}
+  else if(S.tool==='fill'){begin();if(flood(last.x,last.y,S.color))SFX.bloop()}
  }
+ commit();
  last=null;octx.clearRect(0,0,over.width,over.height);soon();
 }
 over.addEventListener('pointerup',end);
@@ -276,8 +350,10 @@ function flood(fx,fy,hex){
    if(q>=w){const u=ok(q-w);if(u&&!up)st.push(q-w);up=u}
    if(q<w*h-w){const v=ok(q+w);if(v&&!dn)st.push(q+w);dn=v}}}
  for(let j=0;j<w*h;j++){if(seen[j]===1){for(const n of[j-1,j+1,j-w,j+w])if(n>=0&&n<w*h&&!seen[n]&&diff(n)<=T*2.6)seen[n]=2}}
- for(let j=0;j<w*h;j++)if(seen[j]){const k=j*4;d[k]=R;d[k+1]=G;d[k+2]=B;d[k+3]=255}
- ctx.putImageData(img,0,0);return true;
+ let x0=w,y0=h,x1=-1,y1=-1;
+ for(let j=0;j<w*h;j++)if(seen[j]){const k=j*4;d[k]=R;d[k+1]=G;d[k+2]=B;d[k+3]=255;const px=j%w,py=(j-px)/w;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py}
+ if(x1<0)return false;
+ ctx.putImageData(img,0,0,x0,y0,x1-x0+1,y1-y0+1);box=[x0,y0,x1+1,y1+1];return true;
 }
 
 /* ---------- UI ---------- */
@@ -314,11 +390,11 @@ $('snd').onclick=()=>{S.sound=!S.sound;lset('spacedoodles.sound',S.sound?'on':'o
 
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)}
 
-$('new').onclick=()=>{pushUndo();ctx.fillStyle='#fff';ctx.fillRect(0,0,paper.width,paper.height);S.cur=null;toast('Fresh paper! Undo brings the old one back')};
+$('new').onclick=()=>{if(act!==null||busy)return;begin();ctx.fillStyle='#fff';ctx.fillRect(0,0,paper.width,paper.height);growAll();commit();S.cur=null;toast('Fresh paper! Undo brings the old one back')};
 
 /* ---------- storage: on-device (IndexedDB) by default; Claude cloud inside Claude ---------- */
 const DBN='spacedoodles';let idbP=null;
-function idbOpen(){if(!idbP)idbP=new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('no idb'));const q=indexedDB.open(DBN,1);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains('drawings'))d.createObjectStore('drawings',{keyPath:'id'});if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta')};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});return idbP}
+function idbOpen(){if(!idbP)idbP=new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('no idb'));const q=indexedDB.open(DBN,2);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains('drawings'))d.createObjectStore('drawings',{keyPath:'id'});if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta');if(!d.objectStoreNames.contains('hist'))d.createObjectStore('hist',{keyPath:'id'})};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});return idbP}
 function idb(store,mode,op){return idbOpen().then(d=>new Promise((res,rej)=>{const t=d.transaction(store,mode),r=op(t.objectStore(store));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}))}
 const use=n=>{try{return inClaude?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
 let DB=null,AS=null,DL=null,mode='idb',items=[],urls=[];
@@ -359,7 +435,7 @@ function renderGal(){
 }
 function openItem(it){
  const img=new Image();
- img.onload=()=>{pushUndo();ctx.fillStyle='#fff';ctx.fillRect(0,0,paper.width,paper.height);const sc=Math.min(1,paper.width/img.width,paper.height/img.height);ctx.drawImage(img,0,0,img.width*sc,img.height*sc);S.cur={id:it.id,name:it.name,img:it.img,mode};$('gov').hidden=true;toast('Opened "'+(it.name||'drawing')+'"')};
+ img.onload=()=>{begin();ctx.fillStyle='#fff';ctx.fillRect(0,0,paper.width,paper.height);const sc=Math.min(1,paper.width/img.width,paper.height/img.height);ctx.drawImage(img,0,0,img.width*sc,img.height*sc);growAll();commit();S.cur={id:it.id,name:it.name,img:it.img,mode};$('gov').hidden=true;toast('Opened "'+(it.name||'drawing')+'"')};
  img.onerror=()=>toast("Couldn't open that one");
  img.src=it.src;
 }
@@ -372,11 +448,11 @@ async function delItem(it,btn){
   if(S.cur&&S.cur.id===it.id)S.cur=null;toast('Deleted');
  }catch(e){btn.disabled=false;toast("Couldn't delete that one")}
 }
-const canShare=()=>!inClaude&&navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/png'})],'a.png',{type:'image/png'})]});
+const canShare=()=>!!AND||!inClaude&&navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/png'})],'a.png',{type:'image/png'})]});
 function openSave(){
  $('nm').value=S.cur?S.cur.name:'Drawing '+new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'});
  $('sv').textContent=S.cur?'Update this drawing':'Save';$('svnew').hidden=!S.cur;$('svst').textContent='';
- $('dlb').hidden=inClaude&&!DL;try{$('shb').hidden=!canShare()}catch(e){$('shb').hidden=true}
+ $('dlb').hidden=inClaude&&!DL;if(AND)$('dlb').textContent='Save to Pictures';try{$('shb').hidden=!canShare()}catch(e){$('shb').hidden=true}
  for(const b of['sv','svnew','dlb','shb'])$(b).disabled=false;$('svov').hidden=false;
 }
 $('save').onclick=openSave;
@@ -407,34 +483,42 @@ async function doSave(asNew){
 const fname=()=>($('nm').value.trim()||'drawing').replace(/[^\w\- ]+/g,'').trim()||'drawing';
 $('dlb').onclick=async()=>{
  const st=$('svst');const blob=await toBlob(),fn=fname()+'.png';
+ if(AND){try{st.textContent=AND.savePicture(await b64(blob),fn)?'Saved to your Pictures.':"Couldn't save the picture."}catch(e){st.textContent="Couldn't save the picture."}return}
  if(inClaude){if(!DL)return;try{await DL.save({filename:fn,data:blob});st.textContent='Downloaded.'}catch(e){const c=e&&e.code;if(c==='declined')return;st.textContent=c==='host_unavailable'?"This app can't save files. Open the page in a browser to download.":"Couldn't download the picture."}return}
  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},2000);st.textContent='Downloaded.';
 };
-$('shb').onclick=async()=>{try{const blob=await toBlob();await navigator.share({files:[new File([blob],fname()+'.png',{type:'image/png'})],title:$('nm').value})}catch(e){}};
+$('shb').onclick=async()=>{try{const blob=await toBlob();if(AND){AND.sharePicture(await b64(blob),fname()+'.png');return}await navigator.share({files:[new File([blob],fname()+'.png',{type:'image/png'})],title:$('nm').value})}catch(e){}};
 $('gal').onclick=()=>{$('gov').hidden=false};
 $('gx').onclick=()=>$('gov').hidden=true;
 for(const o of['svov','gov'])$(o).addEventListener('click',e=>{if(e.target.id===o)$(o).hidden=true});
+// Android back button: close an open sheet first; returning false lets the app go to the background
+window.sdBack=()=>{for(const o of['svov','gov'])if(!$(o).hidden){$(o).hidden=true;return true}return false};
+// the Android app calls this when it goes to the background, so nothing is lost if Android closes it
+window.sdStash=()=>{stash()};
 
 /* ---------- install as an app (outside Claude) ---------- */
 let installEvt=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('inst').hidden=false});
 $('inst').onclick=async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;$('inst').hidden=true};
-if(!inClaude&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!inClaude&&!AND&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(!inClaude&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 
 /* ---------- keep the current picture across app restarts ---------- */
-async function stash(){if(!dirty)return;dirty=false;try{const b=await toBlob();await idb('meta','readwrite',s=>s.put(b,'draft'))}catch(e){lset('spacedoodles.draft',paper.toDataURL('image/jpeg',.9))}}
+async function stash(){if(!dirty||act!==null)return;dirty=false;const hs=histState();try{const b=await toBlob();await idb('meta','readwrite',s=>{s.put(b,'draft');s.put(hs,'hist')})}catch(e){lset('spacedoodles.draft',paper.toDataURL('image/jpeg',.9))}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stash()});
 addEventListener('pagehide',stash);
 setInterval(stash,15000);
 if(window.claude&&window.claude.hot)window.claude.hot.snapshot(()=>({img:paper.toDataURL('image/jpeg',.92),cur:S.cur}));
 
-function drawSrc(src){const img=new Image();img.onload=()=>{fit();ctx.drawImage(img,0,0);if(typeof src!=='string')URL.revokeObjectURL(img.src)};img.src=typeof src==='string'?src:URL.createObjectURL(src)}
+function drawSrc(src){return new Promise(res=>{const img=new Image();img.onload=img.onerror=e=>{if(e.type==='load'){fit();ctx.drawImage(img,0,0)}if(typeof src!=='string')URL.revokeObjectURL(img.src);res(e.type==='load')};img.src=typeof src==='string'?src:URL.createObjectURL(src)})}
 async function start(data){
  fit();setTool('brush');setColor(S.color);press(cats,'k',S.cat);buildStamps();press(faces,'f',S.face);thumbsF();btns();fingUI();sndUI();
  if(data&&data.cur)S.cur=data.cur;
- if(data&&data.img)drawSrc(data.img);
- else{let d=null;try{d=await idb('meta','readonly',s=>s.get('draft'))}catch(e){}if(d)drawSrc(d);else{const l=lget('spacedoodles.draft');if(l)drawSrc(l)}}
+ syncBase();
+ if(data&&data.img){await drawSrc(data.img);syncBase()}
+ else{let d=null;try{d=await idb('meta','readonly',s=>s.get('draft'))}catch(e){}
+  if(d){if(await drawSrc(d)){syncBase();await restoreHist()}}
+  else{const l=lget('spacedoodles.draft');if(l){await drawSrc(l);syncBase()}}}
  if(document.fonts)document.fonts.ready.then(()=>{thumbsS();thumbsF()});
 }
 const hot=window.claude&&window.claude.hot;
