@@ -59,14 +59,22 @@ h1 svg{width:30px;height:30px;flex:none}
 .sw{height:38px;min-height:38px;min-width:0;padding:0;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(0,0,0,.28)}
 .sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--acc)}
 .pick{position:relative;overflow:hidden;background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red);display:grid;place-items:center;font-weight:800;color:#fff;text-shadow:0 1px 2px #000}
-.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.pick i{width:46%;height:46%;border-radius:50%;box-shadow:0 0 0 2px #fff;display:none}
+.pick[aria-pressed=true] i{display:block}
+.pick[aria-pressed=true] b{display:none}
 #cats{gap:5px;padding-bottom:0}
-.cat{flex:none;min-height:36px;padding:0 12px;border-radius:999px;font-size:14px;background:var(--pan)}
+.cat{flex:0 0 52px;height:46px;padding:0;border-radius:14px;background:var(--pan)}
+.cat canvas{width:38px;height:38px}
 .cat[aria-pressed=true]{background:#fff;color:var(--out)}
+.sty{flex:0 0 50px;height:50px;padding:0;background:var(--pan2)}
+.sty canvas{width:42px;height:42px}
+.sty[aria-pressed=true]{background:var(--acc)}
+#tip{position:fixed;z-index:9;transform:translate(-50%,-100%);background:#fff;color:var(--out);font-weight:800;font-size:15px;padding:6px 12px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.45);pointer-events:none;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
+.tool svg{width:28px;height:28px}
 .stp{flex:0 0 64px;height:64px;padding:0;background:var(--pan2)}
 .stp canvas{width:56px;height:56px}
-.fc{flex:0 0 54px;height:54px;padding:0;background:var(--pan2)}
-.fc canvas{width:46px;height:46px}
+.fc{flex:0 0 50px;height:50px;padding:0;background:var(--pan2)}
+.fc canvas{width:42px;height:42px}
 .stp[aria-pressed=true],.fc[aria-pressed=true]{background:var(--acc)}
 .sizer{display:flex;align-items:center;gap:10px;padding:0 4px}
 .sizer span{font-size:14px;color:var(--mut);width:40px}
@@ -80,7 +88,8 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
   <div class="row" id="cats" aria-label="Stamp groups" hidden></div>
   <div class="row" id="stamps" aria-label="Stamps" hidden></div>
   <div class="row" id="faces" aria-label="Faces" hidden></div>
-  <div class="sizer"><span id="szl">Size</span><input type="range" id="sz" min="2" max="70" value="14" aria-label="Size"><div id="dot"><i></i></div></div>
+  <div class="row" id="styles" aria-label="Art styles" hidden></div>
+  <div class="sizer"><span id="szl">Size</span><input type="range" id="sz" min="0" max="1000" value="500" aria-label="Size"><div id="dot"><i></i></div></div>
 </section>
 
 <style>
@@ -102,6 +111,21 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 .card div{display:flex;gap:6px}
 .card button{flex:1;font-size:14px;padding:0 6px}
 .card .del{background:#3a2350}
+#cpov{place-items:center}
+.cpk{width:min(100% - 16px,640px);height:min(96dvh,980px);max-height:none;border-radius:22px;display:flex;flex-direction:column;gap:10px}
+.cphead{display:flex;align-items:center;gap:12px}
+.cphead h2{margin:0 auto 0 0}
+#cpprev{width:64px;height:44px;border-radius:12px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+#cpwrap{flex:1;min-height:160px;position:relative;display:grid;place-items:center;touch-action:none}
+#cpwheel{touch-action:none;border-radius:50%}
+#cpthumb{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 2px #1b1f3b,0 3px 10px rgba(0,0,0,.5);pointer-events:none}
+.cpk .sizer span{width:auto;min-width:72px}
+#cpv{accent-color:#fff;height:36px;border-radius:999px;-webkit-appearance:none;appearance:none;padding:0 4px}
+#cpv::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:#fff;border:3px solid #1b1f3b}
+#cpv::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#fff;border:3px solid #1b1f3b}
+.cplab{margin:4px 0 0;color:var(--mut);font-size:14px}
+#cprec{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;min-height:38px}
+#cprec p{grid-column:1/-1;margin:0;color:var(--mut);font-size:14px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9;background:var(--acc);color:var(--out);font-weight:800;padding:10px 18px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:90vw;text-align:center}
 </style>
 <div class="ov" id="svov" hidden>
@@ -130,13 +154,24 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
     <p id="gnote" aria-live="polite"></p>
   </div>
 </div>
+<div class="ov" id="cpov" hidden>
+  <div class="sheet cpk" role="dialog" aria-modal="true" aria-labelledby="cph">
+    <div class="cphead"><h2 id="cph">Pick a color</h2><div id="cpprev"></div></div>
+    <div id="cpwrap"><canvas id="cpwheel" aria-label="Color wheel: drag to pick a color"></canvas><i id="cpthumb"></i></div>
+    <div class="sizer"><span>Brightness</span><input type="range" id="cpv" min="0" max="100" value="100" aria-label="Brightness"></div>
+    <p class="cplab">Your colors</p>
+    <div id="cprec"></div>
+    <div class="bar"><button id="cpok" class="pri">Use this color</button><button id="cpx" class="ghost">Cancel</button></div>
+  </div>
+</div>
+<div id="tip" hidden></div>
 <div id="toast" role="status" hidden></div>
 
 <script src="stamps.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
-const {CATS,FACES,ST,drawStamp,drawThumb,starPath}=window.SD_STAMPS;
+const {CATS,FACES,STYLES,ST,drawStyled,drawThumb,starPath}=window.SD_STAMPS;
 const paper=$('paper'),over=$('over'),stage=$('stage');
 const ctx=paper.getContext('2d',{willReadFrequently:true}),octx=over.getContext('2d');
 const DPR=Math.min(window.devicePixelRatio||1,2);
@@ -148,15 +183,15 @@ const SV='<svg viewBox="0 0 24 24">';
 const TOOLS=[
  ['brush','Brush','<path d="M4 20c3 0 5-1.5 5-4l9.5-11.5 2 2L9 16c-2.5 0-5 1.5-5 4z"/>'],
  ['crayon','Crayon','<path d="M5 19l1-4L16 5l3 3L9 18z"/><path d="M14 7l3 3"/>'],
- ['rainbow','Rainbow','<path d="M2 18a10 10 0 0120 0"/><path d="M6 18a6 6 0 0112 0"/><path d="M10 18a2 2 0 014 0"/>'],
+ ['rainbow','Rainbow','<g stroke-width="2.2"><path d="M2.5 19a9.5 9.5 0 0119 0" stroke="#e8452c"/><path d="M4.7 19a7.3 7.3 0 0114.6 0" stroke="#ff8c1a"/><path d="M6.9 19a5.1 5.1 0 0110.2 0" stroke="#ffd23f"/><path d="M9.1 19a2.9 2.9 0 015.8 0" stroke="#4fc04a"/></g><path d="M1.4 19a10.6 10.6 0 0121.2 0M10.2 19a1.8 1.8 0 013.6 0" stroke="#1b1f3b" stroke-width=".9" opacity=".55"/>'],
  ['sparkle','Sparkle','<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>'],
- ['eraser','Eraser','<path d="M4 15l8-8 6 6-5 5H7z"/><path d="M10 20h10"/>'],
- ['fill','Fill','<path d="M4 11l6-6 7 7-6 6z"/><path d="M19.5 14c0 2 1.5 3 1.5 4.3a1.5 1.5 0 01-3 0c0-1.3 1.5-2.3 1.5-4.3z"/>'],
+ ['eraser','Eraser','<g transform="rotate(-38 12 12)" stroke="#1b1f3b" stroke-width="1.4"><path d="M4 9.5h16a1.5 1.5 0 011.5 1.5v3.5H2.5V11A1.5 1.5 0 014 9.5z" fill="#ffa3c2"/><path d="M2.5 14.5h19v1.5a1.5 1.5 0 01-1.5 1.5H4A1.5 1.5 0 012.5 16z" fill="#e8628f"/><path d="M5.5 11.6h9" stroke="#fff" stroke-width="1.2" opacity=".75"/></g><path d="M17.5 21.2h.01M20.3 20h.01" stroke="#e8628f" stroke-width="2.2"/>'],
+ ['fill','Fill','<path d="M15.3 6.2Q11.5 -.6 5.4 3" stroke-width="1.7"/><path d="M15.2 13.2c1.6 1.4 2.6 3.4 2.6 5.3v1.2" stroke="var(--paint)" stroke-width="2.6"/><ellipse cx="18" cy="21.2" rx="3.6" ry="1.3" fill="var(--paint)" stroke="none"/><g transform="rotate(115 10 10)" stroke="#1b1f3b" stroke-width="1.4"><path d="M4.5 6.5l1.6 10.5h7.8l1.6-10.5z" fill="#cfd6ea"/><ellipse cx="10" cy="6.5" rx="5.5" ry="1.6" fill="var(--paint)"/></g>'],
  ['stamp','Stamps','<circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10.5" ry="3.6" transform="rotate(-20 12 12)"/>']
 ];
 const lget=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lset=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
-const S={tool:'brush',color:'#3557d6',size:14,ssize:50,cat:'planets',stamp:'earth',face:'happy',fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
+const S={tool:'brush',color:'#3557d6',size:14,ssize:50,cat:'planets',stamp:'earth',face:'auto',style:'cartoon',fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
 let dirty=false,stT=0;
 const soon=()=>{clearTimeout(stT);stT=setTimeout(()=>stash(),1200)};
 
@@ -287,16 +322,16 @@ function seg(a,b){
   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x+(d?0:.01),b.y);ctx.stroke();
  }else if(t==='crayon'){
   const n=Math.max(1,Math.ceil(d/(1.5*DPR)));ctx.fillStyle=S.color;
-  for(let i=d?1:0;i<=n;i++){const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n,w=a.w+(b.w-a.w)*i/n,m=Math.ceil(w/DPR/1.5)+4;
-   for(let k=0;k<m;k++){const g=Math.random()*6.283,rr=Math.sqrt(Math.random())*w/2,s=(1+Math.random()*1.8)*DPR;ctx.globalAlpha=.3+Math.random()*.45;ctx.fillRect(x+Math.cos(g)*rr,y+Math.sin(g)*rr,s,s)}}
+  for(let i=d?1:0;i<=n;i++){const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n,w=a.w+(b.w-a.w)*i/n,m=Math.ceil(w/DPR/1.5)+4,ds=Math.min(1,w/(4*DPR));
+   for(let k=0;k<m;k++){const g=Math.random()*6.283,rr=Math.sqrt(Math.random())*w/2,s=Math.max(1,(1+Math.random()*1.8)*DPR*ds);ctx.globalAlpha=.3+Math.random()*.45;ctx.fillRect(x+Math.cos(g)*rr,y+Math.sin(g)*rr,s,s)}}
   ctx.globalAlpha=1;
  }else if(t==='sparkle'){
   if(!d){sparkStar(b);return}
-  acc+=d;const sp=Math.max(8*DPR,b.w*.8);while(acc>=sp){acc-=sp;sparkStar(b)}
+  acc+=d;const sp=Math.max(Math.min(8*DPR,b.w*2),b.w*.8,1);while(acc>=sp){acc-=sp;sparkStar(b)}
  }
 }
 function ghost(p){octx.clearRect(0,0,over.width,over.height);if(!p)return;
- if(S.tool==='stamp'){octx.globalAlpha=act===null?.45:.9;drawStamp(octx,S.stamp,p.x,p.y,S.ssize*DPR,S.face);octx.globalAlpha=1;return}
+ if(S.tool==='stamp'){octx.globalAlpha=act===null?.45:.9;drawStyled(octx,S.stamp,p.x,p.y,S.ssize*DPR,S.face,S.style,S.color);octx.globalAlpha=1;return}
  octx.beginPath();octx.arc(p.x,p.y,wid(p)/2,0,7);octx.lineWidth=1.5*DPR;octx.strokeStyle='rgba(27,31,59,.6)';octx.stroke()}
 
 over.addEventListener('pointerdown',e=>{
@@ -327,7 +362,7 @@ function end(e){
  if(e.pointerId!==act)return;act=null;
  if(S.tool==='eraser')SFX.squeakStop();
  if(e.type==='pointerup'&&last){
-  if(S.tool==='stamp'){begin();const r=S.ssize*DPR;drawStamp(ctx,S.stamp,last.x,last.y,r,S.face);grow(last.x,last.y,r*2.6+6*DPR);SFX.boing()}
+  if(S.tool==='stamp'){begin();grow(last.x,last.y,drawStyled(ctx,S.stamp,last.x,last.y,S.ssize*DPR,S.face,S.style,S.color));SFX.boing()}
   else if(S.tool==='fill'){begin();if(flood(last.x,last.y,S.color))SFX.bloop()}
  }
  commit();
@@ -357,32 +392,105 @@ function flood(fx,fy,hex){
 }
 
 /* ---------- UI ---------- */
-const tools=$('tools'),colors=$('colors'),cats=$('cats'),stamps=$('stamps'),faces=$('faces');
+const tools=$('tools'),colors=$('colors'),cats=$('cats'),stamps=$('stamps'),faces=$('faces'),styles=$('styles');
 tools.innerHTML=TOOLS.map(([id,l,p])=>`<button class="tool" data-t="${id}" aria-pressed="false">${SV}${p}</svg>${l}</button>`).join('');
 tools.onclick=e=>{const b=e.target.closest('.tool');if(b)setTool(b.dataset.t)};
-colors.innerHTML=COLORS.map(c=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="Color ${c}" aria-pressed="false"></button>`).join('')+'<label class="sw pick" aria-label="Pick any color">+<input type="color" id="cpick" value="#ff6fae"></label>';
-colors.onclick=e=>{const b=e.target.closest('.sw[data-c]');if(b)setColor(b.dataset.c)};
-$('cpick').addEventListener('input',e=>setColor(e.target.value));
-cats.innerHTML=CATS.map(([k,l])=>`<button class="cat" data-k="${k}" aria-pressed="false">${l}</button>`).join('');
-cats.onclick=e=>{const b=e.target.closest('.cat');if(!b)return;S.cat=b.dataset.k;press(cats,'k',S.cat);const first=Object.values(ST).find(s=>s.cat===S.cat);if(ST[S.stamp].cat!==S.cat&&first)S.stamp=first.id;buildStamps();thumbsF();dot()};
-faces.innerHTML=FACES.map(([k,l])=>`<button class="fc" data-f="${k}" aria-label="${l}" aria-pressed="false"><canvas></canvas></button>`).join('');
-stamps.onclick=e=>{const b=e.target.closest('.stp');if(!b)return;S.stamp=b.dataset.s;press(stamps,'s',S.stamp);thumbsF();dot()};
-faces.onclick=e=>{const b=e.target.closest('.fc');if(!b)return;S.face=b.dataset.f;press(faces,'f',S.face);thumbsS();dot()};
+colors.innerHTML=COLORS.map(c=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="Color ${c}" aria-pressed="false"></button>`).join('')+'<button class="sw pick" id="pickb" aria-label="Pick any color" title="Pick any color" aria-pressed="false"><b>+</b><i></i></button>';
+colors.onclick=e=>{const b=e.target.closest('.sw[data-c]');if(b)setColor(b.dataset.c);else if(e.target.closest('#pickb'))openPicker()};
+cats.innerHTML=CATS.map(([k,l])=>`<button class="cat" data-k="${k}" aria-label="${l}" title="${l}" aria-pressed="false"><canvas></canvas></button>`).join('');
+cats.onclick=e=>{const b=e.target.closest('.cat');if(!b)return;S.cat=b.dataset.k;press(cats,'k',S.cat);const first=Object.values(ST).find(s=>s.cat===S.cat);if(ST[S.stamp].cat!==S.cat&&first)S.stamp=first.id;rows();buildStamps();thumbsF();thumbsY();dot()};
+faces.innerHTML=FACES.map(([k,l])=>`<button class="fc" data-f="${k}" aria-label="${l}" title="${l}" aria-pressed="false"><canvas></canvas></button>`).join('');
+styles.innerHTML=STYLES.map(([k,l])=>`<button class="sty" data-y="${k}" aria-label="Art style: ${l}" title="${l}" aria-pressed="false"><canvas></canvas></button>`).join('');
+stamps.onclick=e=>{const b=e.target.closest('.stp');if(!b)return;S.stamp=b.dataset.s;press(stamps,'s',S.stamp);rows();thumbsF();thumbsY();dot()};
+faces.onclick=e=>{const b=e.target.closest('.fc');if(!b)return;S.face=b.dataset.f;press(faces,'f',S.face);thumbsS();thumbsY();dot()};
+styles.onclick=e=>{const b=e.target.closest('.sty');if(!b)return;S.style=b.dataset.y;press(styles,'y',S.style);rows();thumbsS();thumbsF();dot()};
 function press(root,key,val){for(const b of root.children)if(b.dataset[key]!==undefined)b.setAttribute('aria-pressed',b.dataset[key]===val)}
-function buildStamps(){stamps.innerHTML=Object.values(ST).filter(s=>s.cat===S.cat).map(s=>`<button class="stp" data-s="${s.id}" aria-label="${s.label}" aria-pressed="${s.id===S.stamp}"><canvas></canvas></button>`).join('');stamps.scrollLeft=0;thumbsS()}
-function thumbsS(){for(const b of stamps.children)drawThumb(b.firstChild,b.dataset.s,S.face,56)}
-function thumbsF(){for(const b of faces.children)drawThumb(b.firstChild,S.stamp,b.dataset.f,46)}
-function setColor(c){S.color=c;press(colors,'c',c);if(S.tool==='eraser'||S.tool==='stamp')setTool('brush');dot()}
+function buildStamps(){stamps.innerHTML=Object.values(ST).filter(s=>s.cat===S.cat).map(s=>`<button class="stp" data-s="${s.id}" aria-label="${s.label}" title="${s.label}" aria-pressed="${s.id===S.stamp}"><canvas></canvas></button>`).join('');stamps.scrollLeft=0;thumbsS()}
+function thumbsS(){for(const b of stamps.children)drawThumb(b.firstChild,b.dataset.s,S.face,56,S.style,S.color)}
+function thumbsF(){for(const b of faces.children)drawThumb(b.firstChild,S.stamp,b.dataset.f,42,S.style,S.color)}
+function thumbsY(){for(const b of styles.children)drawThumb(b.firstChild,S.stamp,S.face,42,b.dataset.y,S.color)}
+function catIcons(){for(const b of cats.children){const c=CATS.find(x=>x[0]===b.dataset.k);drawThumb(b.firstChild,c[2],c[3],38,c[4],c[5])}}
+function setColor(c){
+ S.color=c;press(colors,'c',c);const pk=$('pickb'),custom=!COLORS.includes(c);pk.setAttribute('aria-pressed',custom);pk.lastChild.style.background=c;
+ tools.style.setProperty('--paint',c);
+ if(S.tool==='stamp'&&S.style==='shadow'){thumbsS();thumbsF();thumbsY()}
+ else if(S.tool==='eraser'||S.tool==='stamp')setTool('brush');
+ dot()}
+/* size slider: exponential, so the small end goes all the way down to about one pixel */
+const SZ={brush:[.35,70],stamp:[4,150]};
+const toSize=(t,[lo,hi])=>lo*Math.pow(hi/lo,t/1000),fromSize=(v,[lo,hi])=>Math.round(1000*Math.log(v/lo)/Math.log(hi/lo));
+// silhouettes show the colours instead of faces; parts have no face to change
+function rows(){const st=S.tool==='stamp';cats.hidden=stamps.hidden=styles.hidden=!st;colors.hidden=st&&S.style!=='shadow';faces.hidden=!st||S.style==='shadow'||ST[S.stamp].cat==='parts'}
 function setTool(t){
  S.tool=t;press(tools,'t',t);const st=t==='stamp';
- colors.hidden=st;cats.hidden=stamps.hidden=faces.hidden=!st;
- const sz=$('sz');if(st){sz.min=14;sz.max=150;sz.value=S.ssize}else{sz.min=2;sz.max=70;sz.value=S.size}
+ rows();
+ $('sz').value=st?fromSize(S.ssize,SZ.stamp):fromSize(S.size,SZ.brush);
  $('szl').textContent=st?'Stamp':'Size';dot();
 }
-$('sz').addEventListener('input',e=>{const v=+e.target.value;if(S.tool==='stamp')S.ssize=v;else S.size=v;dot()});
+$('sz').addEventListener('input',e=>{const v=+e.target.value;if(S.tool==='stamp')S.ssize=toSize(v,SZ.stamp);else S.size=toSize(v,SZ.brush);dot()});
 function dot(){const el=$('dot');
- if(S.tool==='stamp'){el.innerHTML='';const cv=document.createElement('canvas');cv.style.width=cv.style.height='42px';el.appendChild(cv);drawThumb(cv,S.stamp,S.face,42);cv.style.transform=`scale(${.35+.65*(S.ssize-14)/136})`;return}
- const s=Math.min(42,Math.max(3,S.size));el.innerHTML=`<i style="width:${s}px;height:${s}px;background:${S.tool==='eraser'?'#fff;box-shadow:inset 0 0 0 2px #9aa3b5':S.tool==='rainbow'?'conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red)':S.color}"></i>`}
+ if(S.tool==='stamp'){el.innerHTML='';const cv=document.createElement('canvas');cv.style.width=cv.style.height='42px';el.appendChild(cv);drawThumb(cv,S.stamp,S.face,42,S.style,S.color);cv.style.transform=`scale(${.12+.88*fromSize(S.ssize,SZ.stamp)/1000})`;return}
+ const s=Math.min(42,Math.max(1,S.size));el.innerHTML=`<i style="width:${s}px;height:${s}px;background:${S.tool==='eraser'?'#fff;box-shadow:inset 0 0 0 2px #9aa3b5':S.tool==='rainbow'?'conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red)':S.color}"></i>`}
+
+/* long-press (or hover with a mouse) on a stamp, face, style or group shows its name */
+{
+ const dock=document.querySelector('.dock'),tip=$('tip');let lp=null,hideT=0;
+ const show=b=>{const r=b.getBoundingClientRect();tip.textContent=b.getAttribute('aria-label').replace(/^Art style: /,'');tip.hidden=false;
+  const w=tip.offsetWidth/2,x=Math.min(innerWidth-w-6,Math.max(w+6,r.left+r.width/2));tip.style.left=x+'px';tip.style.top=(r.top-8)+'px';clearTimeout(hideT)};
+ const hide=ms=>{clearTimeout(hideT);hideT=setTimeout(()=>tip.hidden=true,ms)};
+ dock.addEventListener('pointerdown',e=>{const b=e.target.closest('.cat,.stp,.fc,.sty');if(!b||e.pointerType==='mouse')return;lp={b,x:e.clientX,y:e.clientY,fired:false};lp.t=setTimeout(()=>{lp.fired=true;show(b)},450)});
+ dock.addEventListener('pointermove',e=>{if(lp&&!lp.fired&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>10){clearTimeout(lp.t);lp=null}});
+ for(const ev of['pointerup','pointercancel'])dock.addEventListener(ev,()=>{if(!lp)return;clearTimeout(lp.t);if(lp.fired)hide(1400);else lp=null});
+ dock.addEventListener('click',e=>{if(lp&&lp.fired){e.stopPropagation();e.preventDefault()}lp=null},true);
+ dock.addEventListener('contextmenu',e=>{if(e.target.closest('.cat,.stp,.fc,.sty'))e.preventDefault()});
+ dock.addEventListener('pointerover',e=>{const b=e.target.closest('.cat,.stp,.fc,.sty');if(b&&e.pointerType==='mouse')show(b)});
+ dock.addEventListener('pointerout',e=>{if(e.pointerType==='mouse')hide(150)});
+}
+
+/* ---------- color picker: big wheel (hue around, saturation outward) + brightness ---------- */
+const CP={h:0,s:1,v:1,R:0};
+function hsv2rgb(h,s,v){const f=n=>{const k=(n+h/60)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1))};return[f(5)*255,f(3)*255,f(1)*255].map(Math.round)}
+function rgb2hsv([r,g,b]){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+ if(d)h=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;return{h:h*60,s:mx?d/mx:0,v:mx}}
+const hex=a=>'#'+a.map(n=>n.toString(16).padStart(2,'0')).join('');
+const cpHex=()=>hex(hsv2rgb(CP.h,CP.s,CP.v));
+const recent=()=>{try{const a=JSON.parse(lget('spacedoodles.colors')||'[]');return Array.isArray(a)?a.filter(c=>/^#[0-9a-f]{6}$/i.test(c)):[]}catch(e){return[]}};
+function openPicker(){
+ const o=rgb2hsv(rgb(S.color));CP.h=o.h;CP.s=o.s<.15?1:o.s;CP.v=o.v<.25?1:o.v; // never open on black or grey
+ $('cpv').value=Math.round(CP.v*100);
+ const rc=recent(),box=$('cprec');
+ box.innerHTML=rc.length?rc.map(c=>`<button class="sw" data-rc="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join(''):'<p>Colors you pick show up here.</p>';
+ $('cpov').hidden=false;requestAnimationFrame(cpLayout);
+}
+function cpLayout(){
+ const wr=$('cpwrap').getBoundingClientRect(),css=Math.max(120,Math.floor(Math.min(wr.width,wr.height)-8)),cv=$('cpwheel');
+ cv.style.width=cv.style.height=css+'px';cv.width=cv.height=Math.min(720,Math.round(css*DPR));CP.R=css/2;cpWheel();cpUI();
+}
+function cpWheel(){
+ const cv=$('cpwheel'),n=cv.width,c=cv.getContext('2d'),img=c.createImageData(n,n),d=img.data,R=n/2;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const dx=x+.5-R,dy=y+.5-R,dist=Math.hypot(dx,dy)/R;if(dist>1+2/R)continue;
+  const[r,g,b]=hsv2rgb((Math.atan2(dy,dx)*180/Math.PI+360)%360,Math.min(1,dist),CP.v),i=(y*n+x)*4;d[i]=r;d[i+1]=g;d[i+2]=b;d[i+3]=Math.max(0,Math.min(1,(1-dist)*R/1.5+1))*255}
+ c.putImageData(img,0,0);
+}
+function cpUI(){
+ const h=cpHex(),a=CP.h*Math.PI/180,cv=$('cpwheel'),wr=$('cpwrap').getBoundingClientRect(),cr=cv.getBoundingClientRect(),th=$('cpthumb');
+ th.style.left=(cr.left-wr.left+CP.R+Math.cos(a)*CP.s*CP.R)+'px';th.style.top=(cr.top-wr.top+CP.R+Math.sin(a)*CP.s*CP.R)+'px';th.style.background=h;
+ $('cpprev').style.background=h;$('cpv').style.background=`linear-gradient(to right,#000,${hex(hsv2rgb(CP.h,CP.s,1))})`;
+}
+{
+ const cv=$('cpwheel');let on=false;
+ const pick=e=>{const r=cv.getBoundingClientRect(),dx=e.clientX-r.left-CP.R,dy=e.clientY-r.top-CP.R;CP.h=(Math.atan2(dy,dx)*180/Math.PI+360)%360;CP.s=Math.min(1,Math.hypot(dx,dy)/CP.R);cpUI()};
+ const wrap=$('cpwrap');
+ wrap.addEventListener('pointerdown',e=>{on=true;try{wrap.setPointerCapture(e.pointerId)}catch(_){}pick(e)});
+ wrap.addEventListener('pointermove',e=>{if(on)pick(e)});
+ for(const ev of['pointerup','pointercancel'])wrap.addEventListener(ev,()=>on=false);
+ $('cpv').addEventListener('input',e=>{CP.v=+e.target.value/100;cpWheel();cpUI()});
+ $('cpx').onclick=()=>$('cpov').hidden=true;
+ const choose=c=>{lset('spacedoodles.colors',JSON.stringify([c,...recent().filter(x=>x!==c)].slice(0,16)));$('cpov').hidden=true;setColor(c)};
+ $('cpok').onclick=()=>choose(cpHex());
+ $('cprec').onclick=e=>{const b=e.target.closest('[data-rc]');if(b)choose(b.dataset.rc)};
+ addEventListener('resize',()=>{if(!$('cpov').hidden)cpLayout()});
+}
 function fingUI(){const b=$('fing');b.textContent='Finger drawing: '+(S.fingers?'on':'off');b.setAttribute('aria-pressed',S.fingers)}
 $('fing').onclick=()=>{S.fingers=!S.fingers;fingUI()};
 function sndUI(){const b=$('snd');b.textContent='Sounds: '+(S.sound?'on':'off');b.setAttribute('aria-pressed',S.sound)}
@@ -490,9 +598,9 @@ $('dlb').onclick=async()=>{
 $('shb').onclick=async()=>{try{const blob=await toBlob();if(AND){AND.sharePicture(await b64(blob),fname()+'.png');return}await navigator.share({files:[new File([blob],fname()+'.png',{type:'image/png'})],title:$('nm').value})}catch(e){}};
 $('gal').onclick=()=>{$('gov').hidden=false};
 $('gx').onclick=()=>$('gov').hidden=true;
-for(const o of['svov','gov'])$(o).addEventListener('click',e=>{if(e.target.id===o)$(o).hidden=true});
+for(const o of['svov','gov','cpov'])$(o).addEventListener('click',e=>{if(e.target.id===o)$(o).hidden=true});
 // Android back button: close an open sheet first; returning false lets the app go to the background
-window.sdBack=()=>{for(const o of['svov','gov'])if(!$(o).hidden){$(o).hidden=true;return true}return false};
+window.sdBack=()=>{for(const o of['cpov','svov','gov'])if(!$(o).hidden){$(o).hidden=true;return true}return false};
 // the Android app calls this when it goes to the background, so nothing is lost if Android closes it
 window.sdStash=()=>{stash()};
 
@@ -512,14 +620,14 @@ if(window.claude&&window.claude.hot)window.claude.hot.snapshot(()=>({img:paper.t
 
 function drawSrc(src){return new Promise(res=>{const img=new Image();img.onload=img.onerror=e=>{if(e.type==='load'){fit();ctx.drawImage(img,0,0)}if(typeof src!=='string')URL.revokeObjectURL(img.src);res(e.type==='load')};img.src=typeof src==='string'?src:URL.createObjectURL(src)})}
 async function start(data){
- fit();setTool('brush');setColor(S.color);press(cats,'k',S.cat);buildStamps();press(faces,'f',S.face);thumbsF();btns();fingUI();sndUI();
+ fit();setTool('brush');setColor(S.color);press(cats,'k',S.cat);buildStamps();press(faces,'f',S.face);thumbsF();press(styles,'y',S.style);thumbsY();catIcons();btns();fingUI();sndUI();
  if(data&&data.cur)S.cur=data.cur;
  syncBase();
  if(data&&data.img){await drawSrc(data.img);syncBase()}
  else{let d=null;try{d=await idb('meta','readonly',s=>s.get('draft'))}catch(e){}
   if(d){if(await drawSrc(d)){syncBase();await restoreHist()}}
   else{const l=lget('spacedoodles.draft');if(l){await drawSrc(l);syncBase()}}}
- if(document.fonts)document.fonts.ready.then(()=>{thumbsS();thumbsF()});
+ if(document.fonts)document.fonts.ready.then(()=>{thumbsS();thumbsF();thumbsY()});
 }
 const hot=window.claude&&window.claude.hot;
 hot&&hot.ready?hot.ready(start):start((hot&&hot.data)||{});
