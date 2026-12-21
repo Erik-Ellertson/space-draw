@@ -442,10 +442,11 @@ function hash(a,b){let h=(a*374761393+b*668265263)|0;h=Math.imul(h^(h>>>13),1274
 const FX={
  outline(cv,c,r){ // coloring page: dark lines on white, ready to fill in
   const W=cv.width,img=c.getImageData(0,0,W,W),d=img.data,o=c.createImageData(W,W),q=o.data,k=Math.max(1,Math.round(r/45));
-  for(let y=0;y<W;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,a=d[i+3];if(a<60)continue;
+  let i=0;const nb=j=>d[j+3]<60||Math.abs(d[j]-d[i])+Math.abs(d[j+1]-d[i+1])+Math.abs(d[j+2]-d[i+2])>110;
+  for(let y=0;y<W;y++)for(let x=0;x<W;x++){i=(y*W+x)*4;const a=d[i+3];if(a<60)continue;
    let edge=a>150&&d[i]*.3+d[i+1]*.59+d[i+2]*.11<70;
-   if(!edge)for(const[dx,dy]of[[k,0],[-k,0],[0,k],[0,-k]]){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=W){edge=true;break}
-    const j=(yy*W+xx)*4;if(d[j+3]<60||Math.abs(d[j]-d[i])+Math.abs(d[j+1]-d[i+1])+Math.abs(d[j+2]-d[i+2])>110){edge=true;break}}
+   // the four neighbours k pixels away: off the canvas, see-through or a big colour jump means an edge
+   if(!edge)edge=x<k||y<k||x>=W-k||y>=W-k||nb(i+k*4)||nb(i-k*4)||nb(i+k*W*4)||nb(i-k*W*4);
    if(edge){q[i]=27;q[i+1]=31;q[i+2]=59}else{q[i]=q[i+1]=q[i+2]=255}q[i+3]=255}
   c.putImageData(o,0,0)},
  crayon(cv,c){
@@ -498,12 +499,24 @@ function drawStyled(c,id,x,y,r,f,style,col){
  if(cv)CACHE.delete(key);else{cv=render(id,f,r,style,col);if(CACHE.size>=4)CACHE.delete(CACHE.keys().next().value)}
  CACHE.set(key,cv);c.drawImage(cv,x-E,y-E);return E;
 }
+/* The stamp drawn once into its own canvas, so the preview that follows the finger is a cheap copy.
+   Returns null when the stamp would need a canvas too big to be worth it. */
+function sprite(id,r,f,style,col){
+ const s=ST[id];if(s&&s.k)r*=s.k;r=Math.min(r,!style||style==='cartoon'?2000:700);
+ const E=ext(r);if(E>1100)return null;
+ if(style&&style!=='cartoon'){const k=[id,f,r,style,style==='shadow'?col:''].join('|');let cv=CACHE.get(k);if(!cv){cv=render(id,f,r,style,col);if(CACHE.size>=4)CACHE.delete(CACHE.keys().next().value);CACHE.set(k,cv)}return{cv,E}}
+ const cv=document.createElement('canvas');cv.width=cv.height=E*2;drawStamp(cv.getContext('2d'),id,E,E,r,f);return{cv,E};
+}
+// half-size of the area a stamp may cover at this size and style
+function stampExt(id,r,style){const s=ST[id];if(s&&s.k)r*=s.k;return ext(Math.min(r,!style||style==='cartoon'?2000:700))}
+// thumbnails: 2x on sharp screens, 1x on plain ones (a quarter of the drawing work)
+const TD=Math.min(2,Math.max(1,Math.round(window.devicePixelRatio||1)));
 function drawThumb(cv,id,f,px,style,col){
- const D=2,s=ST[id];cv.width=cv.height=px*D;const c=cv.getContext('2d');c.clearRect(0,0,px*D,px*D);
+ const D=TD,s=ST[id];cv.width=cv.height=px*D;const c=cv.getContext('2d');c.clearRect(0,0,px*D,px*D);
  if(!s)return;const W=px*D,r=W*s.th,x=W/2+W*s.ox,y=W/2+W*s.oy;
  if(s.disk){c.beginPath();c.arc(W/2,W/2,W*.44,0,7);c.fillStyle=s.disk===true?'#fff':s.disk;c.fill()}
  if(!style||style==='cartoon')drawStamp(c,id,x,y,r,f);
  else{const E=ext(r);c.drawImage(render(id,f,r,style,col),x-E,y-E)}
 }
-window.SD_STAMPS={CATS,FACES,STYLES,ST,drawStamp,drawStyled,drawThumb,starPath};
+window.SD_STAMPS={CATS,FACES,STYLES,ST,drawStamp,drawStyled,drawThumb,sprite,stampExt,starPath};
 })();

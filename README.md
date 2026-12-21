@@ -9,6 +9,19 @@ There are two ways to run it, built from the same files:
 
 Undo has no step limit. Each step stores only the area it changed, compressed. The history is kept with the current picture, so undo still works after the app is closed and opened again. "New picture" is a step too, so undo brings the old picture back. As a safety net for phone storage, the oldest steps are dropped once the history passes about 200 MB.
 
+New pictures start on a starry night by default. **New picture** offers other papers (black, night blue, purple, white, cream, sky blue, or any colour). The eraser and the black hole bring back the paper you picked, stars included.
+
+## Built for old hardware
+
+The app is tuned to stay smooth on slow phones, tablets and old PCs:
+
+- The paper is drawn by the graphics chip. A copy kept in normal memory is used for fills, the black hole and saving, so pixels are rarely read back from the graphics chip.
+- Undo steps and the auto-saved picture are compressed to PNG on a background thread (a Web Worker), not on the drawing thread.
+- Previews (stamp, brush ring, black hole) sit on a small floating canvas that is only moved, never redrawn, while the finger moves.
+- The crayon copies a few pre-drawn speckle pictures instead of scattering hundreds of dots per move.
+- Menu thumbnails are cached and drawn a few per frame; the gallery shows small thumbnails instead of full-size pictures.
+- The paper resolution is capped (2 paper pixels per screen pixel, about 3.5 million pixels for the whole screen).
+
 ## Put the web version on your phone
 
 The app has to be served over HTTPS once so Android can install it. Any static host works. Two easy options:

@@ -43,10 +43,15 @@ h1 svg{width:30px;height:30px;flex:none}
 </header>
 
 <style>
-#stage{flex:1;position:relative;overflow:hidden;margin:0 8px;border-radius:18px;background:#fff;touch-action:none;box-shadow:0 0 0 3px #2a3a85}
+/* The rounded corners are painted on top (::after) instead of clipping the canvases:
+   a rounded clip on a big, constantly changing canvas is costly for older graphics chips. */
+#stage{flex:1;position:relative;overflow:hidden;margin:0 5px;background:#070a1f;touch-action:none}
 #stage canvas{position:absolute;left:0;top:0;touch-action:none}
+#over{position:absolute;inset:0;touch-action:none}
+#gh{pointer-events:none;visibility:hidden;will-change:transform}
+#stage::after{content:'';position:absolute;inset:1px;border-radius:20px;box-shadow:inset 0 0 0 3px #2a3a85,0 0 0 30px var(--bg);pointer-events:none}
 </style>
-<main id="stage"><canvas id="paper" width="1" height="1"></canvas><canvas id="over" width="1" height="1" aria-label="Drawing paper"></canvas></main>
+<main id="stage"><canvas id="paper" width="1" height="1"></canvas><canvas id="gh" width="16" height="16"></canvas><div id="over" role="img" aria-label="Drawing paper"></div></main>
 
 <style>
 .dock{display:grid;gap:7px;padding:8px 8px 10px}
@@ -143,6 +148,11 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 .cplab{margin:4px 0 0;color:var(--mut);font-size:14px}
 #cprec{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;min-height:38px}
 #cprec p{grid-column:1/-1;margin:0;color:var(--mut);font-size:14px}
+#bgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin:4px 0 2px}
+.bgb{flex-direction:column;gap:4px;height:auto;padding:6px;background:var(--pan2);font-size:14px;line-height:1.1}
+.bgb canvas,.bgb i{display:block;width:100%;height:64px;border-radius:10px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+.bgb[aria-pressed=true]{box-shadow:0 0 0 3px var(--acc)}
+.bgb .pk{background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:28px;color:#fff;text-shadow:0 1px 3px #000}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9;background:var(--acc);color:var(--out);font-weight:800;padding:10px 18px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:90vw;text-align:center}
 </style>
 <div class="ov" id="svov" hidden>
@@ -181,6 +191,14 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
     <div class="bar"><button id="cpok" class="pri">Use this color</button><button id="cpx" class="ghost">Cancel</button></div>
   </div>
 </div>
+<div class="ov" id="nwov" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nwh">
+    <h2 id="nwh">New picture</h2>
+    <p class="cplab" style="margin:0 0 6px">Pick your paper. Undo brings the old picture back.</p>
+    <div id="bgs"></div>
+    <div class="bar"><button id="nwx" class="ghost">Cancel</button></div>
+  </div>
+</div>
 <div id="tip" hidden></div>
 <div id="toast" role="status" hidden></div>
 
@@ -188,10 +206,11 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 <script>
 {
 const $=i=>document.getElementById(i);
-const {CATS,FACES,STYLES,ST,drawStyled,drawThumb,starPath}=window.SD_STAMPS;
+const SD=window.SD_STAMPS,{CATS,FACES,STYLES,ST,drawStyled,drawThumb,starPath}=SD;
 const paper=$('paper'),over=$('over'),stage=$('stage');
-const ctx=paper.getContext('2d',{willReadFrequently:true}),octx=over.getContext('2d');
-const DPR=Math.min(window.devicePixelRatio||1,2);
+const ctx=paper.getContext('2d'),gh=$('gh'),gctx=gh.getContext('2d');
+// paper pixels per screen pixel: at most 2, and kept under ~3.5 million pixels for the whole screen on big sharp displays
+const DPR=Math.max(1,Math.min(window.devicePixelRatio||1,2,Math.sqrt(3.5e6/((screen.width*screen.height)||1e6))));
 const inClaude=!!(window.claude&&window.claude.use);
 const AND=window.SpaceDoodlesAndroid||null; // set by the Android app
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)});
@@ -209,9 +228,9 @@ const TOOLS=[
 ];
 const lget=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lset=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
-const S={tool:'brush',color:'#3557d6',size:14,ssize:50,hsize:60,cat:'planets',stamp:'earth',face:'auto',style:'cartoon',fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
+const S={tool:'brush',color:'#3557d6',bg:lget('spacedoodles.bg')||'stars',size:14,ssize:50,hsize:60,cat:'planets',stamp:'earth',face:'auto',style:'cartoon',fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
 let dirty=false,stT=0;
-const soon=()=>{clearTimeout(stT);stT=setTimeout(()=>stash(),1200)};
+const soon=()=>{clearTimeout(stT);stT=setTimeout(()=>stash(),4000)};
 
 /* ---------- sounds (made with Web Audio, no files) ---------- */
 let AC=null;
@@ -270,68 +289,136 @@ const SFX={
 };
 
 /* ---------- canvas setup ---------- */
+// `paper` stays GPU-drawn (no willReadFrequently): pixels are only read back at the end of an action,
+// and the CPU-side copy (`base`) is read instead wherever it can be.
 function fit(){
+ orc=null;
  const r=stage.getBoundingClientRect(),w=Math.ceil(r.width*DPR),h=Math.ceil(r.height*DPR);
  if(w<2||h<2||(paper.width>=w&&paper.height>=h))return;
  const nw=Math.max(w,paper.width),nh=Math.max(h,paper.height);
  const old=document.createElement('canvas');old.width=paper.width;old.height=paper.height;old.getContext('2d').drawImage(paper,0,0);
- paper.width=over.width=nw;paper.height=over.height=nh;
- for(const c of[paper,over]){c.style.width=nw/DPR+'px';c.style.height=nh/DPR+'px'}
- ctx.fillStyle='#fff';ctx.fillRect(0,0,nw,nh);ctx.drawImage(old,0,0);
+ paper.width=nw;paper.height=nh;paper.style.width=nw/DPR+'px';paper.style.height=nh/DPR+'px';
+ paintBg(ctx,0,0,nw,nh);ctx.drawImage(old,0,0);
  const ob=document.createElement('canvas');ob.width=base.width;ob.height=base.height;ob.getContext('2d').drawImage(base,0,0);
- base.width=nw;base.height=nh;bctx.fillStyle='#fff';bctx.fillRect(0,0,nw,nh);bctx.drawImage(ob,0,0);
+ base.width=nw;base.height=nh;paintBg(bctx,0,0,nw,nh);bctx.drawImage(ob,0,0);
 }
 const ro=new ResizeObserver(fit);ro.observe(stage);
+addEventListener('resize',()=>orc=null);
+// where the paper sits on screen, measured once instead of on every pointer event
+let orc=null;const orect=()=>orc||(orc=over.getBoundingClientRect());
+
+/* ---------- paper background: starry night or a plain colour ----------
+ The background is a repeating tile. The eraser paints with it and the black hole leaves it behind,
+ so what shows through is the real background, stars included. */
+const BGS=[['stars','Starry night'],['#05060f','Black'],['#16215a','Night blue'],['#3a1f5e','Space purple'],['#ffffff','White'],['#fff4d6','Cream'],['#bfe3ff','Sky blue']];
+const STAR_BASE='#070a1f',TILES={};
+let bgT=null,bgPat=null,bgPatB=null,bgPx=null,bgN=1;
+function makeTile(k){
+ if(TILES[k])return TILES[k];
+ const t=document.createElement('canvas'),c=t.getContext('2d',{willReadFrequently:true});
+ if(k!=='stars'){t.width=t.height=4;c.fillStyle=k;c.fillRect(0,0,4,4);return TILES[k]=t}
+ const N=Math.round(512*DPR);t.width=t.height=N;c.fillStyle=STAR_BASE;c.fillRect(0,0,N,N);
+ let sd=20251;const R=()=>(sd=(sd*16807)%2147483647)/2147483647,cols=['#ffffff','#ffffff','#dfe8ff','#fff1c9','#ffd6e8','#c9e6ff'];
+ const n=170;
+ for(let i=0;i<n;i++){
+  const x=R()*N,y=R()*N,q=R(),col=cols[R()*cols.length|0],big=q>.93,mid=q>.75,rad=(big?1.5+R()*.8:mid?.9+R()*.5:.45+R()*.45)*DPR,al=big||mid?1:.35+R()*.6;
+  // draw every copy that touches the tile, so the edges join up when it repeats
+  for(const ox of[-N,0,N])for(const oy of[-N,0,N]){const px=x+ox,py=y+oy,m=rad*6;if(px<-m||py<-m||px>N+m||py>N+m)continue;
+   if(big){const g=c.createRadialGradient(px,py,0,px,py,rad*4);g.addColorStop(0,'rgba(200,215,255,.45)');g.addColorStop(1,'rgba(200,215,255,0)');c.fillStyle=g;c.fillRect(px-rad*4,py-rad*4,rad*8,rad*8);
+    c.fillStyle=col;starPath(c,px,py,rad*3,rad*.55,4);c.fill()}
+   c.globalAlpha=al;c.fillStyle=col;c.beginPath();c.arc(px,py,rad,0,7);c.fill();c.globalAlpha=1}}
+ return TILES[k]=t}
+function setBg(k){
+ if(!k||(k!=='stars'&&!/^#[0-9a-f]{6}$/i.test(k)))k='#ffffff';
+ S.bg=k;bgT=makeTile(k);bgN=bgT.width;bgPat=ctx.createPattern(bgT,'repeat');bgPatB=bctx.createPattern(bgT,'repeat');
+ bgPx=bgT.px||(bgT.px=bgT.getContext('2d').getImageData(0,0,bgN,bgN).data); // read once per tile
+ stage.style.background=k==='stars'?STAR_BASE:k;
+}
+function paintBg(c,x,y,w,h){c.save();c.globalAlpha=1;c.globalCompositeOperation='source-over';c.fillStyle=c===bctx?bgPatB:bgPat;c.fillRect(x,y,w,h);c.restore()}
+const bgHex=k=>k==='stars'?STAR_BASE:k;
+const isDark=k=>{const[r,g,b]=rgb(bgHex(k));return r*.3+g*.59+b*.11<110};
+
+/* ---------- PNG encoding on a background thread ----------
+ Compressing pixels is the slowest thing the app does; a Worker keeps it off the drawing thread.
+ Falls back to the page itself where workers or OffscreenCanvas are missing. */
+let encW=null,encN=0;const encP=new Map();
+try{
+ if(window.Worker&&window.OffscreenCanvas&&OffscreenCanvas.prototype.convertToBlob){
+  const src=`onmessage=async e=>{const{id,list}=e.data;try{const out=[];for(const p of list){const oc=new OffscreenCanvas(p.w,p.h);oc.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(p.buf),p.w,p.h),0,0);out.push(await oc.convertToBlob({type:'image/png'}))}postMessage({id,out})}catch(err){postMessage({id,err:String(err)})}}`;
+  encW=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+  encW.onmessage=e=>{const p=encP.get(e.data.id);if(!p)return;encP.delete(e.data.id);e.data.err?p.rej(new Error(e.data.err)):p.res(e.data.out)};
+  encW.onerror=()=>{encW=null;for(const p of encP.values())p.rej(new Error('worker'));encP.clear()};
+ }
+}catch(e){encW=null}
+async function pngOf(im){
+ if(window.OffscreenCanvas){const oc=new OffscreenCanvas(im.width,im.height);oc.getContext('2d').putImageData(im,0,0);return oc.convertToBlob({type:'image/png'})}
+ const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').putImageData(im,0,0);return new Promise(r=>c.toBlob(r,'image/png'))}
+// give: true hands the pixel buffers over (no copy) when the caller is done with them
+async function enc(list,give){
+ if(encW){try{return await new Promise((res,rej)=>{const id=++encN;encP.set(id,{res,rej});
+  const msg=list.map(im=>({w:im.width,h:im.height,buf:give?im.data.buffer:im.data.slice().buffer}));encW.postMessage({id,list:msg},msg.map(m=>m.buf))})}
+  catch(e){if(give)throw e}}
+ const out=[];for(const im of list)out.push(await pngOf(im));return out;
+}
+// a piece of a full-canvas ImageData, copied row by row
+function crop(full,x,y,w,h){const o=new ImageData(w,h),W=full.width,s=full.data,d=o.data;for(let r=0;r<h;r++)d.set(s.subarray(((y+r)*W+x)*4,((y+r)*W+x+w)*4),r*w*4);return o}
 
 /* ---------- history: unlimited undo/redo ----------
  Each action stores only the rectangle it changed (before + after pixels).
  Patches are PNG-compressed in the background, kept in IndexedDB, and survive app restarts.
- `base` mirrors the paper as of the last committed action. */
+ `base` mirrors the paper as of the last committed action, on the CPU, so reading it is cheap. */
 const base=document.createElement('canvas'),bctx=base.getContext('2d',{willReadFrequently:true});
 base.width=base.height=1;
 let hist=[],pos=0,box=null,busy=false,seq=0,rawBytes=0,chain=Promise.resolve();
-const RAW_MAX=48e6,HOT=4,DISK_MAX=200e6;let diskBytes=0;
+// raw (uncompressed) pixels kept for quick undo; older steps are undone from their PNG
+const RAW_MAX=24e6,HOT=2,DISK_MAX=200e6;let diskBytes=0;
 function syncBase(){if(base.width!==paper.width||base.height!==paper.height){base.width=paper.width;base.height=paper.height}bctx.drawImage(paper,0,0)}
 function begin(){box=null}
 function grow(x,y,r){const a=x-r,b=y-r,c=x+r,d=y+r;if(!box)box=[a,b,c,d];else{if(a<box[0])box[0]=a;if(b<box[1])box[1]=b;if(c>box[2])box[2]=c;if(d>box[3])box[3]=d}}
 function growAll(){box=[0,0,paper.width,paper.height]}
-function commit(){
- const b=box;box=null;if(!b)return;
+/* o.full: a full-canvas ImageData that already holds the result (fill, black hole), so the paper isn't read back.
+   o.gb / o.ga: the background before / after, for steps that change it (new picture, open). */
+function commit(o){
+ o=o||{};const b=box;box=null;if(!b)return;
  const x=Math.max(0,Math.floor(b[0])),y=Math.max(0,Math.floor(b[1])),w=Math.min(paper.width,Math.ceil(b[2]))-x,h=Math.min(paper.height,Math.ceil(b[3]))-y;
  if(w<1||h<1)return;
- let bi,ai;try{bi=bctx.getImageData(x,y,w,h);ai=ctx.getImageData(x,y,w,h)}catch(e){syncBase();return}
- bctx.putImageData(ai,x,y);
+ // the paper itself is never read with getImageData: after a couple of reads Chrome moves a canvas off the
+ // graphics chip for good. The changed area is copied into `base` instead and read there.
+ let bi,ai;try{bi=bctx.getImageData(x,y,w,h);
+  if(o.full){ai=crop(o.full,x,y,w,h);bctx.putImageData(ai,x,y)}
+  else{bctx.drawImage(paper,x,y,w,h,x,y,w,h);ai=bctx.getImageData(x,y,w,h)}}
+ catch(e){syncBase();return}
  dropFrom(pos);
- const en={id:++seq,x,y,w,h,b:{raw:bi},a:{raw:ai}};rawBytes+=bi.data.length*2;
+ const en={id:++seq,x,y,w,h,b:{raw:bi},a:{raw:ai}};if(o.gb!==undefined){en.gb=o.gb;en.ga=o.ga}
+ rawBytes+=bi.data.length*2;
  hist.push(en);pos=hist.length;dirty=true;soon();btns();encode(en);
 }
 const size=e=>(e.b.blob?e.b.blob.size:0)+(e.a.blob?e.a.blob.size:0);
-function dropFrom(i,n){const gone=hist.splice(i,n===undefined?hist.length:n);if(!gone.length)return;for(const e of gone){diskBytes-=size(e);for(const s of[e.b,e.a])if(s.raw){rawBytes-=s.raw.data.length;s.raw=null}}
+function dropFrom(i,n){const gone=hist.splice(i,n===undefined?hist.length:n);if(!gone.length)return;for(const e of gone){e.dead=true;diskBytes-=size(e);for(const s of[e.b,e.a])if(s.raw){rawBytes-=s.raw.data.length;s.raw=null}}
  const ids=gone.map(e=>e.id);idb('hist','readwrite',st=>{for(const id of ids)st.delete(id)}).catch(()=>{})}
-async function pngOf(im){
- if(window.OffscreenCanvas){const oc=new OffscreenCanvas(im.width,im.height);oc.getContext('2d').putImageData(im,0,0);return oc.convertToBlob({type:'image/png'})}
- const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').putImageData(im,0,0);return new Promise(r=>c.toBlob(r,'image/png'))}
 function encode(en){chain=chain.then(async()=>{
- if(!hist.includes(en))return;
- try{for(const s of[en.b,en.a])if(!s.blob&&s.raw)s.blob=await pngOf(s.raw)}catch(e){return}
- if(!hist.includes(en))return;
+ if(en.dead)return;
+ try{const sides=[en.b,en.a].filter(s=>!s.blob&&s.raw),out=await enc(sides.map(s=>s.raw));sides.forEach((s,i)=>s.blob=out[i])}catch(e){return}
+ if(en.dead||!en.b.blob||!en.a.blob)return;
  diskBytes+=size(en);
  // only a safety net for phone storage: the very oldest steps go once history passes ~200 MB
  let n=0,t=diskBytes;while(t>DISK_MAX&&n<pos-HOT)t-=size(hist[n++]);
  if(n){dropFrom(0,n);pos-=n;btns()}
- idb('hist','readwrite',st=>st.put({id:en.id,x:en.x,y:en.y,w:en.w,h:en.h,b:en.b.blob,a:en.a.blob})).catch(()=>{});
+ const row={id:en.id,x:en.x,y:en.y,w:en.w,h:en.h,b:en.b.blob,a:en.a.blob};if(en.gb!==undefined){row.gb=en.gb;row.ga=en.ga}
+ idb('hist','readwrite',st=>st.put(row)).catch(()=>{});
  trim();
 })}
-function trim(){ // free raw pixels far from the current spot once their PNG exists
- if(rawBytes<=RAW_MAX)return;
- const order=hist.map((e,i)=>[Math.abs(i-pos),e]).sort((p,q)=>q[0]-p[0]);
- for(const[d,e]of order){if(rawBytes<=RAW_MAX||d<HOT)break;for(const s of[e.b,e.a])if(s.raw&&s.blob){rawBytes-=s.raw.data.length;s.raw=null}}
+function trim(){ // free raw pixels far from the current spot once their PNG exists, farthest first
+ let i=0,j=hist.length-1;
+ while(rawBytes>RAW_MAX&&i<=j){
+  const far=pos-i>=j-pos,k=far?i++:j--,e=hist[k];if(Math.abs(k-pos)<HOT)break;
+  for(const s of[e.b,e.a])if(s.raw&&s.blob){rawBytes-=s.raw.data.length;s.raw=null}}
 }
 async function paint(en,side){
  const s=en[side];
- if(s.raw){ctx.putImageData(s.raw,en.x,en.y);bctx.putImageData(s.raw,en.x,en.y);return}
- const bm=await createImageBitmap(s.blob);
- ctx.drawImage(bm,en.x,en.y);bctx.drawImage(bm,en.x,en.y);bm.close&&bm.close();
+ if(s.raw){ctx.putImageData(s.raw,en.x,en.y);bctx.putImageData(s.raw,en.x,en.y)}
+ else{const bm=await createImageBitmap(s.blob);ctx.drawImage(bm,en.x,en.y);bctx.drawImage(bm,en.x,en.y);bm.close&&bm.close()}
+ if(en.gb!==undefined)setBg(side==='b'?en.gb:en.ga);
 }
 async function step(dir){
  if(busy||act!==null)return;const i=dir<0?pos-1:pos;if(i<0||i>=hist.length)return;
@@ -351,132 +438,219 @@ async function restoreHist(){
  const by=new Map(rows.map(r=>[r.id,r]));
  // keep only the unbroken run of steps around the saved spot
  let lo=st.pos,hi=st.pos;while(lo>0&&by.has(st.ids[lo-1]))lo--;while(hi<st.ids.length&&by.has(st.ids[hi]))hi++;
- hist=st.ids.slice(lo,hi).map(id=>{const r=by.get(id);return{id,x:r.x,y:r.y,w:r.w,h:r.h,b:{blob:r.b},a:{blob:r.a}}});pos=st.pos-lo;
+ hist=st.ids.slice(lo,hi).map(id=>{const r=by.get(id),e={id,x:r.x,y:r.y,w:r.w,h:r.h,b:{blob:r.b},a:{blob:r.a}};if(r.gb!==undefined){e.gb=r.gb;e.ga=r.ga}return e});pos=st.pos-lo;
  diskBytes=hist.reduce((t,e)=>t+size(e),0);
  const keep=new Set(hist.map(e=>e.id)),stale=rows.filter(r=>!keep.has(r.id)).map(r=>r.id);
  if(stale.length)idb('hist','readwrite',s=>{for(const id of stale)s.delete(id)}).catch(()=>{});
  btns();
 }
 
+/* ---------- previews (stamp, brush ring, black hole) ----------
+ They live on a small canvas of their own that floats over the paper. It is drawn once and then only
+ moved with a CSS transform, which the graphics chip does for free; no full-screen layer to repaint. */
+let gE=0,gSc=1,gk=null,gOn=false;
+// size the preview for a square of half-size E (paper pixels) around x,y; sc<1 draws it at lower resolution
+function gplace(x,y,E,sc){
+ sc=sc||1;const n=Math.ceil(2*E*sc/16)*16;
+ if(gh.width!==n||gh.height!==n||gSc!==sc){gh.width=gh.height=n;gh.style.width=gh.style.height=n/sc/DPR+'px'}else{gctx.setTransform(1,0,0,1,0,0);gctx.clearRect(0,0,n,n)}
+ gSc=sc;gE=n/sc/2;gctx.setTransform(sc,0,0,sc,0,0);gk=null;gmove(x,y);return gctx}
+function gmove(x,y){gh.style.transform=`translate(${(x-gE)/DPR}px,${(y-gE)/DPR}px)`;if(!gOn){gh.style.visibility='visible';gOn=true}}
+function oclear(){if(gOn){gh.style.visibility='hidden';gOn=false}}
+
 /* ---------- painting ---------- */
-let act=null,last=null,hue=0,acc=0,lastT=0,lastChime=0;
-function pt(e){const r=over.getBoundingClientRect(),pen=e.pointerType==='pen';return{x:(e.clientX-r.left)*DPR,y:(e.clientY-r.top)*DPR,pr:pen&&e.pressure>0?e.pressure:.5}}
+let act=null,last=null,hue=0,acc=0,lastT=0,lastChime=0,crAcc=0;
+function pt(e,r){const pen=e.pointerType==='pen';return{x:(e.clientX-r.left)*DPR,y:(e.clientY-r.top)*DPR,pr:pen&&e.pressure>0?e.pressure:.5}}
 const wid=p=>Math.max(1,S.size*DPR*(.25+p.pr*1.5));
 function rgb(h){const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255]}
 function sparkStar(p){const s=p.w*(.4+Math.random()*.5),a=Math.random()*6.283,d=Math.random()*p.w*.7,x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d;
  starPath(ctx,x,y,s,s*.42,Math.random()<.5?4:5);ctx.fillStyle=Math.random()<.45?S.color:`hsl(${Math.random()*360|0} 95% 62%)`;ctx.fill();
  ctx.beginPath();ctx.arc(x,y,s*.18,0,7);ctx.fillStyle='#fff';ctx.fill();
  const now=performance.now();if(now-lastChime>110){lastChime=now;SFX.chime()}}
+/* crayon: the grain is pre-drawn into a few small "speckle" pictures per size and colour, then copied
+   along the stroke. Same look as scattering hundreds of dots one by one, for a handful of copies. */
+const CRS=new Map();let crBytes=0;
+const crStep=w=>Math.max(1,Math.round(Math.max(1.5*DPR,w*.12)/(1.5*DPR))); // dabs folded into one speckle picture
+function crSprite(w){
+ const q=Math.round(Math.log(Math.max(1,w))/Math.log(1.08)),key=S.color+'|'+q;let set=CRS.get(key);
+ if(set){CRS.delete(key);CRS.set(key,set)}else{set={v:[],w:Math.pow(1.08,q)};CRS.set(key,set)}
+ const vi=Math.random()*4|0;if(set.v[vi])return set.v[vi];
+ const wb=set.w,rep=crStep(wb),m=Math.ceil(wb/DPR/1.5)+4,ds=Math.min(1,wb/(4*DPR)),smax=Math.max(1,2.8*DPR*ds),N=2*Math.ceil(wb/2+smax+2),C=N/2;
+ const cv=document.createElement('canvas');cv.width=cv.height=N;const c=cv.getContext('2d');c.fillStyle=S.color;
+ for(let k=0;k<m*rep;k++){const g=Math.random()*6.283,rr=Math.sqrt(Math.random())*wb/2,s=Math.max(1,(1+Math.random()*1.8)*DPR*ds);c.globalAlpha=.3+Math.random()*.45;c.fillRect(C+Math.cos(g)*rr,C+Math.sin(g)*rr,s,s)}
+ const sp={cv,C,rep};set.v[vi]=sp;crBytes+=N*N*4;
+ while(crBytes>24e6&&CRS.size>1){const [k,o]=CRS.entries().next().value;CRS.delete(k);for(const v of o.v)if(v)crBytes-=v.cv.width*v.cv.width*4}
+ return sp}
+// each copy is turned or flipped at random (exact pixel copies, no blur), so the grain never lines up into streaks
+const TURN=[[1,0,0,1],[-1,0,0,1],[1,0,0,-1],[-1,0,0,-1],[0,1,1,0],[0,-1,1,0],[0,1,-1,0],[0,-1,-1,0]];
+function crDab(x,y,w){const sp=crSprite(w),o=TURN[Math.random()*8|0];ctx.setTransform(o[0],o[1],o[2],o[3],Math.round(x),Math.round(y));ctx.drawImage(sp.cv,-sp.C,-sp.C);ctx.setTransform(1,0,0,1,0,0)}
 function seg(a,b){
  const t=S.tool,d=Math.hypot(b.x-a.x,b.y-a.y),pad=Math.max(a.w,b.w)*1.7+4*DPR;
  grow(a.x,a.y,pad);grow(b.x,b.y,pad);
  if(t==='brush'||t==='eraser'||t==='rainbow'){
-  let col=t==='eraser'?'#fff':S.color;
+  let col=t==='eraser'?bgPat:S.color;
   if(t==='rainbow'){hue=(hue+d*.7/DPR)%360;col=`hsl(${hue|0} 92% 55%)`}
   ctx.strokeStyle=col;ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=(a.w+b.w)/2;
   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x+(d?0:.01),b.y);ctx.stroke();
  }else if(t==='crayon'){
-  const n=Math.max(1,Math.ceil(d/(1.5*DPR)));ctx.fillStyle=S.color;
-  for(let i=d?1:0;i<=n;i++){const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n,w=a.w+(b.w-a.w)*i/n,m=Math.ceil(w/DPR/1.5)+4,ds=Math.min(1,w/(4*DPR));
-   for(let k=0;k<m;k++){const g=Math.random()*6.283,rr=Math.sqrt(Math.random())*w/2,s=Math.max(1,(1+Math.random()*1.8)*DPR*ds);ctx.globalAlpha=.3+Math.random()*.45;ctx.fillRect(x+Math.cos(g)*rr,y+Math.sin(g)*rr,s,s)}}
-  ctx.globalAlpha=1;
+  // as many dabs as the old dot-by-dot crayon made (one every 1.5px, at least one per move), folded into speckle pictures
+  const w=(a.w+b.w)/2,rep=crStep(w);
+  if(!d){for(let k=Math.max(1,Math.round(2/rep));k--;)crDab(b.x,b.y,w);crAcc=0;return}
+  crAcc+=Math.max(1,Math.ceil(d/(1.5*DPR)));const n=Math.floor(crAcc/rep);crAcc-=n*rep;
+  for(let i=1;i<=n;i++){const f=i/n;crDab(a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f,a.w+(b.w-a.w)*f)}
  }else if(t==='sparkle'){
   if(!d){sparkStar(b);return}
   acc+=d;const sp=Math.max(Math.min(8*DPR,b.w*2),b.w*.8,1);while(acc>=sp){acc-=sp;sparkStar(b)}
  }
 }
-function ghost(p){octx.clearRect(0,0,over.width,over.height);if(!p)return;
+// brush and eraser: all the points of one pointer event in one path (a new piece only where the pen pressure changes the width)
+function line(a,pts){
+ ctx.strokeStyle=S.tool==='eraser'?bgPat:S.color;ctx.lineCap=ctx.lineJoin='round';
+ let w=-1,p0=a;
+ for(const p of pts){const lw=(p0.w+p.w)/2,pad=Math.max(p0.w,p.w)*1.7+4*DPR;grow(p0.x,p0.y,pad);grow(p.x,p.y,pad);
+  if(Math.abs(lw-w)>.75){if(w>0)ctx.stroke();ctx.beginPath();ctx.moveTo(p0.x,p0.y);ctx.lineWidth=w=lw}
+  ctx.lineTo(p.x,p.y);p0=p}
+ if(w>0)ctx.stroke();
+}
+// the stamp preview is drawn once into its own canvas and only copied while the finger moves
+let gsp=null;
+function stampSprite(){const k=[S.stamp,S.face,S.style,S.color,S.ssize].join('|');if(!gsp||gsp.k!==k)gsp={k,s:SD.sprite(S.stamp,S.ssize*DPR,S.face,S.style,S.color)};return gsp.s}
+function ghost(p){if(!p){oclear();return}
  if(S.tool==='hole'){holeDraw(p.x,p.y,0);return}
- if(S.tool==='stamp'){octx.globalAlpha=act===null?.45:.9;drawStyled(octx,S.stamp,p.x,p.y,S.ssize*DPR,S.face,S.style,S.color);octx.globalAlpha=1;return}
- octx.beginPath();octx.arc(p.x,p.y,wid(p)/2,0,7);octx.lineWidth=1.5*DPR;octx.strokeStyle='rgba(27,31,59,.6)';octx.stroke()}
+ gh.style.opacity=S.tool==='stamp'?(act===null?.45:.9):1;
+ if(S.tool==='stamp'){const X=Math.round(p.x),Y=Math.round(p.y),sp=stampSprite(),k='s'+gsp.k;
+  if(gk!==k){if(sp){const c=gplace(X,Y,sp.E);c.drawImage(sp.cv,gE-sp.E,gE-sp.E)}
+   else{const E=SD.stampExt(S.stamp,S.ssize*DPR,S.style),c=gplace(X,Y,E,.5);drawStyled(c,S.stamp,gE,gE,S.ssize*DPR,S.face,S.style,S.color)} // giant: half resolution
+   gk=k}
+  gmove(X,Y);return}
+ const r=wid(p)/2,k='r'+Math.round(r*2);
+ if(gk!==k){const c=gplace(p.x,p.y,r+3*DPR);c.beginPath();c.arc(gE,gE,r,0,7);c.lineWidth=3*DPR;c.strokeStyle='rgba(255,255,255,.6)';c.stroke();c.lineWidth=1.5*DPR;c.strokeStyle='rgba(27,31,59,.75)';c.stroke();gk=k}
+ gmove(p.x,p.y)}
+function placeStamp(x,y){const sp=stampSprite();
+ if(sp){const X=Math.round(x),Y=Math.round(y);ctx.drawImage(sp.cv,X-sp.E,Y-sp.E);grow(X,Y,sp.E)}
+ else grow(x,y,drawStyled(ctx,S.stamp,x,y,S.ssize*DPR,S.face,S.style,S.color))}
 
+over.addEventListener('pointerenter',()=>orc=null);
+// Cancel the touch sequence itself (pointer events still arrive). Otherwise lifting a moving finger starts a
+// "fling", and Android swallows the next tap (Undo, a tool...) as "stop the fling" for about a second.
+for(const t of['touchstart','touchmove'])over.addEventListener(t,e=>e.preventDefault(),{passive:false});
 over.addEventListener('pointerdown',e=>{
  if(e.pointerType==='pen'&&!S.penSeen){S.penSeen=true;S.fingers=false;fingUI();toast('Pen found! Fingers won\'t draw now (change it in My drawings)')}
  if(e.pointerType==='touch'&&S.penSeen&&!S.fingers)return;
  if(act!==null||busy)return;
  e.preventDefault();act=e.pointerId;try{over.setPointerCapture(e.pointerId)}catch(_){}
- const p=pt(e);last=p;lastT=e.timeStamp;
+ orc=null;const p=pt(e,orect());last=p;lastT=e.timeStamp;
  if(S.tool==='stamp'){ghost(p);return}
  if(S.tool==='fill')return;
- octx.clearRect(0,0,over.width,over.height);
+ oclear();
  if(S.tool==='hole'){begin();holeStart(p);return}
  if(S.tool==='eraser')SFX.eraseStart();
- begin();p.w=wid(p);acc=0;seg(p,p);
+ begin();p.w=wid(p);acc=0;crAcc=0;seg(p,p);
 });
 over.addEventListener('pointermove',e=>{
- if(act===null){if(e.pointerType==='pen'||e.pointerType==='mouse')ghost(S.tool==='fill'?null:pt(e));return}
+ const r=orect();
+ if(act===null){if(e.pointerType==='pen'||e.pointerType==='mouse')ghost(S.tool==='fill'?null:pt(e,r));return}
  if(e.pointerId!==act)return;
- if(S.tool==='hole'){last=pt(e);if(H){H.x=last.x;H.y=last.y}return}
+ if(S.tool==='hole'){last=pt(e,r);if(H){H.x=last.x;H.y=last.y}return}
  let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];
  const before=last;
- for(const ev of evs){const p=pt(ev);
-  if(S.tool==='stamp'||S.tool==='fill'){last=p;continue}
-  p.w=wid(p);seg(last,p);last=p}
- if(S.tool==='stamp')ghost(last);
+ if(S.tool==='stamp'||S.tool==='fill'){last=pt(evs[evs.length-1],r);if(S.tool==='stamp')ghost(last)}
+ else{const pts=evs.map(ev=>{const p=pt(ev,r);p.w=wid(p);return p});
+  if(S.tool==='brush'||S.tool==='eraser')line(last,pts);else for(const p of pts){seg(last,p);last=p}
+  last=pts[pts.length-1]}
  if(S.tool==='eraser'&&before){const dt=Math.max(1,e.timeStamp-lastT);SFX.erase(Math.hypot(last.x-before.x,last.y-before.y)/DPR/dt)}
  lastT=e.timeStamp;
 });
 function end(e){
  if(e.pointerId!==act)return;act=null;
  if(S.tool==='eraser')SFX.eraseStop();
- if(S.tool==='hole')holeStop();
+ let full=null;
+ if(S.tool==='hole'){full=H&&H.img;holeStop()}
  if(e.type==='pointerup'&&last){
-  if(S.tool==='stamp'){begin();grow(last.x,last.y,drawStyled(ctx,S.stamp,last.x,last.y,S.ssize*DPR,S.face,S.style,S.color));SFX.boing()}
-  else if(S.tool==='fill'){begin();if(flood(last.x,last.y,S.color))SFX.bloop()}
+  if(S.tool==='stamp'){begin();placeStamp(last.x,last.y);SFX.boing()}
+  else if(S.tool==='fill'){begin();full=flood(last.x,last.y,S.color);if(full)SFX.bloop()}
  }
- commit();
- last=null;octx.clearRect(0,0,over.width,over.height);soon();
+ commit(full?{full}:null);
+ last=null;oclear();soon();
 }
 over.addEventListener('pointerup',end);
 over.addEventListener('pointercancel',end);
-over.addEventListener('pointerleave',()=>{if(act===null)octx.clearRect(0,0,over.width,over.height)});
+over.addEventListener('pointerleave',()=>{if(act===null)oclear()});
 
-/* ---------- black hole: hold to swirl everything nearby into the middle, where it vanishes ---------- */
-let H=null;
+/* ---------- black hole: hold to swirl everything nearby into the middle, where it vanishes ----------
+ The pixels are read once when the finger goes down and kept in memory; each frame only writes back
+ the swirled square. The swirl's per-pixel geometry is worked out once per hole size (WM). */
+let H=null,WM=null;
 const holeR=()=>Math.min(S.hsize*DPR,420);
-function holeStart(p){H={x:p.x,y:p.y,t0:performance.now(),tl:performance.now(),spin:0};SFX.voidStart();H.raf=requestAnimationFrame(holeTick)}
+function warpMap(R){
+ const eh=Math.max(5*DPR,R*.15),Ri=Math.ceil(R),key=R+'|'+DPR;if(WM&&WM.key===key)return WM;
+ const N=2*Ri,K=new Float32Array(N*N),A=new Float32Array(N*N);
+ for(let my=0;my<N;my++){const dy=my-Ri+.5;for(let mx=0;mx<N;mx++){const dx=mx-Ri+.5,d=Math.sqrt(dx*dx+dy*dy),m=my*N+mx;
+  if(d>=R){A[m]=-2;continue}if(d<eh){A[m]=-1;continue}
+  const f=1-d/R,f2=f*f;K[m]=.085*f2+.9*DPR*f/d;A[m]=.09*f2*(1+eh/d)}}
+ return WM={key,Ri,N,K,A,scr:new Uint8ClampedArray(N*N*4)}}
+function holeStart(p){
+ let img=null;try{img=bctx.getImageData(0,0,base.width,base.height)}catch(e){}
+ H={x:p.x,y:p.y,t0:performance.now(),tl:performance.now(),spin:0,img,od:null};SFX.voidStart();H.raf=requestAnimationFrame(holeTick)}
 function holeStop(){if(!H)return;cancelAnimationFrame(H.raf);H=null;SFX.voidStop()}
 function holeTick(now){if(!H)return;const dt=Math.min(.05,(now-H.tl)/1000);H.tl=now;
  const ramp=Math.min(1,(now-H.t0)/700),R=holeR();H.spin+=dt*(2+4*ramp);
- warp(H.x,H.y,R,ramp*dt*60);grow(H.x,H.y,R+2);dirty=true;holeDraw(H.x,H.y,ramp);H.raf=requestAnimationFrame(holeTick)}
+ if(H.img)warp(H.x,H.y,R,ramp*dt*60);grow(H.x,H.y,R+2);dirty=true;holeDraw(H.x,H.y,ramp);H.raf=requestAnimationFrame(holeTick)}
 function warp(cx,cy,R,s){
- const W=paper.width,Hh=paper.height,x0=Math.max(0,Math.floor(cx-R)),y0=Math.max(0,Math.floor(cy-R)),x1=Math.min(W,Math.ceil(cx+R)),y1=Math.min(Hh,Math.ceil(cy+R)),w=x1-x0,h=y1-y0;
+ const img=H.img,W=img.width,Hh=img.height,D=img.data,M=warpMap(R),Ri=M.Ri,N=M.N,K=M.K,A=M.A,src=M.scr,
+  ci=Math.round(cx),cj=Math.round(cy),x0=Math.max(0,ci-Ri),y0=Math.max(0,cj-Ri),x1=Math.min(W,ci+Ri),y1=Math.min(Hh,cj+Ri),w=x1-x0,h=y1-y0;
  if(w<2||h<2||s<=0)return;
- const img=ctx.getImageData(x0,y0,w,h),src=img.data,out=new Uint8ClampedArray(src),eh=Math.max(5*DPR,R*.15),pull=.085*s,turn=.09*s,inch=.9*DPR*s;
- for(let y=0;y<h;y++){const dy=y0+y+.5-cy;for(let x=0;x<w;x++){const dx=x0+x+.5-cx,d=Math.sqrt(dx*dx+dy*dy);if(d>=R)continue;const i=(y*w+x)*4;
-  if(d<eh){out[i]=out[i+1]=out[i+2]=out[i+3]=255;continue} // gone!
-  const f=1-d/R,f2=f*f,sd=d*(1+pull*f2)+inch*f,a=turn*f2*(1+eh/d),ca=Math.cos(a),sa=Math.sin(a),k=sd/d;
-  let sx=(dx*ca-dy*sa)*k+cx-x0-.5,sy=(dx*sa+dy*ca)*k+cy-y0-.5;
-  sx=sx<0?0:sx>w-1.001?w-1.001:sx;sy=sy<0?0:sy>h-1.001?h-1.001:sy;
-  const ix=sx|0,iy=sy|0,fx=sx-ix,fy=sy-iy,j=(iy*w+ix)*4,j2=j+w*4;
-  for(let c=0;c<3;c++){const top=src[j+c]+(src[j+4+c]-src[j+c])*fx,bot=src[j2+c]+(src[j2+4+c]-src[j2+c])*fx;out[i+c]=top+(bot-top)*fy}
-  out[i+3]=255}}
- img.data.set(out);ctx.putImageData(img,x0,y0)}
-function holeDraw(x,y,ramp){const R=holeR(),eh=Math.max(5*DPR,R*.15),sp=H?H.spin:0;octx.clearRect(0,0,over.width,over.height);octx.save();
+ for(let y=0;y<h;y++)src.set(D.subarray(((y0+y)*W+x0)*4,((y0+y)*W+x1)*4),y*w*4); // this frame's starting pixels
+ const mx0=x0-(ci-Ri),bp=bgPx,bn=bgN,xm=w-1.001,ym=h-1.001,w4=w*4;
+ for(let y=0;y<h;y++){const py=y0+y,dy=py+.5-cj,row=(y+y0-(cj-Ri))*N+mx0;let i=(py*W+x0)*4;
+  for(let x=0;x<w;x++,i+=4){const m=row+x,a0=A[m];if(a0<-1.5)continue;const px=x0+x;
+   if(a0<0){const t=((py%bn)*bn+px%bn)*4;D[i]=bp[t];D[i+1]=bp[t+1];D[i+2]=bp[t+2];D[i+3]=255;continue} // gone! the background shows
+   const dx=px+.5-ci,a=s*a0,a2=a*a,ca=1-a2*(.5-a2*.041666667),sa=a*(1-a2*(.16666667-a2*.008333333)),k=1+s*K[m];
+   let sx=(dx*ca-dy*sa)*k+ci-x0-.5,sy=(dx*sa+dy*ca)*k+cj-y0-.5;
+   sx=sx<0?0:sx>xm?xm:sx;sy=sy<0?0:sy>ym?ym:sy;
+   const ix=sx|0,iy=sy|0,fx=sx-ix,fy=sy-iy,j=(iy*w+ix)*4,j2=j+w4;
+   let t0=src[j]+(src[j+4]-src[j])*fx,b0=src[j2]+(src[j2+4]-src[j2])*fx;D[i]=t0+(b0-t0)*fy;
+   t0=src[j+1]+(src[j+5]-src[j+1])*fx;b0=src[j2+1]+(src[j2+5]-src[j2+1])*fx;D[i+1]=t0+(b0-t0)*fy;
+   t0=src[j+2]+(src[j+6]-src[j+2])*fx;b0=src[j2+2]+(src[j2+6]-src[j2+2])*fx;D[i+2]=t0+(b0-t0)*fy;
+   D[i+3]=255}}
+ ctx.putImageData(img,0,0,x0,y0,w,h)}
+function holeDraw(x,y,ramp){const R=holeR(),eh=Math.max(5*DPR,R*.15),sp=H?H.spin:0;gh.style.opacity=1;const octx=gplace(x,y,Math.max(R+2*DPR,eh*3.2)+2);octx.save();
  // reach: a faint dashed ring that spins
- octx.translate(x,y);octx.rotate(sp*.3);octx.setLineDash([6*DPR,7*DPR]);octx.lineWidth=1.5*DPR;octx.strokeStyle=`rgba(80,60,140,${.35+.3*ramp})`;octx.beginPath();octx.arc(0,0,R,0,7);octx.stroke();octx.setLineDash([]);
+ octx.translate(gE,gE);octx.rotate(sp*.3);octx.setLineDash([6*DPR,7*DPR]);octx.lineWidth=1.5*DPR;octx.strokeStyle=`rgba(150,130,230,${.4+.3*ramp})`;octx.beginPath();octx.arc(0,0,R,0,7);octx.stroke();octx.setLineDash([]);
  // glow + spinning accretion swirl
  const g=octx.createRadialGradient(0,0,eh*.8,0,0,eh*3.2);g.addColorStop(0,'rgba(255,190,80,.95)');g.addColorStop(.35,'rgba(255,120,30,.55)');g.addColorStop(1,'rgba(255,90,20,0)');octx.fillStyle=g;octx.beginPath();octx.arc(0,0,eh*3.2,0,7);octx.fill();
  octx.rotate(sp);octx.lineCap='round';for(let k=0;k<3;k++){octx.rotate(2.094);octx.strokeStyle=k%2?'#ffd23f':'#ff9f1c';octx.lineWidth=Math.max(2,eh*.22);octx.beginPath();octx.arc(0,0,eh*1.55,0,1.7);octx.stroke()}
  octx.beginPath();octx.arc(0,0,eh,0,7);octx.fillStyle='#05060f';octx.fill();octx.lineWidth=Math.max(1.5,eh*.12);octx.strokeStyle='#ffcf6e';octx.stroke();octx.restore()}
 
+/* ---------- fill ----------
+ Reads the CPU copy (`base`, same as the paper between actions). Tapping the background fills all of it,
+ stars included, and only the rows and columns the fill reaches are scanned again afterwards.
+ Returns the full ImageData with the fill in it, or null when nothing changed. */
 function flood(fx,fy,hex){
- const x=Math.floor(fx),y=Math.floor(fy),w=paper.width,h=paper.height;
- if(x<0||y<0||x>=w||y>=h)return false;
- const img=ctx.getImageData(0,0,w,h),d=img.data,[R,G,B]=rgb(hex),i0=(y*w+x)*4,r0=d[i0],g0=d[i0+1],b0=d[i0+2];
- if(Math.abs(r0-R)+Math.abs(g0-G)+Math.abs(b0-B)<10)return false;
- const T=120,seen=new Uint8Array(w*h),diff=j=>{const k=j*4;return Math.abs(d[k]-r0)+Math.abs(d[k+1]-g0)+Math.abs(d[k+2]-b0)};
- const ok=j=>!seen[j]&&diff(j)<=T,st=[y*w+x];
- while(st.length){const j=st.pop();if(!ok(j))continue;const row=j-j%w;let l=j,r=j;while(l>row&&ok(l-1))l--;while(r<row+w-1&&ok(r+1))r++;
-  let up=false,dn=false;
-  for(let q=l;q<=r;q++){seen[q]=1;
-   if(q>=w){const u=ok(q-w);if(u&&!up)st.push(q-w);up=u}
-   if(q<w*h-w){const v=ok(q+w);if(v&&!dn)st.push(q+w);dn=v}}}
- for(let j=0;j<w*h;j++){if(seen[j]===1){for(const n of[j-1,j+1,j-w,j+w])if(n>=0&&n<w*h&&!seen[n]&&diff(n)<=T*2.6)seen[n]=2}}
- let x0=w,y0=h,x1=-1,y1=-1;
- for(let j=0;j<w*h;j++)if(seen[j]){const k=j*4;d[k]=R;d[k+1]=G;d[k+2]=B;d[k+3]=255;const px=j%w,py=(j-px)/w;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py}
- if(x1<0)return false;
- ctx.putImageData(img,0,0,x0,y0,x1-x0+1,y1-y0+1);box=[x0,y0,x1+1,y1+1];return true;
+ const x=Math.floor(fx),y=Math.floor(fy),w=base.width,h=base.height;
+ if(x<0||y<0||x>=w||y>=h)return null;
+ const img=bctx.getImageData(0,0,w,h),d=img.data,[R,G,B]=rgb(hex),i0=(y*w+x)*4,r0=d[i0],g0=d[i0+1],b0=d[i0+2];
+ if(Math.abs(r0-R)+Math.abs(g0-G)+Math.abs(b0-B)<10)return null;
+ const bp=bgPx,bn=bgN,bgAt=(px,py)=>((py%bn)*bn+px%bn)*4,t0=bgAt(x,y),onBg=Math.abs(r0-bp[t0])+Math.abs(g0-bp[t0+1])+Math.abs(b0-bp[t0+2])<=24;
+ const T=120,seen=new Uint8Array(w*h);
+ // how far a pixel is from what was tapped (or from the background there, when the background was tapped)
+ const diff=(px,py)=>{const k=(py*w+px)*4,a=Math.abs(d[k]-r0)+Math.abs(d[k+1]-g0)+Math.abs(d[k+2]-b0);if(!onBg)return a;const t=bgAt(px,py),c=Math.abs(d[k]-bp[t])+Math.abs(d[k+1]-bp[t+1])+Math.abs(d[k+2]-bp[t+2]);return a<c?a:c};
+ const ok=(px,py)=>!seen[py*w+px]&&diff(px,py)<=T;
+ let X0=x,X1=x,Y0=y,Y1=y;const st=[x,y];
+ while(st.length){const py=st.pop(),px0=st.pop();if(!ok(px0,py))continue;let l=px0,r=px0;while(l>0&&ok(l-1,py))l--;while(r<w-1&&ok(r+1,py))r++;
+  if(l<X0)X0=l;if(r>X1)X1=r;if(py<Y0)Y0=py;if(py>Y1)Y1=py;
+  let up=false,dn=false;const row=py*w;
+  for(let q=l;q<=r;q++){seen[row+q]=1;
+   if(py>0){const u=ok(q,py-1);if(u&&!up)st.push(q,py-1);up=u}
+   if(py<h-1){const v=ok(q,py+1);if(v&&!dn)st.push(q,py+1);dn=v}}}
+ // soft edges: take in the half-tone pixels right next to the filled area
+ const ex0=Math.max(0,X0-1),ex1=Math.min(w-1,X1+1),ey0=Math.max(0,Y0-1),ey1=Math.min(h-1,Y1+1),T2=T*2.6;
+ for(let py=Y0;py<=Y1;py++)for(let px=X0;px<=X1;px++){if(seen[py*w+px]!==1)continue;
+  if(px>0&&!seen[py*w+px-1]&&diff(px-1,py)<=T2)seen[py*w+px-1]=2;
+  if(px<w-1&&!seen[py*w+px+1]&&diff(px+1,py)<=T2)seen[py*w+px+1]=2;
+  if(py>0&&!seen[(py-1)*w+px]&&diff(px,py-1)<=T2)seen[(py-1)*w+px]=2;
+  if(py<h-1&&!seen[(py+1)*w+px]&&diff(px,py+1)<=T2)seen[(py+1)*w+px]=2}
+ for(let py=ey0;py<=ey1;py++)for(let px=ex0,j=py*w+ex0;px<=ex1;px++,j++)if(seen[j]){const k=j*4;d[k]=R;d[k+1]=G;d[k+2]=B;d[k+3]=255}
+ ctx.putImageData(img,0,0,ex0,ey0,ex1-ex0+1,ey1-ey0+1);box=[ex0,ey0,ex1+1,ey1+1];return img;
 }
 
 /* ---------- UI ---------- */
@@ -494,10 +668,29 @@ faces.onclick=e=>{const b=e.target.closest('.fc');if(!b)return;S.face=b.dataset.
 styles.onclick=e=>{const b=e.target.closest('.sty');if(!b)return;S.style=b.dataset.y;press(styles,'y',S.style);rows();thumbsS();thumbsF();dot()};
 function press(root,key,val){for(const b of root.children)if(b.dataset[key]!==undefined)b.setAttribute('aria-pressed',b.dataset[key]===val)}
 function buildStamps(){stamps.innerHTML=Object.values(ST).filter(s=>s.cat===S.cat).map(s=>`<button class="stp" data-s="${s.id}" aria-label="${s.label}" title="${s.label}" aria-pressed="${s.id===S.stamp}"><canvas></canvas></button>`).join('');stamps.scrollLeft=0;thumbsS();edge(stamps)}
-function thumbsS(){for(const b of stamps.children)drawThumb(b.firstChild,b.dataset.s,S.face,56,S.style,S.color)}
-function thumbsF(){for(const b of faces.children)drawThumb(b.firstChild,S.stamp,b.dataset.f,42,S.style,S.color)}
-function thumbsY(){for(const b of styles.children)drawThumb(b.firstChild,S.stamp,S.face,42,b.dataset.y,S.color)}
-function catIcons(){for(const b of cats.children){const c=CATS.find(x=>x[0]===b.dataset.k);drawThumb(b.firstChild,c[2],c[3],38,c[4],c[5])}}
+/* Thumbnails are the heaviest part of the menus. Each one is drawn once per look and kept (TC);
+   rows that are hidden wait until they show, and the rest are drawn a few per frame, visible ones first. */
+const TC=new Map(),TQ=new Map();let tqRaf=0,thumbsOK=false;
+// CPU canvases: painted with the page like a picture, instead of each being its own layer on the graphics chip
+const c2d=cv=>cv.getContext('2d',{willReadFrequently:true});
+function thumb(cv,args){
+ const k=args.join('|');if(cv.dataset.k===k)return;const hit=TC.get(k);
+ if(hit){cv.width=hit.width;cv.height=hit.height;c2d(cv).drawImage(hit,0,0);cv.dataset.k=k;TQ.delete(cv);return}
+ TQ.set(cv,args);if(!tqRaf)tqRaf=requestAnimationFrame(runThumbs)}
+function runThumbs(){
+ tqRaf=0;if(!thumbsOK){tqRaf=requestAnimationFrame(runThumbs);return}
+ const t0=performance.now(),vis=[],rest=[];
+ for(const[cv,args]of TQ){if(!cv.isConnected){TQ.delete(cv);continue}const row=cv.closest('.row'),hid=!cv.offsetParent;if(hid)continue;
+  const r=cv.getBoundingClientRect(),rr=row.getBoundingClientRect();(r.right>rr.left-60&&r.left<rr.right+60?vis:rest).push([cv,args])}
+ for(const[cv,args]of vis.concat(rest)){
+  const k=args.join('|');if(!TC.has(k)){const c=document.createElement('canvas');c2d(c);drawThumb(c,...args);TC.set(k,c);if(TC.size>240)TC.delete(TC.keys().next().value)}
+  const hit=TC.get(k);cv.width=hit.width;cv.height=hit.height;c2d(cv).drawImage(hit,0,0);cv.dataset.k=k;TQ.delete(cv);
+  if(performance.now()-t0>8)break}
+ if(vis.length+rest.length>0&&TQ.size)tqRaf=requestAnimationFrame(runThumbs)}
+function thumbsS(){for(const b of stamps.children)thumb(b.firstChild,[b.dataset.s,S.face,56,S.style,S.color])}
+function thumbsF(){for(const b of faces.children)thumb(b.firstChild,[S.stamp,b.dataset.f,42,S.style,S.color])}
+function thumbsY(){for(const b of styles.children)thumb(b.firstChild,[S.stamp,S.face,42,b.dataset.y,S.color])}
+function catIcons(){for(const b of cats.children){const c=CATS.find(x=>x[0]===b.dataset.k);thumb(b.firstChild,[c[2],c[3],38,c[4],c[5]])}}
 function setColor(c){
  S.color=c;press(colors,'c',c);const pk=$('pickb'),custom=!COLORS.includes(c);pk.setAttribute('aria-pressed',custom);pk.lastChild.style.background=c;
  tools.style.setProperty('--paint',c);
@@ -514,12 +707,12 @@ function rows(){const st=S.tool==='stamp';cats.parentNode.hidden=stamps.parentNo
 /* scroll hints: each row's wrapper gets .l / .r when there is more to scroll that way */
 const ARW=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 function edge(r){const w=r.parentNode,m=r.scrollWidth-r.clientWidth;w.classList.toggle('l',r.scrollLeft>2);w.classList.toggle('r',r.scrollLeft<m-2)}
-function edges(){for(const r of[cats,stamps,faces,styles])edge(r)}
+function edges(){for(const r of[cats,stamps,faces,styles])edge(r);if(TQ.size&&!tqRaf)tqRaf=requestAnimationFrame(runThumbs)}
 for(const r of[cats,stamps,faces,styles]){
  const w=r.parentNode;w.insertAdjacentHTML('beforeend',`<button class="sca l" tabindex="-1" aria-hidden="true">${ARW('M15 5l-7 7 7 7')}</button><button class="sca r" tabindex="-1" aria-hidden="true">${ARW('M9 5l7 7-7 7')}</button>`);
  w.querySelector('.sca.l').onclick=()=>r.scrollBy({left:-r.clientWidth*.7,behavior:'smooth'});
  w.querySelector('.sca.r').onclick=()=>r.scrollBy({left:r.clientWidth*.7,behavior:'smooth'});
- r.addEventListener('scroll',()=>edge(r),{passive:true});
+ r.addEventListener('scroll',()=>{edge(r);if(TQ.size&&!tqRaf)tqRaf=requestAnimationFrame(runThumbs)},{passive:true});
 }
 if(window.ResizeObserver){const ro=new ResizeObserver(edges);for(const r of[cats,stamps,faces,styles])ro.observe(r)}
 function setTool(t){
@@ -529,10 +722,14 @@ function setTool(t){
  $('szl').textContent=st?'Stamp':t==='hole'?'Pull':'Size';dot();
 }
 $('sz').addEventListener('input',e=>{const v=+e.target.value;if(S.tool==='stamp')S.ssize=toSize(v,SZ.stamp);else if(S.tool==='hole')S.hsize=toSize(v,SZ.hole);else S.size=toSize(v,SZ.brush);dot()});
+let dotCv=null;
 function dot(){const el=$('dot');
- if(S.tool==='stamp'){el.innerHTML='';const cv=document.createElement('canvas');cv.style.width=cv.style.height='42px';el.appendChild(cv);drawThumb(cv,S.stamp,S.face,42,S.style,S.color);cv.style.transform=`scale(${.12+.88*fromSize(S.ssize,SZ.stamp)/1000})`;return}
+ if(S.tool==='stamp'){if(!dotCv||dotCv.parentNode!==el){el.innerHTML='';dotCv=document.createElement('canvas');c2d(dotCv);dotCv.style.width=dotCv.style.height='42px';el.appendChild(dotCv)}
+  const k=[S.stamp,S.face,S.style,S.color].join('|');if(dotCv.dataset.k!==k){drawThumb(dotCv,S.stamp,S.face,42,S.style,S.color);dotCv.dataset.k=k}
+  dotCv.style.transform=`scale(${.12+.88*fromSize(S.ssize,SZ.stamp)/1000})`;return}
+ dotCv=null;
  if(S.tool==='hole'){const z=12+30*fromSize(S.hsize,SZ.hole)/1000;el.innerHTML=`<i style="width:${z}px;height:${z}px;background:radial-gradient(#05060f 30%,#ff9f1c 40%,#ffd23f 48%,rgba(255,159,28,.25) 62%,transparent 70%)"></i>`;return}
- const z=Math.max(1,S.size),s=z<=30?z:30+12*Math.log(z/30)/Math.log(SZ.brush[1]/30);el.innerHTML=`<i style="width:${s}px;height:${s}px;background:${S.tool==='eraser'?'#fff;box-shadow:inset 0 0 0 2px #9aa3b5':S.tool==='rainbow'?'conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red)':S.color}"></i>`}
+ const z=Math.max(1,S.size),s=z<=30?z:30+12*Math.log(z/30)/Math.log(SZ.brush[1]/30);el.innerHTML=`<i style="width:${s}px;height:${s}px;background:${S.tool==='eraser'?bgHex(S.bg)+';box-shadow:inset 0 0 0 2px #9aa3b5':S.tool==='rainbow'?'conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red)':S.color}"></i>`}
 
 /* long-press (or hover with a mouse) on a stamp, face, style or group shows its name */
 {
@@ -557,8 +754,9 @@ function rgb2hsv([r,g,b]){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.
 const hex=a=>'#'+a.map(n=>n.toString(16).padStart(2,'0')).join('');
 const cpHex=()=>hex(hsv2rgb(CP.h,CP.s,CP.v));
 const recent=()=>{try{const a=JSON.parse(lget('spacedoodles.colors')||'[]');return Array.isArray(a)?a.filter(c=>/^#[0-9a-f]{6}$/i.test(c)):[]}catch(e){return[]}};
-function openPicker(){
- const o=rgb2hsv(rgb(S.color));CP.h=o.h;CP.s=o.s<.15?1:o.s;CP.v=o.v<.25?1:o.v; // never open on black or grey
+function openPicker(c0,cb){
+ CP.cb=cb||null;$('cph').textContent=cb?'Pick a paper color':'Pick a color';$('cpok').textContent=cb?'Use this paper':'Use this color';
+ const o=rgb2hsv(rgb(c0||S.color));CP.h=o.h;CP.s=o.s<.15?1:o.s;CP.v=o.v<.25?1:o.v; // never open on black or grey
  $('cpv').value=Math.round(CP.v*100);
  const rc=recent(),box=$('cprec');
  box.innerHTML=rc.length?rc.map(c=>`<button class="sw" data-rc="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join(''):'<p>Colors you pick show up here.</p>';
@@ -566,12 +764,15 @@ function openPicker(){
 }
 function cpLayout(){
  const wr=$('cpwrap').getBoundingClientRect(),css=Math.max(120,Math.floor(Math.min(wr.width,wr.height)-8)),cv=$('cpwheel');
- cv.style.width=cv.style.height=css+'px';cv.width=cv.height=Math.min(720,Math.round(css*DPR));CP.R=css/2;cpWheel();cpUI();
+ cv.style.width=cv.style.height=css+'px';const n=Math.min(720,Math.round(css*DPR));if(cv.width!==n)cv.width=cv.height=n;CP.R=css/2;cpWheel();cpUI();
 }
 function cpWheel(){
- const cv=$('cpwheel'),n=cv.width,c=cv.getContext('2d'),img=c.createImageData(n,n),d=img.data,R=n/2;
- for(let y=0;y<n;y++)for(let x=0;x<n;x++){const dx=x+.5-R,dy=y+.5-R,dist=Math.hypot(dx,dy)/R;if(dist>1+2/R)continue;
-  const[r,g,b]=hsv2rgb((Math.atan2(dy,dx)*180/Math.PI+360)%360,Math.min(1,dist),CP.v),i=(y*n+x)*4;d[i]=r;d[i+1]=g;d[i+2]=b;d[i+3]=Math.max(0,Math.min(1,(1-dist)*R/1.5+1))*255}
+ const cv=$('cpwheel'),n=cv.width;cv.style.filter=`brightness(${CP.v})`;if(cv.dataset.n==n)return;cv.dataset.n=n;
+ const c=cv.getContext('2d'),img=c.createImageData(n,n),d=img.data,R=n/2,K=3/Math.PI;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const dx=x+.5-R,dy=y+.5-R,dist=Math.sqrt(dx*dx+dy*dy)/R;if(dist>1+2/R)continue;
+  const h=(Math.atan2(dy,dx)*K+6)%6,s=dist<1?dist:1,i=(y*n+x)*4;
+  for(let ch=0;ch<3;ch++){const k=(5-2*ch+h)%6;d[i+ch]=Math.round(255*(1-s*Math.max(0,Math.min(k,4-k,1))))}
+  d[i+3]=Math.max(0,Math.min(1,(1-dist)*R/1.5+1))*255}
  c.putImageData(img,0,0);
 }
 function cpUI(){
@@ -583,12 +784,13 @@ function cpUI(){
  const cv=$('cpwheel');let on=false;
  const pick=e=>{const r=cv.getBoundingClientRect(),dx=e.clientX-r.left-CP.R,dy=e.clientY-r.top-CP.R;CP.h=(Math.atan2(dy,dx)*180/Math.PI+360)%360;CP.s=Math.min(1,Math.hypot(dx,dy)/CP.R);cpUI()};
  const wrap=$('cpwrap');
+ for(const t of['touchstart','touchmove'])wrap.addEventListener(t,e=>e.preventDefault(),{passive:false}); // see the paper: no fling eats the next tap
  wrap.addEventListener('pointerdown',e=>{on=true;try{wrap.setPointerCapture(e.pointerId)}catch(_){}pick(e)});
  wrap.addEventListener('pointermove',e=>{if(on)pick(e)});
  for(const ev of['pointerup','pointercancel'])wrap.addEventListener(ev,()=>on=false);
- $('cpv').addEventListener('input',e=>{CP.v=+e.target.value/100;cpWheel();cpUI()});
+ $('cpv').addEventListener('input',e=>{CP.v=+e.target.value/100;$('cpwheel').style.filter=`brightness(${CP.v})`;cpUI()});
  $('cpx').onclick=()=>$('cpov').hidden=true;
- const choose=c=>{lset('spacedoodles.colors',JSON.stringify([c,...recent().filter(x=>x!==c)].slice(0,16)));$('cpov').hidden=true;setColor(c)};
+ const choose=c=>{lset('spacedoodles.colors',JSON.stringify([c,...recent().filter(x=>x!==c)].slice(0,16)));$('cpov').hidden=true;if(CP.cb)CP.cb(c);else setColor(c)};
  $('cpok').onclick=()=>choose(cpHex());
  $('cprec').onclick=e=>{const b=e.target.closest('[data-rc]');if(b)choose(b.dataset.rc)};
  addEventListener('resize',()=>{if(!$('cpov').hidden)cpLayout()});
@@ -600,7 +802,24 @@ $('snd').onclick=()=>{S.sound=!S.sound;lset('spacedoodles.sound',S.sound?'on':'o
 
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)}
 
-$('new').onclick=()=>{if(act!==null||busy)return;begin();ctx.fillStyle='#fff';ctx.fillRect(0,0,paper.width,paper.height);growAll();commit();S.cur=null;toast('Fresh paper! Undo brings the old one back')};
+/* ---------- new picture: pick the paper (starry night, a plain colour, or any colour) ---------- */
+function freshPaper(k){
+ const gb=S.bg;begin();setBg(k);paintBg(ctx,0,0,paper.width,paper.height);growAll();commit({gb,ga:S.bg});
+ // keep the brush visible on the new paper
+ const c=rgb(S.color),L=c[0]*.3+c[1]*.59+c[2]*.11;if(isDark(S.bg)&&L<60)setColor('#ffd23f');else if(!isDark(S.bg)&&L>235)setColor('#3557d6');else dot();
+}
+function newPicture(k){if(act!==null||busy)return;lset('spacedoodles.bg',k);freshPaper(k);S.cur=null;$('nwov').hidden=true;toast('Fresh paper! Undo brings the old one back')}
+function openNew(){
+ if(act!==null||busy)return;const last=lget('spacedoodles.bg')||'stars',g=$('bgs'),custom=last!=='stars'&&!BGS.some(b=>b[0]===last);
+ g.innerHTML=BGS.map(([k,l])=>`<button class="bgb" data-bg="${k}" aria-pressed="${k===last}">${k==='stars'?'<canvas></canvas>':`<i style="background:${k}"></i>`}${l}</button>`).join('')
+  +(custom?`<button class="bgb" data-bg="${last}" aria-pressed="true"><i style="background:${last}"></i>Your color</button>`:'')
+  +`<button class="bgb" id="bgpick"><i class="pk">+</i>Any color</button>`;
+ $('nwov').hidden=false;
+ const cv=g.querySelector('canvas');if(cv){const w=Math.round((cv.getBoundingClientRect().width||100)*DPR),h=Math.round(64*DPR),c=cv.getContext('2d');cv.width=w;cv.height=h;c.scale(.45,.45);c.fillStyle=c.createPattern(makeTile('stars'),'repeat');c.fillRect(0,0,w/.45,h/.45)}
+}
+$('new').onclick=openNew;
+$('nwx').onclick=()=>$('nwov').hidden=true;
+$('bgs').onclick=e=>{const b=e.target.closest('.bgb');if(!b)return;if(b.id==='bgpick'){$('nwov').hidden=true;openPicker(isDark(S.bg)?'#16215a':'#bfe3ff',c=>newPicture(c));return}newPicture(b.dataset.bg)};
 
 /* ---------- storage: on-device (IndexedDB) by default; Claude cloud inside Claude ---------- */
 const DBN='spacedoodles';let idbP=null;
@@ -621,13 +840,25 @@ async function migrate(){const old=lget('spacedoodles.gallery');if(!old)return;t
 async function listen(){
  if(mode==='cloud'){
   const tm=setTimeout(()=>{if(!items.length)$('gnote').textContent='Still looking for your saved drawings…'},10000);
-  try{DB.collection('drawings').orderBy('at','desc').onSnapshot(s=>{clearTimeout(tm);items=s.docs.map(d=>{const v=d.data();return{id:d.id,name:v.name,at:v.at,img:v.img,src:'/_blob/'+v.img}});renderGal()},()=>{clearTimeout(tm);$('gnote').textContent="Couldn't load saved drawings right now."})}
+  try{DB.collection('drawings').orderBy('at','desc').onSnapshot(s=>{clearTimeout(tm);items=s.docs.map(d=>{const v=d.data();return{id:d.id,name:v.name,at:v.at,img:v.img,bg:v.bg,src:'/_blob/'+v.img}});renderGal()},()=>{clearTimeout(tm);$('gnote').textContent="Couldn't load saved drawings right now."})}
   catch(e){clearTimeout(tm);mode='idb';loadIdb()}
  }else loadIdb();
 }
+const THUMB_W=360;
+async function thumbOf(src){ // src: a canvas or an ImageBitmap
+ const sc=Math.min(1,THUMB_W/src.width),c=document.createElement('canvas');c.width=Math.max(1,Math.round(src.width*sc));c.height=Math.max(1,Math.round(src.height*sc));
+ c.getContext('2d').drawImage(src,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.85))}
+// drawings saved before thumbnails existed get one, one at a time, once
+let backfilling=false;
+async function backfillThumbs(all){
+ if(backfilling)return;backfilling=true;
+ try{for(const it of all){if(it.thumb||!it.blob)continue;await wait(300);
+  try{const bm=await createImageBitmap(it.blob),t=await thumbOf(bm);bm.close&&bm.close();if(t){it.thumb=t;await idb('drawings','readwrite',s=>s.put(it))}}catch(e){}}}
+ finally{backfilling=false}}
 async function loadIdb(){
  try{const all=await idb('drawings','readonly',s=>s.getAll());urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
-  items=(all||[]).sort((a,b)=>b.at-a.at).map(it=>{const u=URL.createObjectURL(it.blob);urls.push(u);return{id:it.id,name:it.name,at:it.at,src:u}});renderGal()}
+  // the gallery shows small thumbnails; the full picture is only decoded when it is opened
+  items=(all||[]).sort((a,b)=>b.at-a.at).map(it=>{const u=URL.createObjectURL(it.blob);urls.push(u);let t=u;if(it.thumb){t=URL.createObjectURL(it.thumb);urls.push(t)}return{id:it.id,name:it.name,at:it.at,bg:it.bg,src:u,th:t,needThumb:!it.thumb}});renderGal();backfillThumbs(all||[])}
  catch(e){items=[];renderGal();$('gnote').textContent="This browser won't let the app keep drawings. Use Download to keep a copy."}
 }
 function renderGal(){
@@ -635,7 +866,7 @@ function renderGal(){
  $('gnote').textContent=items.length?(mode==='idb'?'Saved on this device.':''):'No saved drawings yet. Tap Save to keep one here.';
  for(const it of items){
   const card=document.createElement('div');card.className='card';
-  const im=document.createElement('img');im.src=it.src;im.alt=it.name||'Drawing';im.loading='lazy';
+  const im=document.createElement('img');im.src=it.th||it.src;im.alt=it.name||'Drawing';im.loading='lazy';im.decoding='async';
   const p=document.createElement('p');p.textContent=it.name||'Drawing';
   const row=document.createElement('div');
   const op=document.createElement('button');op.textContent='Open';op.className='pri';op.onclick=()=>openItem(it);
@@ -645,7 +876,7 @@ function renderGal(){
 }
 function openItem(it){
  const img=new Image();
- img.onload=()=>{begin();ctx.fillStyle='#fff';ctx.fillRect(0,0,paper.width,paper.height);const sc=Math.min(1,paper.width/img.width,paper.height/img.height);ctx.drawImage(img,0,0,img.width*sc,img.height*sc);growAll();commit();S.cur={id:it.id,name:it.name,img:it.img,mode};$('gov').hidden=true;toast('Opened "'+(it.name||'drawing')+'"')};
+ img.onload=()=>{const gb=S.bg;begin();setBg(it.bg||'#ffffff');paintBg(ctx,0,0,paper.width,paper.height);const sc=Math.min(1,paper.width/img.width,paper.height/img.height);ctx.drawImage(img,0,0,img.width*sc,img.height*sc);growAll();commit({gb,ga:S.bg});S.cur={id:it.id,name:it.name,img:it.img,mode};$('gov').hidden=true;dot();toast('Opened "'+(it.name||'drawing')+'"')};
  img.onerror=()=>toast("Couldn't open that one");
  img.src=it.src;
 }
@@ -677,11 +908,12 @@ async function doSave(asNew){
   const blob=await toBlob(),at=Date.now();
   if(mode==='cloud'){
    const up=await AS.upload(blob,{type:'image/png'});
-   if(S.cur&&!asNew&&S.cur.mode==='cloud'){const old=S.cur.img;await DB.doc('drawings/'+S.cur.id).set({name,img:up.id,at});S.cur={...S.cur,name,img:up.id};if(old&&old!==up.id)AS.delete(old).catch(()=>{})}
-   else{const id=newId();await DB.doc('drawings/'+id).set({name,img:up.id,at});S.cur={id,name,img:up.id,mode}}
+   if(S.cur&&!asNew&&S.cur.mode==='cloud'){const old=S.cur.img;await DB.doc('drawings/'+S.cur.id).set({name,img:up.id,at,bg:S.bg});S.cur={...S.cur,name,img:up.id};if(old&&old!==up.id)AS.delete(old).catch(()=>{})}
+   else{const id=newId();await DB.doc('drawings/'+id).set({name,img:up.id,at,bg:S.bg});S.cur={id,name,img:up.id,mode}}
   }else{
    const id=S.cur&&!asNew&&S.cur.mode==='idb'?S.cur.id:newId();
-   await idb('drawings','readwrite',s=>s.put({id,name,at,blob}));S.cur={id,name,mode};await loadIdb();
+   let thumb=null;try{thumb=await thumbOf(paper)}catch(e){}
+   await idb('drawings','readwrite',s=>s.put({id,name,at,blob,thumb,bg:S.bg}));S.cur={id,name,mode};await loadIdb();
   }
   $('svov').hidden=true;toast('Saved!');SFX.boing();
  }catch(e){
@@ -700,9 +932,9 @@ $('dlb').onclick=async()=>{
 $('shb').onclick=async()=>{try{const blob=await toBlob();if(AND){AND.sharePicture(await b64(blob),fname()+'.png');return}await navigator.share({files:[new File([blob],fname()+'.png',{type:'image/png'})],title:$('nm').value})}catch(e){}};
 $('gal').onclick=()=>{$('gov').hidden=false};
 $('gx').onclick=()=>$('gov').hidden=true;
-for(const o of['svov','gov','cpov'])$(o).addEventListener('click',e=>{if(e.target.id===o)$(o).hidden=true});
+for(const o of['svov','gov','cpov','nwov'])$(o).addEventListener('click',e=>{if(e.target.id===o)$(o).hidden=true});
 // Android back button: close an open sheet first; returning false lets the app go to the background
-window.sdBack=()=>{for(const o of['cpov','svov','gov'])if(!$(o).hidden){$(o).hidden=true;return true}return false};
+window.sdBack=()=>{for(const o of['cpov','nwov','svov','gov'])if(!$(o).hidden){$(o).hidden=true;return true}return false};
 // the Android app calls this when it goes to the background, so nothing is lost if Android closes it
 window.sdStash=()=>{stash()};
 
@@ -714,7 +946,11 @@ if(!inClaude&&!AND&&'serviceWorker' in navigator&&(location.protocol==='https:'|
 if(!inClaude&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 
 /* ---------- keep the current picture across app restarts ---------- */
-async function stash(){if(!dirty||act!==null)return;dirty=false;const hs=histState();try{const b=await toBlob();await idb('meta','readwrite',s=>{s.put(b,'draft');s.put(hs,'hist')})}catch(e){lset('spacedoodles.draft',paper.toDataURL('image/jpeg',.9))}}
+// `base` equals the paper between actions, and reading it costs no trip to the graphics chip; the PNG is made on the worker
+async function stash(){if(!dirty||act!==null||busy)return;dirty=false;const hs=histState(),bg=S.bg;
+ try{let b;try{[b]=await enc([bctx.getImageData(0,0,base.width,base.height)],true)}catch(e){b=await toBlob()}
+  await idb('meta','readwrite',s=>{s.put(b,'draft');s.put(hs,'hist');s.put(bg,'bg')})}
+ catch(e){lset('spacedoodles.draft',paper.toDataURL('image/jpeg',.9));lset('spacedoodles.draftbg',bg)}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stash()});
 addEventListener('pagehide',stash);
 setInterval(stash,15000);
@@ -722,15 +958,23 @@ if(window.claude&&window.claude.hot)window.claude.hot.snapshot(()=>({img:paper.t
 
 function drawSrc(src){return new Promise(res=>{const img=new Image();img.onload=img.onerror=e=>{if(e.type==='load'){fit();ctx.drawImage(img,0,0)}if(typeof src!=='string')URL.revokeObjectURL(img.src);res(e.type==='load')};img.src=typeof src==='string'?src:URL.createObjectURL(src)})}
 async function start(data){
- fit();setTool('brush');setColor(S.color);press(cats,'k',S.cat);buildStamps();press(faces,'f',S.face);thumbsF();press(styles,'y',S.style);thumbsY();catIcons();btns();fingUI();sndUI();
+ // the saved picture's paper first (pictures from before backgrounds existed were white)
+ let d=null,dbg=null;
+ if(!(data&&data.img)){try{d=await idb('meta','readonly',s=>s.get('draft'));dbg=await idb('meta','readonly',s=>s.get('bg'))}catch(e){}}
+ const ldraft=!d&&!(data&&data.img)?lget('spacedoodles.draft'):null;
+ setBg(d?dbg||'#ffffff':ldraft?lget('spacedoodles.draftbg')||'#ffffff':S.bg);
+ if(isDark(S.bg))S.color='#ffd23f';
+ fit();paintBg(ctx,0,0,paper.width,paper.height);
+ setTool('brush');setColor(S.color);press(cats,'k',S.cat);buildStamps();press(faces,'f',S.face);thumbsF();press(styles,'y',S.style);thumbsY();catIcons();btns();fingUI();sndUI();
+ // thumbnails wait for the font (two of them have letters), but not for long
+ Promise.race([document.fonts?document.fonts.ready:null,wait(500)]).then(()=>{thumbsOK=true;if(TQ.size&&!tqRaf)tqRaf=requestAnimationFrame(runThumbs)});
  if(data&&data.cur)S.cur=data.cur;
  syncBase();
  if(data&&data.img){await drawSrc(data.img);syncBase()}
- else{let d=null;try{d=await idb('meta','readonly',s=>s.get('draft'))}catch(e){}
-  if(d){if(await drawSrc(d)){syncBase();await restoreHist()}}
-  else{const l=lget('spacedoodles.draft');if(l){await drawSrc(l);syncBase()}}}
- if(document.fonts)document.fonts.ready.then(()=>{thumbsS();thumbsF();thumbsY()});
+ else if(d){if(await drawSrc(d)){syncBase();await restoreHist()}}
+ else if(ldraft){await drawSrc(ldraft);syncBase()}
 }
+setBg(S.bg);
 const hot=window.claude&&window.claude.hot;
 hot&&hot.ready?hot.ready(start):start((hot&&hot.data)||{});
 }
