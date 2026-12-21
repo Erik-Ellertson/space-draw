@@ -2,7 +2,7 @@
 (function(){
 const OUT='#1b1f3b',P=Math.PI;
 // [key, label, icon: stamp id, face, art style, colour for the silhouette style]
-const CATS=[['planets','Planets','saturn','none','cartoon'],['moons','Moons','moon','none','cartoon'],['space','Space','galaxy','none','cartoon'],['animals','Animals','cat','none','shadow','#f4a340'],['balls','Balls','beachball','none','cartoon'],['monsters','Monsters','horned','fangs','cartoon'],['faces','Faces','face','happy','cartoon'],['parts','Parts: eyes, craters, rings…','p_googly','none','cartoon']];
+const CATS=[['planets','Planets','saturn','none','cartoon'],['moons','Moons','moon','none','cartoon'],['stars','Stars','betelgeuse','none','cartoon'],['space','Space','galaxy','none','cartoon'],['animals','Animals','cat','none','shadow','#f4a340'],['balls','Balls','beachball','none','cartoon'],['monsters','Monsters','horned','fangs','cartoon'],['faces','Faces','face','happy','cartoon'],['parts','Parts: eyes, craters, rings…','p_googly','none','cartoon']];
 const FACES=[['auto',"Stamp's own face"],['none','No face'],['happy','Happy'],['silly','Silly'],['sleepy','Sleepy'],['wow','Wow'],['cool','Cool'],['love','Love'],['kawaii','Cute'],['wink','Wink'],['stars','Star eyes'],['derp','Goofy'],['dizzy','Dizzy'],['cry','Crying'],['grumpy','Grumpy'],['angry','Angry'],['robotf','Robot face'],['clown','Clown nose'],['mustache','Mustache'],['fangs','Fangs'],['cyclops','One eye'],['threeeye','Three eyes'],['zigzag','Zigzag teeth'],['zombie','Zombie'],['skull','Skull'],['void','Hollow eyes (scary)'],['creepy','Creepy grin (scary)'],['demon','Demon (scary)']];
 const STYLES=[['cartoon','Cartoon'],['flat','Flat'],['sticker','Sticker'],['outline','Coloring page'],['crayon','Crayon'],['pixel','Pixel'],['shadow','Silhouette (uses your color)']];
 
@@ -119,14 +119,38 @@ const ST={};
 function def(id,label,cat,draw,o){ST[id]=Object.assign({id,label,cat,draw,th:.38,ox:0,oy:0},o||{})}
 const F=(x,y,r,k)=>({f:[x,y,r*(k||.9)]});
 
-/* Planets */
-def('sun','Sun','planets',(c,x,y,r)=>{for(let i=0;i<12;i++){const a=i/12*2*P+.13,L=r*(i%2?1.36:1.55);c.beginPath();c.moveTo(x+Math.cos(a-.2)*r*.9,y+Math.sin(a-.2)*r*.9);c.lineTo(x+Math.cos(a)*L,y+Math.sin(a)*L);c.lineTo(x+Math.cos(a+.2)*r*.9,y+Math.sin(a+.2)*r*.9);c.closePath();fillStroke(c,i%2?'#ffb627':'#ff8c1a',r)}
- globe(c,x,y,r,'#ffd23f',()=>{blob(c,x-r*.4,y+r*.5,r*.4,4,'rgba(255,170,40,.45)');blob(c,x+r*.55,y-r*.3,r*.3,8,'rgba(255,245,170,.5)')});return F(x,y,r)},{th:.26});
+/* Bodies helpers */
+const PL=(id,l,d,o)=>def(id,l,'planets',d,o),MO=(id,l,d,o)=>def(id,l,'moons',d,o),SR=(id,l,d,o)=>def(id,l,'stars',d,Object.assign({th:.3},o));
+function rocky(c,x,y,r,col,dk,seed,rx,ry,amp,n,big){shape(c,lumpy(c,x,y,r*rx,r*ry,seed,amp),x,y,r,col,()=>craters(c,x,y,r,seed+1,dk,n,big))}
+// small lumpy body (asteroid-like moons)
+const rockM=(id,l,col,dk,seed,rx,ry,amp,n)=>MO(id,l,(c,x,y,r)=>{rocky(c,x,y,r,col,dk,seed,rx||1.1,ry||.85,amp||.14,n||6);return F(x,y,r,.75)});
+// round cratered body; extra() draws on top of the craters inside the clip
+const ballB=(def2,id,l,col,dk,seed,n,extra,o)=>def2(id,l,(c,x,y,r)=>{globe(c,x,y,r,col,()=>{craters(c,x,y,r,seed,dk,n||7);if(extra)extra(c,x,y,r)});return F(x,y,r)},o);
+const ballM=(...a)=>ballB(MO,...a),ballP=(...a)=>ballB(PL,...a);
+function streak(c,x,y,r,col,w,pts){c.strokeStyle=col;c.lineWidth=r*w;c.beginPath();pts.forEach(([a,b],i)=>i?c.lineTo(x+a*r,y+b*r):c.moveTo(x+a*r,y+b*r));c.stroke()}
+function glow(c,x,y,r0,r1,rgb,a){const g=c.createRadialGradient(x,y,r0,x,y,r1);g.addColorStop(0,`rgba(${rgb},${a})`);g.addColorStop(1,`rgba(${rgb},0)`);c.fillStyle=g;c.beginPath();c.arc(x,y,r1,0,7);c.fill()}
+/* Stars: colour follows temperature, red (cool) > orange > yellow > white > blue (hot) */
+const TK={M:['#ffc0a0','#ff5a36','#b02a1c','255,90,50'],K:['#ffe2b0','#ff9a3c','#cf5e18','255,150,60'],G:['#fff8d0','#ffd23f','#ec9c1c','255,210,80'],
+ F:['#fffdf0','#fff0a8','#e0bf58','255,240,170'],A:['#ffffff','#eef2ff','#b9c6ee','225,232,255'],B:['#ffffff','#c4dbff','#7aa2ee','165,200,255'],O:['#f4f8ff','#93b6ff','#4a70e0','120,160,255']};
+function sun(c,x,y,r,T,seed,o){o=o||{};const k=TK[T];
+ if(o.glow!==0)glow(c,x,y,r*.85,r*(o.glow||1.5),k[3],.55);
+ const path=o.lumpy?lumpy(c,x,y,r,r,seed,o.lumpy):o.rx?oval(c,x,y,r*o.rx,r*o.ry,0):circ(c,x,y,r);
+ shape(c,path,x,y,r,k[1],()=>{
+  if(!FLAT){const g=c.createRadialGradient(x,y,0,x,y,r*1.05);g.addColorStop(0,k[0]);g.addColorStop(.6,k[1]);g.addColorStop(1,k[2]);c.fillStyle=g;c.fillRect(x-r*1.5,y-r*1.5,r*3,r*3)}
+  const R=rng(seed),n=o.cells||12,big=o.cells?.2:.09;
+  for(let i=0;i<n;i++){const a=R()*6.283,d=Math.sqrt(R())*r*.9;c.globalAlpha=.3;c.fillStyle=R()<.5?k[0]:k[2];c.beginPath();c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,r*big*(.6+R()*.8),0,7);c.fill()}
+  c.globalAlpha=1},true);
+}
+
+/* Planets, dwarf planets and candidates, then exoplanets with nicknames: nearest to the Sun first */
 def('mercury','Mercury','planets',(c,x,y,r)=>{globe(c,x,y,r,'#aaa5a1',()=>craters(c,x,y,r,11,'#8b8682',9));return F(x,y,r)});
 def('venus','Venus','planets',(c,x,y,r)=>{globe(c,x,y,r,'#e9c46a',()=>{const R=rng(21);c.strokeStyle='rgba(255,240,190,.7)';c.lineWidth=r*.12;for(let i=0;i<6;i++){c.beginPath();c.arc(x+(R()-.5)*r,y+(R()-.5)*r*1.6,r*(.5+R()*.6),R()*3,R()*3+1.6);c.stroke()}});return F(x,y,r)});
 def('earth','Earth','planets',(c,x,y,r)=>{globe(c,x,y,r,'#2f7de1',()=>{blob(c,x-r*.38,y-r*.22,r*.48,3,'#4fb85a');blob(c,x+r*.45,y+r*.35,r*.42,9,'#4fb85a');blob(c,x+r*.3,y-r*.62,r*.25,5,'#4fb85a');c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=r*.09;c.beginPath();c.arc(x-r*.2,y+r*1.1,r*.75,1.25*P,1.6*P);c.stroke();c.beginPath();c.arc(x+r*.6,y-r*.95,r*.6,.35*P,.7*P);c.stroke()});return F(x,y,r)});
 def('mars','Mars','planets',(c,x,y,r)=>{globe(c,x,y,r,'#d9583b',()=>{blob(c,x-r*.3,y+r*.35,r*.4,14,'#a83f29');craters(c,x,y,r,41,'#b84a31',4);c.beginPath();c.ellipse(x,y-r*.98,r*.55,r*.26,0,0,7);c.fillStyle='#fff';c.fill()});return F(x,y,r)});
-def('ceres','Ceres','planets',(c,x,y,r)=>{globe(c,x,y,r,'#8f8a84',()=>{craters(c,x,y,r,121,'#77726c',8);dots(c,x+r*.25,y+r*.1,r*.15,3,'#fff',4,.03,.03)});return F(x,y,r)});
+PL('vesta','Vesta · giant asteroid, almost a dwarf planet',(c,x,y,r)=>{shape(c,lumpy(c,x,y,r*1.08,r*.9,401,.1),x,y,r,'#a99a88',()=>{craters(c,x,y,r,402,'#8c7f70',6);c.beginPath();c.ellipse(x+r*.05,y+r*.62,r*.6,r*.3,0,0,7);c.fillStyle='#8a7c6c';c.fill();c.beginPath();c.arc(x+r*.05,y+r*.6,r*.1,0,7);c.fillStyle='#c4b6a4';c.fill()});return F(x,y-r*.1,r*.75)});
+def('ceres','Ceres · dwarf planet','planets',(c,x,y,r)=>{globe(c,x,y,r,'#8f8a84',()=>{craters(c,x,y,r,121,'#77726c',8);dots(c,x+r*.25,y+r*.1,r*.15,3,'#fff',4,.03,.03)});return F(x,y,r)});
+PL('pallas','Pallas · dwarf planet candidate',(c,x,y,r)=>{shape(c,lumpy(c,x,y,r,r*.92,411,.07),x,y,r,'#9b9893',()=>craters(c,x,y,r,412,'#7f7c78',14,.1));return F(x,y,r,.8)});
+ballP('hygiea','Hygiea · dwarf planet candidate','#6f6a66','#5a5652',421,6);
 def('jupiter','Jupiter','planets',(c,x,y,r)=>{globe(c,x,y,r,'#e2b07a',()=>{bands(c,x,y,r,['#f3dcb8','#c98a52','#f0d0a0','#b8733f','#f3dcb8','#d09460','#f0d0a0','#c07a45'],51,.045);c.beginPath();c.ellipse(x+r*.38,y+r*.4,r*.24,r*.14,0,0,7);c.fillStyle='#c8432f';c.fill();c.lineWidth=r*.04;c.strokeStyle='#8e2c1f';c.stroke()});return F(x,y,r)});
 def('saturn','Saturn','planets',(c,x,y,r)=>{const rot=-.2;ring(c,x,y,r,r*1.85,r*.52,rot,false,r*.3,'#ecd59c','#b8955a');
  globe(c,x,y,r,'#e8c983',()=>bands(c,x,y,r,['#f2dca5','#dcb56e','#f2dca5','#cfa35c','#f2dca5','#dcb56e'],61,.03));
@@ -135,24 +159,116 @@ def('uranus','Uranus','planets',(c,x,y,r)=>{const rot=1.3;ring(c,x,y,r,r*1.6,r*.
  globe(c,x,y,r,'#86dbe3',()=>bands(c,x,y,r,['#9be4ea','#86dbe3','#7acfd8','#86dbe3','#9be4ea'],71,.02));
  ring(c,x,y,r,r*1.6,r*.28,rot,true,r*.1,'#d4f3f6','#9fd4da');return F(x,y,r)},{th:.3});
 def('neptune','Neptune','planets',(c,x,y,r)=>{globe(c,x,y,r,'#3a5fe0',()=>{bands(c,x,y,r,['#4b70f0','#3a5fe0','#3456d0','#4065e6','#2f4fc4','#3a5fe0'],81,.03);c.beginPath();c.ellipse(x-r*.4,y+r*.45,r*.22,r*.12,-.2,0,7);c.fillStyle='#22389a';c.fill();c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=r*.07;c.beginPath();c.moveTo(x+r*.1,y+r*.7);c.lineTo(x+r*.55,y+r*.62);c.stroke()});return F(x,y,r)});
-def('pluto','Pluto','planets',(c,x,y,r)=>{globe(c,x,y,r,'#c9a27e',()=>{craters(c,x,y,r,91,'#b08a68',5);heart(c,x+r*.42,y+r*.52,r*.36);c.fillStyle='#f3dfc6';c.fill()});return{f:[x,y-r*.14,r*.76]}});
-def('haumea','Haumea','planets',(c,x,y,r)=>{shape(c,oval(c,x,y,r*1.3,r*.75,0),x,y,r,'#f1f1ee',()=>{c.beginPath();c.ellipse(x+r*.75,y+r*.2,r*.2,r*.14,0,0,7);c.fillStyle='#c0504d';c.fill();craters(c,x,y,r*.7,131,'#dcdcd6',4)});return{f:[x-r*.08,y,r*.72]}},{th:.3});
-def('makemake','Makemake','planets',(c,x,y,r)=>{globe(c,x,y,r,'#c8805a',()=>{bands(c,x,y,r,['#d48e68','#c07550','#d9967a','#bb6e4a'],141,.05);craters(c,x,y,r,142,'rgba(120,60,40,.35)',4)});return F(x,y,r)});
-def('eris','Eris','planets',(c,x,y,r)=>{globe(c,x,y,r,'#eceff3',()=>craters(c,x,y,r,151,'#d3d8e0',6));return F(x,y,r)});
+ballP('orcus','Orcus · dwarf planet candidate (the "anti-Pluto")','#b9b8bd','#9e9da3',431,5,(c,x,y,r)=>{blob(c,x+r*.3,y-r*.3,r*.5,432,'rgba(200,225,255,.45)')});
+def('pluto','Pluto · dwarf planet','planets',(c,x,y,r)=>{globe(c,x,y,r,'#c9a27e',()=>{craters(c,x,y,r,91,'#b08a68',5);heart(c,x+r*.42,y+r*.52,r*.36);c.fillStyle='#f3dfc6';c.fill()});return{f:[x,y-r*.14,r*.76]}});
+ballP('salacia','Salacia · dwarf planet candidate','#6d5f58','#5a4d47',441,5);
+PL('haumea','Haumea · egg-shaped dwarf planet with a ring',(c,x,y,r)=>{const rot=-.12,rg=f=>{c.save();c.globalAlpha=.85;ring(c,x,y,r,r*1.78,r*.42,rot,f,r*.06,'#d8d2c4');c.restore()};rg(false);
+ shape(c,oval(c,x,y,r*1.3,r*.75,0),x,y,r,'#f1f1ee',()=>{c.beginPath();c.ellipse(x+r*.75,y+r*.2,r*.2,r*.14,0,0,7);c.fillStyle='#c0504d';c.fill();craters(c,x,y,r*.7,131,'#dcdcd6',4)});return{f:[x-r*.08,y,r*.72],a:()=>rg(true)}},{th:.27});
+PL('quaoar','Quaoar · dwarf planet candidate with a far-out ring',(c,x,y,r)=>{const rot=.18,rg=f=>{c.save();c.globalAlpha=.7;ring(c,x,y,r,r*2.2,r*.55,rot,f,r*.05,'#cfa58c');c.restore()};rg(false);
+ globe(c,x,y,r,'#a0624c',()=>craters(c,x,y,r,451,'#87503d',5));return{f:[x,y,r*.9],a:()=>rg(true)}},{th:.22});
+def('makemake','Makemake · dwarf planet','planets',(c,x,y,r)=>{globe(c,x,y,r,'#c8805a',()=>{bands(c,x,y,r,['#d48e68','#c07550','#d9967a','#bb6e4a'],141,.05);craters(c,x,y,r,142,'rgba(120,60,40,.35)',4)});return F(x,y,r)});
+ballP('gonggong','Gonggong · one of the reddest dwarf planets','#b2553c','#96452f',461,5,(c,x,y,r)=>blob(c,x-r*.3,y+r*.3,r*.5,462,'rgba(240,200,170,.35)'));
+def('eris','Eris · dwarf planet','planets',(c,x,y,r)=>{globe(c,x,y,r,'#eceff3',()=>craters(c,x,y,r,151,'#d3d8e0',6));return F(x,y,r)});
+ballP('sedna','Sedna · red and very, very far away','#c0442e','#a2361f',471,4,(c,x,y,r)=>{blob(c,x+r*.2,y-r*.3,r*.6,472,'rgba(255,140,100,.4)')});
+PL('proxb','Proxima b · nearest exoplanet',(c,x,y,r)=>{glow(c,x,y,r*.9,r*1.3,'255,80,50',.45);globe(c,x,y,r,'#a35a44',()=>{blob(c,x-r*.3,y-r*.2,r*.6,481,'#7a3e2f');blob(c,x+r*.5,y+r*.4,r*.4,482,'#c97a5a');c.beginPath();c.ellipse(x,y-r*.95,r*.5,r*.22,0,0,7);c.fillStyle='#f0d8d0';c.fill()});return F(x,y,r)});
+PL('trappist1e','TRAPPIST-1e · one of seven Earth-size sisters',(c,x,y,r)=>{globe(c,x,y,r,'#4f86b8',()=>{blob(c,x-r*.4,y+r*.1,r*.5,491,'#7c6a5a');c.fillStyle='rgba(10,20,50,.45)';c.beginPath();c.arc(x+r*1.25,y,r*1.15,0,7);c.fill();c.strokeStyle='rgba(255,255,255,.75)';c.lineWidth=r*.08;c.beginPath();c.arc(x-r*.6,y-r*.4,r*.5,1.8*P,2.3*P);c.stroke()});return F(x,y,r)});
+PL('janssen','55 Cancri e · the "diamond planet" (lava world)',(c,x,y,r)=>{globe(c,x,y,r,'#2e2a33',()=>{cracks(c,x,y,r,501,'#ff7a1a',8);dots(c,x,y,r,502,'#ffb347',6,.03,.04);c.fillStyle='#e8fbff';const R=rng(503);for(let i=0;i<5;i++){const a=R()*6.28,d=R()*r*.8;starPath(c,x+Math.cos(a)*d,y+Math.sin(a)*d,r*.13,r*.04,4);c.fill()}});return{f:[x,y,r*.9],ink:'#fff'}});
+PL('gj1214b','GJ 1214 b · steamy "water world"',(c,x,y,r)=>{globe(c,x,y,r,'#3fa7b8',()=>{bands(c,x,y,r,['#5cc0cc','#3fa7b8','#62c6d0','#3596a8','#5cc0cc'],511,.05);c.fillStyle='rgba(255,255,255,.35)';c.beginPath();c.arc(x,y,r,0,7);c.fill()});return F(x,y,r)});
+PL('dimidium','51 Pegasi b "Dimidium" · first planet found around a Sun-like star',(c,x,y,r)=>{glow(c,x,y,r*.9,r*1.25,'255,140,60',.5);globe(c,x,y,r,'#c8743a',()=>bands(c,x,y,r,['#e8a060','#b85c28','#e09050','#a84e20','#e8a060','#c06830'],521,.05));return F(x,y,r)});
+PL('hd189733b','HD 189733 b · deep-blue planet where it rains glass sideways',(c,x,y,r)=>{globe(c,x,y,r,'#1f4fbf',()=>{bands(c,x,y,r,['#2a5ccc','#1f4fbf','#2f66d6','#1a44a8','#2a5ccc'],531,.03);c.strokeStyle='rgba(220,240,255,.8)';c.lineWidth=r*.04;const R=rng(532);for(let i=0;i<14;i++){const px=x+(R()-.5)*2*r,py=y+(R()-.5)*2*r;c.beginPath();c.moveTo(px,py);c.lineTo(px+r*.35,py+r*.06);c.stroke()}});return F(x,y,r)});
+PL('osiris','HD 209458 b "Osiris" · planet with a comet-like tail',(c,x,y,r)=>{const g=c.createLinearGradient(x,y,x+r*2.6,y-r*.7);g.addColorStop(0,'rgba(150,200,255,.7)');g.addColorStop(1,'rgba(150,200,255,0)');c.fillStyle=g;c.beginPath();c.moveTo(x,y-r*.95);c.quadraticCurveTo(x+r*1.6,y-r*1.3,x+r*2.7,y-r*1.1);c.quadraticCurveTo(x+r*1.6,y+r*.2,x,y+r*.95);c.closePath();c.fill();
+ globe(c,x,y,r,'#5b78c8',()=>bands(c,x,y,r,['#6d8ad6','#5b78c8','#7894de','#4c68b8'],541,.04));return F(x,y,r)},{th:.3,ox:-.12});
+PL('kepler16b','Kepler-16b · cold planet with two suns',(c,x,y,r)=>{sun(c,x-r*1.55,y-r*1.15,r*.32,'K',551,{glow:1.8});sun(c,x-r*1.05,y-r*1.45,r*.2,'M',552,{glow:1.8});
+ globe(c,x,y,r,'#a39a8c',()=>bands(c,x,y,r,['#b5ad9f','#9a9182','#b0a797','#8f8677','#b5ad9f'],553,.04));return F(x,y,r)},{th:.3,ox:.1,oy:.08});
+PL('j1407b','J1407b · "Super Saturn" with enormous rings',(c,x,y,r)=>{const rot=-.35,cols=['#e6c79a','#c9935e','#f0dcb4','#a8744a','#e0b886'],rg=f=>cols.forEach((col,i)=>{c.save();c.globalAlpha=.8;ring(c,x,y,r,r*(1.3+i*.3),r*(.42+i*.1),rot,f,r*.22,col);c.restore()});rg(false);
+ globe(c,x,y,r*.6,'#c08a5a',()=>bands(c,x,y,r*.6,['#d09a68','#b07a4a','#d8a878','#a87048'],561,.05));return{f:[x,y,r*.55],a:()=>rg(true)}},{th:.19});
+PL('wasp76b','WASP-76b · ultra-hot planet where it rains iron',(c,x,y,r)=>{glow(c,x,y,r*.9,r*1.25,'255,120,40',.5);globe(c,x,y,r,'#ff8a3a',()=>{c.fillStyle='#4a3552';c.beginPath();c.arc(x+r*1.3,y,r*1.25,0,7);c.fill();c.fillStyle='#d8dde8';const R=rng(571);for(let i=0;i<10;i++){const px=x+r*(.15+R()*.7),py=y+(R()-.5)*1.6*r;c.beginPath();c.ellipse(px,py,r*.035,r*.07,0,0,7);c.fill()}});return F(x,y,r)});
+PL('kelt9b','KELT-9b · hotter than most stars',(c,x,y,r)=>{glow(c,x,y,r*.9,r*1.4,'180,210,255',.6);globe(c,x,y,r,'#e8f0ff',()=>{c.lineWidth=r*.22;c.strokeStyle='rgba(255,170,80,.6)';c.beginPath();c.arc(x,y,r*.95,0,7);c.stroke();bands(c,x,y,r*.8,['rgba(255,255,255,.4)','rgba(200,220,255,.4)','rgba(255,255,255,.4)'],581,.04)},true);return F(x,y,r)});
+PL('tres2b','TrES-2b · darkest planet known (blacker than coal)',(c,x,y,r)=>{globe(c,x,y,r,'#16131a',()=>{glow(c,x+r*.2,y+r*.2,r*.1,r*.9,'200,40,30',.35);bands(c,x,y,r,['rgba(60,40,50,.5)','rgba(0,0,0,0)','rgba(60,40,50,.4)','rgba(0,0,0,0)'],591,.05)});return{f:[x,y,r*.9],ink:'#fff'}});
+PL('wasp12b','WASP-12b · egg-shaped planet being eaten by its star',(c,x,y,r)=>{const g=c.createLinearGradient(x-r*1.2,y,x-r*2.6,y+r*.3);g.addColorStop(0,'rgba(255,150,90,.7)');g.addColorStop(1,'rgba(255,150,90,0)');c.fillStyle=g;c.beginPath();c.moveTo(x-r*1.1,y-r*.25);c.quadraticCurveTo(x-r*2,y-r*.2,x-r*2.7,y+r*.45);c.quadraticCurveTo(x-r*1.9,y+r*.3,x-r*1.1,y+r*.25);c.closePath();c.fill();
+ shape(c,oval(c,x,y,r*1.3,r*.85,0),x,y,r,'#d8613a',()=>bands(c,x,y,r,['#e8784a','#c4532e','#e06e40','#b84a28','#e8784a'],601,.04));return F(x,y,r,.8)},{th:.27,ox:.1});
+PL('kepler452b','Kepler-452b · "Earth\'s older cousin"',(c,x,y,r)=>{globe(c,x,y,r,'#3f8fb0',()=>{blob(c,x-r*.35,y-r*.15,r*.6,611,'#9a9a4a');blob(c,x+r*.45,y+r*.4,r*.5,612,'#b08a4a');blob(c,x+r*.3,y-r*.6,r*.3,613,'#6a9a4a');c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=r*.09;c.beginPath();c.arc(x,y+r*1.05,r*.8,1.2*P,1.7*P);c.stroke()});return F(x,y,r)});
+PL('phobetor','Phobetor · planet orbiting a dead star (pulsar)',(c,x,y,r)=>{globe(c,x,y,r,'#6a6478',()=>{craters(c,x,y,r,621,'#555064',7);glow(c,x-r*.7,y-r*.7,r*.1,r*1.2,'170,130,255',.5);c.globalAlpha=.7;streak(c,x,y,r,'#c8b4ff',.09,[[-.8,-.55],[-.35,-.8],[.1,-.65],[.55,-.85]]);c.globalAlpha=1});return F(x,y,r)});
+PL('methuselah','Methuselah · oldest planet known (almost as old as the universe)',(c,x,y,r)=>{globe(c,x,y,r,'#c9bfae',()=>{bands(c,x,y,r,['#d6cdbd','#bdb2a0','#d2c8b7','#b3a895','#d6cdbd','#c0b5a3'],631,.04);cracks(c,x,y,r,632,'rgba(120,110,95,.4)',5)});return F(x,y,r)});
 
-/* Moons */
+/* Moons: by planet (nearest to the Sun first), then nearest to their planet first.
+   Planets with more than 10 moons only list moons at least 150 km across. */
 def('moon','Our Moon','moons',(c,x,y,r)=>{globe(c,x,y,r,'#d5d8de',()=>craters(c,x,y,r,31,'#b3b8c2',10));return F(x,y,r)});
-def('phobos','Phobos','moons',(c,x,y,r)=>{shape(c,lumpy(c,x,y,r*1.15,r*.85,7,.14),x,y,r,'#8c7a6b',()=>craters(c,x,y,r,201,'#6f5f52',7,.18));return F(x,y,r,.8)});
-def('deimos','Deimos','moons',(c,x,y,r)=>{shape(c,lumpy(c,x,y,r*1.05,r*.9,19,.1),x,y,r,'#b3a08c',()=>craters(c,x,y,r,211,'#9a8875',5));return F(x,y,r,.82)});
-def('io','Io','moons',(c,x,y,r)=>{globe(c,x,y,r,'#f2d14b',()=>{dots(c,x,y,r,221,'#e07b2a',9,.06,.1);dots(c,x,y,r,222,'#3b2a1a',8,.03,.04);dots(c,x,y,r,223,'#fff8d8',6,.04,.06)});return F(x,y,r)});
-def('europa','Europa','moons',(c,x,y,r)=>{globe(c,x,y,r,'#efe4cf',()=>{cracks(c,x,y,r,231,'#a0603a',9);dots(c,x,y,r,232,'rgba(160,96,58,.25)',6,.08,.1)});return F(x,y,r)});
-def('ganymede','Ganymede','moons',(c,x,y,r)=>{globe(c,x,y,r,'#8e8072',()=>{blob(c,x+r*.3,y-r*.2,r*.6,4,'#c9bdae');blob(c,x-r*.5,y+r*.5,r*.4,6,'#b8ab9b');craters(c,x,y,r,241,'#e8e0d4',4,.07)});return F(x,y,r)});
-def('callisto','Callisto','moons',(c,x,y,r)=>{globe(c,x,y,r,'#5d544c',()=>dots(c,x,y,r,251,'#d8d0c4',22,.02,.05));return{f:[x,y,r*.9],ink:'#fff'}});
-def('titan','Titan','moons',(c,x,y,r)=>{c.beginPath();c.arc(x,y,r*1.12,0,7);c.fillStyle='rgba(255,190,90,.35)';c.fill();globe(c,x,y,r,'#e0a043',()=>bands(c,x,y,r,['#e8b060','#d99838','#e6a850','#cf8c30'],261,.03),true);return F(x,y,r)});
-def('enceladus','Enceladus','moons',(c,x,y,r)=>{globe(c,x,y,r,'#f4f8fb',()=>{c.strokeStyle='#7fb8e0';c.lineWidth=r*.07;for(let i=0;i<4;i++){c.beginPath();c.moveTo(x-r*.7+i*r*.1,y+r*.55+i*r*.1);c.quadraticCurveTo(x,y+r*.4+i*r*.12,x+r*.6+i*r*.1,y+r*.6+i*r*.1);c.stroke()}craters(c,x,y-r*.3,r*.6,271,'#dfe8ef',4)});return{f:[x,y-r*.1,r*.82]}});
-def('mimas','Mimas','moons',(c,x,y,r)=>{globe(c,x,y,r,'#c9c9c9',()=>{craters(c,x,y,r,281,'#b0b0b0',7);c.beginPath();c.arc(x+r*.42,y-r*.38,r*.34,0,7);c.fillStyle='#a5a5a5';c.fill();c.lineWidth=r*.05;c.strokeStyle='#8a8a8a';c.stroke();c.beginPath();c.arc(x+r*.42,y-r*.38,r*.06,0,7);c.fillStyle='#d8d8d8';c.fill()});return{f:[x-r*.12,y+r*.1,r*.75]}});
-def('triton','Triton','moons',(c,x,y,r)=>{globe(c,x,y,r,'#e9c9bf',()=>{dots(c,x,y,r,291,'#d5ada0',40,.03,.03);c.beginPath();c.ellipse(x,y+r*.9,r*.9,r*.45,0,0,7);c.fillStyle='#f6e3dc';c.fill()});return F(x,y,r)});
-def('charon','Charon','moons',(c,x,y,r)=>{globe(c,x,y,r,'#a9a49f',()=>{craters(c,x,y,r,301,'#928d88',6);c.beginPath();c.ellipse(x,y-r*.95,r*.6,r*.3,0,0,7);c.fillStyle='#8b4a3a';c.fill()});return F(x,y,r)});
+def('phobos','Phobos · Mars','moons',(c,x,y,r)=>{shape(c,lumpy(c,x,y,r*1.15,r*.85,7,.14),x,y,r,'#8c7a6b',()=>craters(c,x,y,r,201,'#6f5f52',7,.18));return F(x,y,r,.8)});
+def('deimos','Deimos · Mars','moons',(c,x,y,r)=>{shape(c,lumpy(c,x,y,r*1.05,r*.9,19,.1),x,y,r,'#b3a08c',()=>craters(c,x,y,r,211,'#9a8875',5));return F(x,y,r,.82)});
+MO('amalthea','Amalthea · Jupiter',(c,x,y,r)=>{rocky(c,x,y,r,'#a9533a','#8a412c',701,1.3,.8,.12,5);return F(x,y,r,.75)},{th:.32});
+def('io','Io · Jupiter','moons',(c,x,y,r)=>{globe(c,x,y,r,'#f2d14b',()=>{dots(c,x,y,r,221,'#e07b2a',9,.06,.1);dots(c,x,y,r,222,'#3b2a1a',8,.03,.04);dots(c,x,y,r,223,'#fff8d8',6,.04,.06)});return F(x,y,r)});
+def('europa','Europa · Jupiter','moons',(c,x,y,r)=>{globe(c,x,y,r,'#efe4cf',()=>{cracks(c,x,y,r,231,'#a0603a',9);dots(c,x,y,r,232,'rgba(160,96,58,.25)',6,.08,.1)});return F(x,y,r)});
+def('ganymede','Ganymede · Jupiter','moons',(c,x,y,r)=>{globe(c,x,y,r,'#8e8072',()=>{blob(c,x+r*.3,y-r*.2,r*.6,4,'#c9bdae');blob(c,x-r*.5,y+r*.5,r*.4,6,'#b8ab9b');craters(c,x,y,r,241,'#e8e0d4',4,.07)});return F(x,y,r)});
+def('callisto','Callisto · Jupiter','moons',(c,x,y,r)=>{globe(c,x,y,r,'#5d544c',()=>dots(c,x,y,r,251,'#d8d0c4',22,.02,.05));return{f:[x,y,r*.9],ink:'#fff'}});
+rockM('janus','Janus · Saturn','#a8a39c','#8c8780',711,1.15,.85,.12,6);
+def('mimas','Mimas · Saturn (the Death Star moon)','moons',(c,x,y,r)=>{globe(c,x,y,r,'#c9c9c9',()=>{craters(c,x,y,r,281,'#b0b0b0',7);c.beginPath();c.arc(x+r*.42,y-r*.38,r*.34,0,7);c.fillStyle='#a5a5a5';c.fill();c.lineWidth=r*.05;c.strokeStyle='#8a8a8a';c.stroke();c.beginPath();c.arc(x+r*.42,y-r*.38,r*.06,0,7);c.fillStyle='#d8d8d8';c.fill()});return{f:[x-r*.12,y+r*.1,r*.75]}});
+def('enceladus','Enceladus · Saturn','moons',(c,x,y,r)=>{globe(c,x,y,r,'#f4f8fb',()=>{c.strokeStyle='#7fb8e0';c.lineWidth=r*.07;for(let i=0;i<4;i++){c.beginPath();c.moveTo(x-r*.7+i*r*.1,y+r*.55+i*r*.1);c.quadraticCurveTo(x,y+r*.4+i*r*.12,x+r*.6+i*r*.1,y+r*.6+i*r*.1);c.stroke()}craters(c,x,y-r*.3,r*.6,271,'#dfe8ef',4)});return{f:[x,y-r*.1,r*.82]}});
+ballM('tethys','Tethys · Saturn','#e6e6e4','#c8c8c6',721,6,(c,x,y,r)=>{c.beginPath();c.arc(x-r*.45,y-r*.35,r*.36,0,7);c.fillStyle='#cfcfcd';c.fill();c.lineWidth=r*.04;c.strokeStyle='#b3b3b1';c.stroke();streak(c,x,y,r,'#b8b8b6',.07,[[-.2,1],[.15,.4],[.35,-.2],[.4,-1]])});
+ballM('dione','Dione · Saturn','#c4c3c1','#a8a7a5',731,7,(c,x,y,r)=>{c.globalAlpha=.85;for(let i=0;i<4;i++)streak(c,x,y,r,'#f4f4f2',.05,[[.1+i*.15,-.9],[.3+i*.12,-.2],[.15+i*.15,.6]]);c.globalAlpha=1});
+ballM('rhea','Rhea · Saturn','#d6d4d0','#b8b6b2',741,14);
+def('titan','Titan · Saturn','moons',(c,x,y,r)=>{c.beginPath();c.arc(x,y,r*1.12,0,7);c.fillStyle='rgba(255,190,90,.35)';c.fill();globe(c,x,y,r,'#e0a043',()=>bands(c,x,y,r,['#e8b060','#d99838','#e6a850','#cf8c30'],261,.03),true);return F(x,y,r)});
+MO('hyperion','Hyperion · Saturn (the sponge moon)',(c,x,y,r)=>{shape(c,lumpy(c,x,y,r*1.15,r*.85,751,.16),x,y,r,'#c2a982',()=>{const R=rng(752);for(let i=0;i<26;i++){const a=R()*6.283,d=Math.sqrt(R())*r,cr=r*(.06+R()*.1),px=x+Math.cos(a)*d*1.1,py=y+Math.sin(a)*d*.85;c.beginPath();c.arc(px,py,cr,0,7);c.fillStyle='#3e3122';c.fill();c.lineWidth=r*.025;c.strokeStyle='#e0cba6';c.stroke()}});return F(x,y,r,.75)});
+MO('iapetus','Iapetus · Saturn (two-tone moon)',(c,x,y,r)=>{globe(c,x,y,r,'#eeeae2',()=>{c.beginPath();c.moveTo(x-r*.1,y-r*1.1);c.bezierCurveTo(x+r*.5,y-r*.4,x-r*.5,y+r*.4,x+r*.1,y+r*1.1);c.lineTo(x-r*1.2,y+r*1.1);c.lineTo(x-r*1.2,y-r*1.1);c.closePath();c.fillStyle='#4b3a2c';c.fill();craters(c,x+r*.4,y,r*.6,762,'#d6d0c4',4);streak(c,x,y,r,'rgba(0,0,0,.35)',.05,[[-1,.05],[0,0],[1,.05]])});return{f:[x,y,r*.9],ink:'#1b1f3b'}});
+rockM('phoebe','Phoebe · Saturn','#4d4741','#3b3631',771,1.05,.95,.08,9);
+rockM('puck','Puck · Uranus','#6e6c6a','#5a5856',781,1,.92,.08,6);
+MO('miranda','Miranda · Uranus (patchwork moon)',(c,x,y,r)=>{globe(c,x,y,r,'#b9bcbf',()=>{c.strokeStyle='#8f9397';c.lineWidth=r*.05;for(let i=0;i<4;i++){c.beginPath();c.moveTo(x-r*.9,y+r*(.1+i*.14));c.lineTo(x-r*.3,y+r*(-.2+i*.14));c.lineTo(x+r*.2,y+r*(.15+i*.14));c.stroke()}c.fillStyle='#d6d9dc';c.beginPath();c.rect(x+r*.15,y-r*.8,r*.55,r*.45);c.fill();craters(c,x,y,r,792,'#a0a4a8',4)});return F(x,y,r)});
+ballM('ariel','Ariel · Uranus','#c9c6c2','#aeaba7',801,5,(c,x,y,r)=>cracks(c,x,y,r,802,'#8f8c88',5));
+ballM('umbriel','Umbriel · Uranus','#5f5d5b','#4c4a48',811,8,(c,x,y,r)=>{c.lineWidth=r*.09;c.strokeStyle='#d8d6d2';c.beginPath();c.arc(x+r*.1,y-r*.62,r*.2,0,7);c.stroke()});
+ballM('titania','Titania · Uranus','#b3a89e','#968b82',821,7,(c,x,y,r)=>cracks(c,x,y,r,822,'#7c736b',4));
+ballM('oberon','Oberon · Uranus','#9a8c80','#7e7166',831,7,(c,x,y,r)=>{c.globalAlpha=.6;streak(c,x,y,r,'#e6ddd4',.03,[[.2,.1],[.6,.35]]);streak(c,x,y,r,'#e6ddd4',.03,[[.2,.1],[-.1,.55]]);c.globalAlpha=1});
+rockM('sycorax','Sycorax · Uranus','#b56a4f','#96553e',841,1.1,.9,.1,4);
+rockM('despina','Despina · Neptune','#5c5a58','#484644',851,1.1,.85,.12,5);
+rockM('galatea','Galatea · Neptune','#666462','#52504e',861,1.15,.85,.12,5);
+rockM('larissa','Larissa · Neptune','#605d5a','#4c4a47',871,1.25,.85,.1,6);
+MO('proteus','Proteus · Neptune',(c,x,y,r)=>{rocky(c,x,y,r,'#5a5753','#46433f',881,1.05,.95,.16,6);c.beginPath();c.arc(x-r*.3,y+r*.15,r*.32,0,7);c.fillStyle='rgba(40,38,35,.5)';c.fill();return F(x,y-r*.1,r,.75)});
+def('triton','Triton · Neptune','moons',(c,x,y,r)=>{globe(c,x,y,r,'#e9c9bf',()=>{dots(c,x,y,r,291,'#d5ada0',40,.03,.03);c.beginPath();c.ellipse(x,y+r*.9,r*.9,r*.45,0,0,7);c.fillStyle='#f6e3dc';c.fill()});return F(x,y,r)});
+ballM('nereid','Nereid · Neptune','#a7a6a4','#8c8b89',891,5);
+ballM('vanth','Vanth · Orcus','#8f8580','#77706b',901,4);
+def('charon','Charon · Pluto','moons',(c,x,y,r)=>{globe(c,x,y,r,'#a9a49f',()=>{craters(c,x,y,r,301,'#928d88',6);c.beginPath();c.ellipse(x,y-r*.95,r*.6,r*.3,0,0,7);c.fillStyle='#8b4a3a';c.fill()});return F(x,y,r)});
+rockM('styx','Styx · Pluto','#c8c6c2','#adaba7',911,1.2,.8,.15,3);
+MO('nix','Nix · Pluto',(c,x,y,r)=>{rocky(c,x,y,r,'#d6d3cf','#bbb8b4',921,1.3,.75,.12,3);c.beginPath();c.arc(x+r*.4,y-r*.1,r*.18,0,7);c.fillStyle='#b86a55';c.fill();return F(x-r*.2,y,r,.7)},{th:.32});
+MO('kerberos','Kerberos · Pluto (double-lobed)',(c,x,y,r)=>{globe(c,x-r*.55,y+r*.2,r*.55,'#9e9b97',()=>craters(c,x-r*.55,y+r*.2,r*.55,931,'#85827e',3));globe(c,x+r*.45,y-r*.15,r*.68,'#a8a5a1',()=>craters(c,x+r*.45,y-r*.15,r*.68,932,'#8f8c88',4));return F(x+r*.45,y-r*.15,r*.68)},{th:.32});
+rockM('hydra','Hydra · Pluto','#eceae6','#d2d0cc',941,1.3,.8,.14,3);
+ballM('actaea','Actaea · Salacia','#5e524c','#4c423d',951,3);
+ballM('namaka','Namaka · Haumea','#efefec','#d8d8d4',961,3);
+ballM('hiiaka','Hiʻiaka · Haumea','#f6f6f3','#deded9',971,4);
+ballM('weywot','Weywot · Quaoar','#9a6c5c','#80584a',981,3);
+ballM('xiangliu','Xiangliu · Gonggong','#a85a44','#8c4936',991,3);
+ballM('dysnomia','Dysnomia · Eris','#56524f','#44413e',1001,4);
+
+/* Stars and clusters, nearest first. k = how much bigger than a normal stamp it lands (giants are huge!) */
+SR('sun','Sun · our yellow star',(c,x,y,r)=>{for(let i=0;i<12;i++){const a=i/12*2*P+.13,L=r*(i%2?1.36:1.55);c.beginPath();c.moveTo(x+Math.cos(a-.2)*r*.9,y+Math.sin(a-.2)*r*.9);c.lineTo(x+Math.cos(a)*L,y+Math.sin(a)*L);c.lineTo(x+Math.cos(a+.2)*r*.9,y+Math.sin(a+.2)*r*.9);c.closePath();fillStroke(c,i%2?'#ffb627':'#ff8c1a',r)}
+ globe(c,x,y,r,'#ffd23f',()=>{blob(c,x-r*.4,y+r*.5,r*.4,4,'rgba(255,170,40,.45)');blob(c,x+r*.55,y-r*.3,r*.3,8,'rgba(255,245,170,.5)')});return F(x,y,r)},{th:.26});
+SR('proxima','Proxima Centauri · small red dwarf, nearest star to the Sun',(c,x,y,r)=>{sun(c,x,y,r,'M',1101);c.lineWidth=r*.12;c.strokeStyle='#ffcf8a';c.beginPath();c.arc(x+r*.62,y-r*.78,r*.32,P*.85,P*2.15);c.stroke();return F(x,y,r)},{k:.5});
+SR('alphacen','Alpha Centauri A + B · a pair of suns',(c,x,y,r)=>{sun(c,x+r*.8,y+r*.35,r*.62,'K',1111);sun(c,x-r*.45,y-r*.1,r*.82,'G',1112);return F(x-r*.45,y-r*.1,r*.82)},{th:.28,k:1.1});
+SR('sirius','Sirius A + B · brightest star at night, with a tiny white dwarf',(c,x,y,r)=>{sun(c,x-r*.15,y,r,'A',1121);sun(c,x+r*1.3,y-r*.8,r*.16,'A',1122,{glow:3.2});return F(x-r*.15,y,r)},{th:.28,k:1.2});
+SR('vega','Vega · spins so fast it is squashed',(c,x,y,r)=>{const d=f=>{c.save();c.globalAlpha=.45;c.beginPath();c.ellipse(x,y,r*1.95,r*.5,-.1,f?0:P,f?P:2*P);c.lineWidth=r*.28;c.strokeStyle='#c9b08f';c.stroke();c.restore()};d(false);sun(c,x,y,r,'A',1131,{rx:1.15,ry:.9});return{f:[x,y,r*.88],a:()=>d(true)}},{th:.26,k:1.3});
+SR('arcturus','Arcturus · orange giant',(c,x,y,r)=>{sun(c,x,y,r,'K',1141,{cells:9});return F(x,y,r)},{k:2});
+SR('capella','Capella · four stars: two giants + two red dwarfs',(c,x,y,r)=>{sun(c,x+r*1.45,y-r*.95,r*.15,'M',1151,{glow:2.2});sun(c,x+r*1.78,y-r*.72,r*.13,'M',1152,{glow:2.2});sun(c,x+r*.5,y+r*.25,r*.6,'G',1153);sun(c,x-r*.5,y-r*.1,r*.66,'K',1154);return F(x-r*.5,y-r*.1,r*.66)},{th:.26,k:1.7});
+SR('castor','Castor · six stars in three pairs',(c,x,y,r)=>{sun(c,x+r*1.25,y+r*.95,r*.17,'M',1161,{glow:2});sun(c,x+r*1.55,y+r*.78,r*.15,'M',1162,{glow:2});sun(c,x+r*.95,y-r*.35,r*.16,'M',1163,{glow:2});sun(c,x+r*.45,y+r*.1,r*.46,'A',1164);sun(c,x-r*.1,y-r*.62,r*.18,'M',1165,{glow:2});sun(c,x-r*.55,y-r*.05,r*.58,'A',1166);return F(x-r*.55,y-r*.05,r*.58)},{th:.28,k:1.5});
+SR('aldebaran','Aldebaran · orange giant, the eye of the Bull',(c,x,y,r)=>{sun(c,x,y,r,'K',1171,{cells:10});return F(x,y,r)},{k:2.3});
+SR('algol','Algol · the "Demon Star" (a pair that blinks)',(c,x,y,r)=>{sun(c,x-r*.3,y,r*.82,'B',1181);sun(c,x+r*.62,y+r*.12,r*.62,'K',1182,{glow:0});c.save();c.globalAlpha=.35;c.fillStyle='#000';c.beginPath();c.arc(x+r*.62,y+r*.12,r*.62,0,7);c.fill();c.restore();return F(x-r*.42,y,r*.66)},{th:.3,k:1.4,dflt:'demon'});
+SR('polaris','Polaris · the North Star (three stars)',(c,x,y,r)=>{sun(c,x+r*1.7,y+r*.65,r*.24,'F',1191,{glow:2});sun(c,x,y,r,'F',1192,{cells:8});sun(c,x+r*.98,y-r*.72,r*.17,'F',1193,{glow:2});return F(x,y,r)},{th:.26,k:2.2});
+SR('pleiades','Pleiades · the Seven Sisters star cluster',(c,x,y,r)=>{c.save();c.globalAlpha=.4;const R=rng(1201);for(let i=0;i<7;i++)streak(c,x,y,r,'#8fb8ff',.18+R()*.15,[[-1.6+R()*.4,-.8+R()*1.6],[-.4+R()*.8,-.6+R()*1.2],[1.2+R()*.4,-.8+R()*1.6]]);c.restore();
+ for(const[a,b,k]of[[1.5,-.75,.2],[-1.25,-.35,.3],[-.65,-.75,.25],[.5,-.55,.27],[.95,.15,.3],[.35,.6,.22],[-.55,.5,.21],[-.05,-.15,.4]])sun(c,x+a*r,y+b*r,r*k,'B',1202+Math.round(a*10),{glow:2.2});return F(x-r*.05,y-r*.15,r*.4)},{th:.26,k:2});
+SR('betelgeuse','Betelgeuse · red supergiant',(c,x,y,r)=>{sun(c,x,y,r,'M',1211,{cells:7,lumpy:.05});return F(x,y,r)},{k:3.4});
+SR('antares','Antares · red supergiant with a little blue buddy',(c,x,y,r)=>{sun(c,x,y,r,'M',1221,{cells:8,lumpy:.04});sun(c,x+r*1.35,y-r*.85,r*.18,'B',1222,{glow:2.4});return F(x,y,r)},{th:.32,k:3.3});
+SR('rigel','Rigel · blue supergiant',(c,x,y,r)=>{sun(c,x,y,r,'B',1231,{cells:6});sun(c,x+r*1.4,y+r*.75,r*.17,'B',1232,{glow:2.4});return F(x,y,r)},{th:.32,k:2.6});
+SR('trapezium','Trapezium · four baby stars in the Orion Nebula',(c,x,y,r)=>{glow(c,x,y,r*.2,r*1.9,'255,120,190',.45);glow(c,x+r*.3,y-r*.2,r*.1,r*1.2,'120,200,255',.3);
+ for(const[a,b,k]of[[-.6,-.45,.3],[.62,-.35,.34],[-.35,.6,.28],[.52,.52,.24]])sun(c,x+a*r,y+b*r,r*k,'B',1241+Math.round(a*10),{glow:2});return F(x+r*.62,y-r*.35,r*.34)},{th:.3,k:1.8});
+SR('tabby',"Tabby's Star · the star with mystery dimming",(c,x,y,r)=>{sun(c,x,y,r,'F',1251);c.fillStyle='rgba(30,22,48,.85)';const R=rng(1252);for(let i=0;i<7;i++){const t=R(),px=x+(t-.5)*2.2*r,py=y+(t-.5)*.9*r+(R()-.5)*r*.4;lumpy(c,px,py,r*(.12+R()*.2),r*(.08+R()*.12),1253+i,.3)();c.fill()}return F(x,y-r*.05,r)},{k:1.3});
+SR('vycma','VY Canis Majoris · red hypergiant wrapped in dust',(c,x,y,r)=>{c.save();c.globalAlpha=.35;const R=rng(1261);for(let i=0;i<6;i++){lumpy(c,x+(R()-.5)*r*1.6,y+(R()-.5)*r*1.6,r*(.6+R()*.5),r*(.5+R()*.4),1262+i,.3)();c.fillStyle=R()<.5?'#a0442c':'#7a3a2a';c.fill()}c.restore();sun(c,x,y,r,'M',1263,{cells:7,lumpy:.07});return F(x,y,r)},{k:3.8});
+SR('crab','Crab Pulsar · a spinning neutron star',(c,x,y,r)=>{c.save();c.globalAlpha=.3;shape(c,lumpy(c,x,y,r*1.6,r*1.2,1271,.15),x,y,r,'#ff8a5c');c.restore();c.save();c.globalAlpha=.6;cracks(c,x,y,r*1.3,1272,'#ffb08a',7);c.restore();
+ for(const s of[-1,1]){const a=-.9+(s>0?0:P),g=c.createLinearGradient(x,y,x+Math.cos(a)*r*2.5,y+Math.sin(a)*r*2.5);g.addColorStop(0,'rgba(220,240,255,.95)');g.addColorStop(1,'rgba(160,200,255,0)');c.fillStyle=g;c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a-.17)*r*2.5,y+Math.sin(a-.17)*r*2.5);c.lineTo(x+Math.cos(a+.17)*r*2.5,y+Math.sin(a+.17)*r*2.5);c.closePath();c.fill()}
+ sun(c,x,y,r*.32,'B',1273,{glow:3});return F(x,y,r*.32)},{th:.24,k:1.2});
+SR('etacar','Eta Carinae · giant double star blowing out two huge clouds',(c,x,y,r)=>{const rot=-.65;for(const s of[-1,1]){const cx=x+Math.cos(rot)*r*.78*s,cy=y+Math.sin(rot)*r*.78*s;shape(c,oval(c,cx,cy,r*.82,r*.6,rot),cx,cy,r*.8,'#e09a6a',()=>{dots(c,cx,cy,r*.6,1281+s,'rgba(150,80,50,.45)',12,.05,.08);dots(c,cx,cy,r*.6,1283+s,'rgba(255,220,180,.5)',8,.04,.05)},true)}
+ c.save();c.globalAlpha=.4;c.beginPath();c.ellipse(x,y,r*.35,r*1.2,rot,0,7);c.fillStyle='#ffd0a8';c.fill();c.restore();sun(c,x,y,r*.3,'B',1285,{glow:2.6});return F(x,y,r*.42)},{th:.26,k:2.4});
+SR('uyscuti','UY Scuti · red supergiant',(c,x,y,r)=>{sun(c,x,y,r,'M',1291,{cells:9,lumpy:.04});c.save();c.globalAlpha=.35;c.fillStyle='#ffb070';c.beginPath();c.arc(x,y,r,0,7);c.fill();c.restore();return F(x,y,r)},{k:3.7});
+SR('omegacen','Omega Centauri · ten million stars in one ball',(c,x,y,r)=>{glow(c,x,y,0,r*1.5,'255,230,170',.55);const R=rng(1301),cols=['#fff6d8','#ffe08a','#ffb36b','#ffffff','#ffd0a0'];for(let i=0;i<300;i++){const a=R()*6.283,d=Math.pow(R(),1.7)*r*1.45;c.fillStyle=cols[i%5];c.beginPath();c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,r*(.02+R()*.035),0,7);c.fill()}return F(x,y,r*.55)},{k:2.3});
+SR('st218','Stephenson 2-18 · one of the biggest stars known',(c,x,y,r)=>{sun(c,x,y,r,'M',1311,{cells:8,lumpy:.06});c.save();c.globalAlpha=.25;c.fillStyle='#600';c.beginPath();c.arc(x,y,r,0,7);c.fill();c.restore();return F(x,y,r)},{k:4.3});
+SR('pistol','Pistol Star · blue hypergiant inside the Pistol Nebula',(c,x,y,r)=>{c.save();c.globalAlpha=.55;c.lineCap='round';c.strokeStyle='#ff6f91';c.lineWidth=r*.4;c.beginPath();c.arc(x,y,r*1.55,P*.55,P*2.05);c.stroke();c.lineWidth=r*.16;c.strokeStyle='#ffb0c4';c.beginPath();c.arc(x,y,r*1.55,P*.7,P*1.9);c.stroke();c.restore();sun(c,x,y,r*.85,'O',1321,{glow:1.6});return F(x,y,r*.85)},{th:.27,k:2.9});
+SR('r136a1','R136a1 · the most massive star known',(c,x,y,r)=>{glow(c,x,y,r*.3,r*2.1,'140,180,255',.45);const R=rng(1331);for(let i=0;i<26;i++){const a=R()*6.283,d=r*(1.05+R()*.9);sun(c,x+Math.cos(a)*d,y+Math.sin(a)*d,r*(.05+R()*.08),R()<.8?'B':'O',1332+i,{glow:2.4})}sun(c,x,y,r,'O',1360,{glow:1.8});return F(x,y,r)},{th:.24,k:2});
 
 /* Space things */
 def('star','Star','space',(c,x,y,r)=>{starPath(c,x,y,r*1.1,r*.55,5);const g=c.createRadialGradient(x-r*.3,y-r*.4,r*.1,x,y,r*1.1);g.addColorStop(0,'#fff3a6');g.addColorStop(1,'#ffb703');c.fillStyle=g;c.fill();c.lineWidth=LW(r);c.strokeStyle=OUT;c.stroke();return{f:[x,y+r*.1,r*.5]}},{th:.42});
@@ -374,6 +490,8 @@ function render(id,f,r,style,col){
 const CACHE=new Map();
 /* Draws a stamp in an art style and returns the half-size of the area it may cover. */
 function drawStyled(c,id,x,y,r,f,style,col){
+ const s=ST[id];if(s&&s.k)r*=s.k; // giant stars land giant
+ r=Math.min(r,!style||style==='cartoon'?2000:700); // restyled stamps are drawn offscreen first: keep that canvas a sane size
  const E=ext(r);
  if(!style||style==='cartoon'){drawStamp(c,id,x,y,r,f);return E}
  const key=[id,f,r,style,style==='shadow'?col:''].join('|');let cv=CACHE.get(key);
