@@ -216,19 +216,35 @@ const soon=()=>{clearTimeout(stT);stT=setTimeout(()=>stash(),1200)};
 let AC=null;
 function ac(){if(!S.sound)return null;try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}}
 function env(a,g,t,peak,dur){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+dur)}
+const NB={};
+function noiseBuf(a,kind){if(NB[kind])return NB[kind];const n=a.sampleRate*2,b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);let l=0,p0=0,p1=0,p2=0;
+ for(let i=0;i<n;i++){const w=Math.random()*2-1;
+  if(kind==='brown'){l=(l+.02*w)/1.02;d[i]=l*3.5}
+  else if(kind==='pink'){p0=.997*p0+w*.029591;p1=.985*p1+w*.032534;p2=.95*p2+w*.048056;d[i]=(p0+p1+p2+w*.1848)*.6}
+  else d[i]=w}
+ return NB[kind]=b}
 const SFX={
  boing(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),l=a.createOscillator(),lg=a.createGain(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(520,t);o.frequency.exponentialRampToValueAtTime(170,t+.45);l.frequency.value=24;lg.gain.value=45;l.connect(lg).connect(o.frequency);env(a,g,t,.32,.5);o.connect(g).connect(a.destination);o.start(t);l.start(t);o.stop(t+.52);l.stop(t+.52)},
  bloop(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(260,t);o.frequency.exponentialRampToValueAtTime(900,t+.16);env(a,g,t,.28,.22);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.24)},
  chime(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),g=a.createGain(),n=[1047,1175,1319,1568,1760,2093];o.type='triangle';o.frequency.value=n[Math.random()*n.length|0];env(a,g,t,.07,.3);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.32)},
- raspberry(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),am=a.createOscillator(),amg=a.createGain(),mid=a.createGain(),f=a.createBiquadFilter(),g=a.createGain();
-  o.type='sawtooth';o.frequency.setValueAtTime(110,t);o.frequency.linearRampToValueAtTime(80,t+.4);am.type='square';am.frequency.value=31;amg.gain.value=.5;mid.gain.value=.5;am.connect(amg).connect(mid.gain);
-  f.type='lowpass';f.frequency.value=1100;env(a,g,t,.35,.42);o.connect(mid).connect(f).connect(g).connect(a.destination);o.start(t);am.start(t);o.stop(t+.45);am.stop(t+.45)},
- sq:null,
- squeakStart(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),l=a.createOscillator(),lg=a.createGain(),f=a.createBiquadFilter(),g=a.createGain();
-  o.type='triangle';o.frequency.value=700;l.frequency.value=13;lg.gain.value=90;l.connect(lg).connect(o.frequency);f.type='bandpass';f.frequency.value=1200;f.Q.value=2;g.gain.value=0;
-  o.connect(f).connect(g).connect(a.destination);o.start(t);l.start(t);this.sq={o,l,g,f}},
- squeak(speed){const q=this.sq;if(!q||!AC)return;const t=AC.currentTime,s=Math.min(speed,3);q.o.frequency.setTargetAtTime(560+s*380,t,.03);q.f.frequency.setTargetAtTime(900+s*500,t,.05);q.g.gain.setTargetAtTime(s>.08?.16:0,t,.04)},
- squeakStop(){const q=this.sq;if(!q||!AC)return;const t=AC.currentTime;q.g.gain.setTargetAtTime(0,t,.03);q.o.stop(t+.2);q.l.stop(t+.2);this.sq=null}
+ /* eraser: a dry rubbery "shhk" of rubbing plus squeaky stick-slip chirps, like a wet finger on a window */
+ er:null,
+ eraseStart(){const a=ac();if(!a)return;const t=a.currentTime,out=a.createGain();out.gain.value=.9;out.connect(a.destination);
+  const n=a.createBufferSource();n.buffer=noiseBuf(a,'white');n.loop=true;const nf=a.createBiquadFilter();nf.type='bandpass';nf.frequency.value=2200;nf.Q.value=.8;
+  const nh=a.createBiquadFilter();nh.type='highpass';nh.frequency.value=700;const ng=a.createGain();ng.gain.value=0;n.connect(nf).connect(nh).connect(ng).connect(out);
+  const o=a.createOscillator();o.type='sawtooth';o.frequency.value=900;const f1=a.createBiquadFilter();f1.type='bandpass';f1.Q.value=7;f1.frequency.value=1900;
+  const f2=a.createBiquadFilter();f2.type='peaking';f2.frequency.value=3300;f2.Q.value=4;f2.gain.value=9;
+  const am=a.createGain();am.gain.value=.55;const l=a.createOscillator();l.type='square';l.frequency.value=34;const lg=a.createGain();lg.gain.value=.45;l.connect(lg).connect(am.gain);
+  const sg=a.createGain();sg.gain.value=0;o.connect(f1).connect(f2).connect(am).connect(sg).connect(out);
+  n.start(t);o.start(t);l.start(t);this.er={n,o,l,ng,nf,sg,out,next:0}},
+ erase(speed){const q=this.er;if(!q||!AC)return;const t=AC.currentTime,s=Math.min(speed,3);
+  q.ng.gain.setTargetAtTime(s>.04?Math.min(.32,.07+s*.13):0,t,.035);q.nf.frequency.setTargetAtTime(1600+s*900,t,.05);
+  if(s>.18&&t>=q.next){ // a squeaky chirp: pitch jumps, slides up a little, chatters, then lets go
+   const f=650+Math.random()*750,d=.07+Math.random()*.16;q.o.frequency.cancelScheduledValues(t);q.o.frequency.setValueAtTime(f,t);q.o.frequency.linearRampToValueAtTime(f*(1.04+Math.random()*.12),t+d);
+   q.l.frequency.setValueAtTime(24+Math.random()*22,t);q.sg.gain.cancelScheduledValues(t);q.sg.gain.setValueAtTime(q.sg.gain.value,t);
+   q.sg.gain.linearRampToValueAtTime(Math.min(.2,.07+s*.05),t+.012);q.sg.gain.setTargetAtTime(0,t+d,.025);q.next=t+d+.05+Math.random()*(.35/(.5+s))}
+  else if(s<=.04){q.sg.gain.setTargetAtTime(0,t,.02)}},
+ eraseStop(){const q=this.er;if(!q||!AC)return;const t=AC.currentTime;q.out.gain.setTargetAtTime(0,t,.03);for(const x of[q.n,q.o,q.l])x.stop(t+.25);this.er=null},
 };
 
 /* ---------- canvas setup ---------- */
@@ -360,7 +376,7 @@ over.addEventListener('pointerdown',e=>{
  if(S.tool==='stamp'){ghost(p);return}
  if(S.tool==='fill')return;
  octx.clearRect(0,0,over.width,over.height);
- if(S.tool==='eraser'){SFX.raspberry();SFX.squeakStart()}
+ if(S.tool==='eraser')SFX.eraseStart();
  begin();p.w=wid(p);acc=0;seg(p,p);
 });
 over.addEventListener('pointermove',e=>{
@@ -372,12 +388,12 @@ over.addEventListener('pointermove',e=>{
   if(S.tool==='stamp'||S.tool==='fill'){last=p;continue}
   p.w=wid(p);seg(last,p);last=p}
  if(S.tool==='stamp')ghost(last);
- if(S.tool==='eraser'&&before){const dt=Math.max(1,e.timeStamp-lastT);SFX.squeak(Math.hypot(last.x-before.x,last.y-before.y)/DPR/dt)}
+ if(S.tool==='eraser'&&before){const dt=Math.max(1,e.timeStamp-lastT);SFX.erase(Math.hypot(last.x-before.x,last.y-before.y)/DPR/dt)}
  lastT=e.timeStamp;
 });
 function end(e){
  if(e.pointerId!==act)return;act=null;
- if(S.tool==='eraser')SFX.squeakStop();
+ if(S.tool==='eraser')SFX.eraseStop();
  if(e.type==='pointerup'&&last){
   if(S.tool==='stamp'){begin();grow(last.x,last.y,drawStyled(ctx,S.stamp,last.x,last.y,S.ssize*DPR,S.face,S.style,S.color));SFX.boing()}
   else if(S.tool==='fill'){begin();if(flood(last.x,last.y,S.color))SFX.bloop()}
