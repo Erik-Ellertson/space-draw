@@ -23,8 +23,8 @@ android {
         applicationId = "io.github.erikellertson.spacedoodles"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     signingConfigs {
