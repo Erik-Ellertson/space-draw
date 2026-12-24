@@ -334,17 +334,18 @@ function audio(){
 const LIST=[
  ['boing','Boing','placing a stamp, saving a picture, switching sounds on'],
  ['bloop','Bloop','filling an area'],
- ['chomp','Chomp','one empty bite of the chomper'],
+ ['chomp','Chomp','one empty bite of the chomper (a recorded one if <code>private/</code> has any)'],
  ['chime','Chime','the sparkle brush (a random note each time)'],
 ];
 function soundsInit(){
  SFX=SD_SOUNDS.SFX;const L=$('sfxlist');
+ if(location.hostname==='localhost')SD_SOUNDS.useVoice('../private/'); // the recorded chomps, if this computer has them
  for(const[k,l,d]of LIST){if(!SFX[k])continue;
   L.insertAdjacentHTML('beforeend',`<button class="play" data-play="${k}">▶ ${l}</button><span class="desc">${d}</span><button data-edit="${k}">Edit a copy</button>`)}
  L.insertAdjacentHTML('beforeend',`<button class="play hold" id="hold-er">Hold: Eraser</button>
   <span class="desc">rubbing hiss with squeaky chirps. Speed <input type="range" id="erspd" min="0" max="300" value="120"> <label><input type="checkbox" id="erwob" checked> wobble like a hand</label></span><span></span>
   <button class="play hold" id="hold-vd">Hold: Black hole</button><span class="desc">rumble, wind, whispers and a drone that build while you hold</span><span></span>
-  <button class="play hold" id="hold-ch">Hold: Chomper</button><span class="desc">evil robot laugh with a bite five times a second. <label><input type="checkbox" id="chate" checked> eating something</label></span><span></span>`);
+  <button class="play hold" id="hold-ch">Hold: Chomper</button><span class="desc">evil robot laugh. <select id="chw"><option value="">any laugh</option><option value="0">1: ha, hee, gasp, ha</option><option value="1">2: hee, gasp, ha</option><option value="2">3: ha, gasp, hee</option><option value="3">4: ho, hee, gasp, ha</option></select> <label><input type="checkbox" id="chbite" checked> biting</label> <label><input type="checkbox" id="chate" checked> eating something</label></span><span></span>`);
  // any other sounds added to SFX later show up here too
  for(const k of Object.keys(SFX))if(typeof SFX[k]==='function'&&!LIST.find(x=>x[0]===k)&&!/^(erase|void|chompSt)/.test(k))
   L.insertAdjacentHTML('beforeend',`<button class="play" data-play="${k}">▶ ${esc(k)}</button><span class="desc">new sound</span><button data-edit="${k}">Edit a copy</button>`);
@@ -355,7 +356,7 @@ function soundsInit(){
    const iv=setInterval(()=>{const v=$('erspd').value/100,w=$('erwob').checked?.35+.65*Math.abs(Math.sin((performance.now()-t0)/170)):1;SFX.erase(v*w)},16);
    return()=>{clearInterval(iv);SFX.eraseStop()}});
  hold($('hold-vd'),()=>{audio();SFX.voidStart();return()=>SFX.voidStop()});
- hold($('hold-ch'),()=>{audio();SFX.chompStart();const iv=setInterval(()=>SFX.chomp($('chate').checked),205);return()=>{clearInterval(iv);SFX.chompStop()}});
+ hold($('hold-ch'),()=>{audio();const w=$('chw').value;SFX.chompStart(w===''?undefined:+w);const iv=$('chbite').checked?setInterval(()=>SFX.chomp($('chate').checked),205):0;return()=>{clearInterval(iv);SFX.chompStop()}});
  sketchInit();
 }
 function hold(btn,startFn){let stop=null;

@@ -35,7 +35,7 @@ Then open the site in Chrome on the phone and tap **Install app** (in the My dra
 
 - `index.html` – the app
 - `stamps.js` – all stamps and faces, drawn in code (no images)
-- `sounds.js` – all sound effects, made with Web Audio (no sound files)
+- `sounds.js` – all sound effects, made with Web Audio (no sound files, apart from the Chomper's optional private ones)
 - `chomper.js` – the Chomper's puppet face, drawn in code (see below)
 - `dev/lab.html` – test page for stamps and sounds (not part of the app; see below)
 - `sw.js` – offline support (web version only)
@@ -53,7 +53,7 @@ Then open the site in Chrome on the phone and tap **Install app** (in the My dra
 
 Hold and drag it: a puppet face with a hinged jaw bites the drawing away and laughs like an evil robot. By default the face is a cartoon boy drawn in `chomper.js`.
 
-The Android app can use a photo instead. Put two pictures, both 520 x 740 with a clear background, in `private/`: `face-top.webp` (the head, down to the upper teeth) and `face-jaw.webp` (the jaw, in its place on the same frame). The build copies them into the APK, and they also show when testing on localhost. `private/` is in `.gitignore`: this repo and its website are public, so family photos stay out of both. An APK with the photo in it is private too, so don't attach it to a public release.
+The Android app can use a photo instead. Put two pictures, both 520 x 740 with a clear background, in `private/`: `face-top.webp` (the head, down to the upper teeth) and `face-jaw.webp` (the jaw, in its place on the same frame). It can use a recorded voice for the bites too: `chomp-1.ogg` to `chomp-3.ogg` in the same folder, each at most about 0.28 seconds long, picked at random. The build copies all of these into the APK, and they also work when testing on localhost. `private/` is in `.gitignore`: this repo and its website are public, so family photos and voices stay out of both. An APK with them in it is private too, so don't attach it to a public release.
 
 ## Testing stamps and sounds
 

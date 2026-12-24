@@ -1,4 +1,4 @@
-/* Space Doodles sounds: all made with Web Audio, no sound files. */
+/* Space Doodles sounds: all made with Web Audio, no sound files. The one exception is private: see useVoice. */
 (function(){
 const SND={enabled:()=>true}; // the app swaps this for its Sounds on/off switch
 let AC=null;
@@ -54,34 +54,58 @@ const SFX={
    fm.forEach((b,i)=>b.frequency.setTargetAtTime(V[i]*(.85+Math.random()*.3),n,.12));wh.gain.setTargetAtTime(Math.random()<.65?.06+Math.random()*.1:0,n,.15)},340)}},
  voidStop(){const q=this.vd;if(!q||!AC)return;const t=AC.currentTime;clearInterval(q.tick);q.ds.forEach(o=>{o.frequency.cancelScheduledValues(t);o.frequency.setValueAtTime(o.frequency.value,t);o.frequency.exponentialRampToValueAtTime(18,t+.5)});
   q.out.gain.cancelScheduledValues(t);q.out.gain.setValueAtTime(q.out.gain.value,t);q.out.gain.setTargetAtTime(.0001,t+.05,.14);for(const x of q.src)x.stop(t+.9);this.vd=null},
- /* chomper: an evil robot laugh, "mwa-ha-ha-ha-HAA", over and over while it eats. One buzzy voice goes through three
-    vowel filters ("oo" sliding to "ah"), a robot warble, and a crusher that leaves only a few loudness steps (lo-fi) */
+ /* chomper: a squeaky, wheezy evil robot laugh: runs of "ha", "hee" and now and then "ho", with a gasp for air, over and over while it eats. One buzzy voice goes through three
+    vowel filters, a robot warble, and a crusher that leaves only a few loudness steps (lo-fi) */
  ch:null,
- chompStart(){const a=ac();if(!a)return;if(this.ch)this.chompStop();const t=a.currentTime,out=a.createGain();out.gain.value=.9;out.connect(a.destination);
+ // only: always play that one laugh (0-3), for the test page
+ chompStart(only){const a=ac();if(!a)return;if(this.ch)this.chompStop();const t=a.currentTime,out=a.createGain();out.gain.value=.9;out.connect(a.destination);
   const o=a.createOscillator(),o2=a.createOscillator(),pre=a.createGain(),amp=a.createGain(),n=a.createBufferSource(),ng=a.createGain();
-  o.type='sawtooth';o2.type='square';o2.detune.value=-1210;pre.gain.value=.5;amp.gain.value=0;ng.gain.value=0;n.buffer=noiseBuf(a,'white');n.loop=true;
+  o.type='sawtooth';o2.type='square';o2.detune.value=9;pre.gain.value=.5;amp.gain.value=0;ng.gain.value=0;n.buffer=noiseBuf(a,'white');n.loop=true;
   o.connect(pre);o2.connect(pre);pre.connect(amp);n.connect(ng);
-  const mix=a.createGain();const fm=[[700,5,2.6],[1150,7,1.7],[2500,8,.9]].map(([f,q,g])=>{const b=a.createBiquadFilter(),bg=a.createGain();b.type='bandpass';b.frequency.value=f;b.Q.value=q;bg.gain.value=g;amp.connect(b);ng.connect(b);b.connect(bg).connect(mix);return b});
-  const rm=a.createGain(),ro=a.createOscillator(),rg=a.createGain();rm.gain.value=.7;ro.type='square';ro.frequency.value=58;rg.gain.value=.3;ro.connect(rg).connect(rm.gain);
+  const mix=a.createGain();const fm=[[850,2.5,1.5],[1500,3.5,1.6],[2900,5,1.3]].map(([f,q,g])=>{const b=a.createBiquadFilter(),bg=a.createGain();b.type='bandpass';b.frequency.value=f;b.Q.value=q;bg.gain.value=g;amp.connect(b);ng.connect(b);b.connect(bg).connect(mix);return[b,bg]});
+  const rm=a.createGain(),ro=a.createOscillator(),rg=a.createGain();rm.gain.value=.8;ro.type='square';ro.frequency.value=47;rg.gain.value=.2;ro.connect(rg).connect(rm.gain);
   const cr=a.createWaveShaper(),N=1025,cu=new Float32Array(N);for(let i=0;i<N;i++)cu[i]=Math.round((i/(N-1)*2-1)*7)/7;cr.curve=cu;
-  const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4200;const vol=a.createGain();vol.gain.value=.72;mix.connect(rm).connect(cr).connect(lp).connect(vol).connect(out);
+  const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5200;const vol=a.createGain();vol.gain.value=.34;mix.connect(rm).connect(cr).connect(lp).connect(vol).connect(out);
   for(const x of[o,o2,n,ro])x.start(t);
-  const V=[700,1150,2500],OO=[320,800,2200],
-   // one "ha": a puff of breath, then the voice
-   ha=(at,f,d,loud,mwa)=>{ng.gain.setValueAtTime(mwa?0:.5*loud,at);ng.gain.setTargetAtTime(0,at+.03,.014);
-    for(const[x]of[[o],[o2]]){x.frequency.setValueAtTime(f*1.12,at);x.frequency.exponentialRampToValueAtTime(f*.86,at+d)}
-    fm.forEach((b,i)=>{b.frequency.setValueAtTime(mwa?OO[i]:V[i],at);if(mwa)b.frequency.linearRampToValueAtTime(V[i],at+.13)});
-    amp.gain.setValueAtTime(0,at);amp.gain.linearRampToValueAtTime(loud,at+.03);amp.gain.setValueAtTime(loud,at+d*.55);amp.gain.linearRampToValueAtTime(0,at+d)},
-   laugh=()=>{const q=this.ch;if(!q||!AC)return;const k=.92+Math.random()*.2,b=AC.currentTime+.03;let at=b;
-    for(const[f,d,l,m]of[[104,.27,.9,1],[158,.15,.8],[148,.15,.85],[136,.15,.85],[122,.16,.9],[108,.16,.9],[94,.52,1]]){ha(at,f*k,d,l,m);at+=d+.045}
-    q.tm=setTimeout(laugh,(at-b+.35+Math.random()*.5)*1000)};
+  // the vowels: where the three filters sit [Hz], how loud each one is, how long one "ha" lasts, and the time to the next
+  const VO={ha:{f:[900,1700,3000],g:[1.8,2.0,1.6],d:.095,gap:.205},   // open mouth
+            hee:{f:[620,2900,3700],g:[1.8,2.2,1.8],d:.085,gap:.18},    // a hum and a bright edge with a hole in between: "ee"
+            ho:{f:[520,950,2600],g:[1.05,1.9,.12],d:.135,gap:.265}},    // round and dark: "oh"
+   vow=(v,at)=>fm.forEach(([b,g],i)=>{b.frequency.setValueAtTime(v.f[i],at);g.gain.setValueAtTime(v.g[i],at)}),both=fn=>{fn(o.frequency);fn(o2.frequency)},
+   // one "ha": a puff of breath, then a short squeak that drops in pitch, then silence. The silence is what makes it a laugh and not a tune
+   ha=(at,v,f,loud,air)=>{const d=v.d;vow(v,at);both(p=>{p.setValueAtTime(f*1.1,at);p.exponentialRampToValueAtTime(f*.84,at+d)});
+    ng.gain.setValueAtTime(0,at);ng.gain.linearRampToValueAtTime(air*loud,at+.012);ng.gain.setTargetAtTime(0,at+.045,.014);
+    amp.gain.setValueAtTime(0,at+.014);amp.gain.linearRampToValueAtTime(loud,at+.028);amp.gain.setValueAtTime(loud,at+d*.7);amp.gain.linearRampToValueAtTime(0,at+d)},
+   // out of breath: a squeaky "eee" of a gasp that swoops up
+   gasp=(at,f)=>{vow(VO.hee,at);both(p=>{p.setValueAtTime(f*.8,at);p.exponentialRampToValueAtTime(f*1.08,at+.14);p.exponentialRampToValueAtTime(f*.95,at+.25)});
+    ng.gain.setValueAtTime(0,at);ng.gain.linearRampToValueAtTime(.3,at+.05);ng.gain.setTargetAtTime(0,at+.2,.025);
+    amp.gain.setValueAtTime(0,at);amp.gain.linearRampToValueAtTime(.75,at+.05);amp.gain.setValueAtTime(.75,at+.17);amp.gain.linearRampToValueAtTime(0,at+.26)},
+   // whole laughs: [vowel, how many, first pitch, last pitch], or 'gasp'. "Ho ho ho" only turns up now and then
+   LAUGHS=[[['ha',5,590,550],['hee',6,690,620],'gasp',['ha',5,560,500]],
+           [['hee',7,700,630],'gasp',['ha',6,590,510]],
+           [['ha',7,600,520],'gasp',['hee',7,680,560]],
+           [['ho',4,430,390],['hee',6,680,610],'gasp',['ha',5,570,500]]],
+   laugh=()=>{const q=this.ch;if(!q||!AC)return;const k=.96+Math.random()*.1,b=AC.currentTime+.03;let at=b,w;
+    if(LAUGHS[only])w=only;else do w=Math.random()*LAUGHS.length|0;while(w===q.w&&Math.random()<.9);q.w=w;let late=false; // rarely the same one twice in a row
+    for(const m of LAUGHS[w]){if(m==='gasp'){at+=.09;gasp(at,700*k);at+=.42;late=true;continue}
+     const[v,n,f0,f1]=m;for(let i=0;i<n;i++){const x=i/(n-1);ha(at,VO[v],(f0+(f1-f0)*x)*k,late?.95-.4*x:1-.12*x,late?.45+.4*x:.3+.3*x);at+=VO[v].gap+(Math.random()-.5)*.02}}
+    q.tm=setTimeout(laugh,(at-b+.3+Math.random()*.4)*1000)};
   this.ch={out,src:[o,o2,n,ro],tm:0};laugh()},
- // one bite: teeth clack shut, and a crunch when there was something to eat
- chomp(ate){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.setValueAtTime(210,t);o.frequency.exponentialRampToValueAtTime(70,t+.07);env(a,g,t,.3,.1);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.12);
+ // one bite: teeth clack shut, and a crunch when there was something to eat.
+ // With recorded chomps (useVoice) a real voice takes the place of the clack. Bites come faster than a voice can chomp, so the bites in between still clack
+ clips:[],cl:-1,cn:0,
+ chomp(ate){const a=ac();if(!a)return;const t=a.currentTime,V=this.clips||[],say=V.length>0&&t>=this.cn;
+  if(say){let i;do i=Math.random()*V.length|0;while(V.length>1&&i===this.cl);this.cl=i;this.cn=t+.3; // never the same one twice in a row
+   const s=a.createBufferSource(),vg=a.createGain();s.buffer=V[i];s.playbackRate.value=.97+Math.random()*.13;vg.gain.value=.8;s.connect(vg).connect(a.destination);s.start(t)}
+  else{const o=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.setValueAtTime(210,t);o.frequency.exponentialRampToValueAtTime(70,t+.07);env(a,g,t,.3,.1);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.12)}
   const hit=(at,f,q,v,d)=>{const n=a.createBufferSource(),b=a.createBiquadFilter(),h=a.createGain();n.buffer=noiseBuf(a,'white');b.type='bandpass';b.frequency.value=f;b.Q.value=q;h.gain.setValueAtTime(v,at);h.gain.exponentialRampToValueAtTime(.0001,at+d);n.connect(b).connect(h).connect(a.destination);n.start(at,Math.random()*1.5);n.stop(at+d+.01)};
-  hit(t,2600,3,.35,.03);if(ate)for(let i=0;i<4;i++)hit(t+.02+i*.026+Math.random()*.014,900+Math.random()*1900,1.6,.34-i*.05,.045)},
+  if(!say)hit(t,2600,3,.35,.03);if(ate)for(let i=0;i<4;i++)hit(t+.02+i*.026+Math.random()*.014,900+Math.random()*1900,1.6,.34-i*.05,.045)},
  chompStop(){const q=this.ch;if(!q||!AC)return;const t=AC.currentTime;clearTimeout(q.tm);q.out.gain.setValueAtTime(.9,t);q.out.gain.setTargetAtTime(0,t+.22,.07);for(const x of q.src)x.stop(t+.8);this.ch=null}
 };
-Object.assign(SND,{SFX,env,noiseBuf,ctx:ac});
+// loads the private recorded chomps when this copy of the app has them (chomp-1.ogg to chomp-3.ogg); keeps the made-up bite otherwise
+async function useVoice(dir='private/'){try{const d=new OfflineAudioContext(1,1,44100);
+ const l=await Promise.all([1,2,3].map(async i=>{try{const r=await fetch(dir+'chomp-'+i+'.ogg');return r.ok?await d.decodeAudioData(await r.arrayBuffer()):null}catch(e){return null}}));
+ SFX.clips=l.filter(Boolean);return SFX.clips.length>0}catch(e){return false}}
+Object.assign(SND,{SFX,env,noiseBuf,ctx:ac,useVoice});
 window.SD_SOUNDS=SND;
 })();

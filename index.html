@@ -625,7 +625,7 @@ over.addEventListener('pointerdown',e=>{
  if(S.tool==='fill')return;
  oclear();
  if(S.tool==='hole'){begin();holeStart(p);return}
- if(S.tool==='chomp'){begin();chompStart(p);return}
+ if(S.tool==='chomp'){begin();chompStart(last=chompPt(e,orect()));return}
  if(S.tool==='eraser')SFX.eraseStart();
  begin();p.w=wid(p);acc=0;crAcc=0;seg(p,p);
 });
@@ -634,7 +634,7 @@ over.addEventListener('pointermove',e=>{
  if(act===null){if(e.pointerType==='pen'||e.pointerType==='mouse')ghost(S.tool==='fill'?null:pt(e,r));return}
  if(e.pointerId!==act)return;
  if(S.tool==='hole'){last=pt(e,r);if(H){H.x=last.x;H.y=last.y}return}
- if(S.tool==='chomp'){last=pt(e,r);if(C){C.x=last.x;C.y=last.y}return}
+ if(S.tool==='chomp'){last=chompPt(e,r);if(C){C.x=last.x;C.y=last.y}return}
  let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];
  const before=last;
  if(S.tool==='stamp'||S.tool==='fill'){last=pt(evs[evs.length-1],r);if(S.tool==='stamp')ghost(last)}
@@ -712,6 +712,10 @@ function holeDraw(x,y,ramp){const R=holeR(),eh=Math.max(5*DPR,R*.15),sp=H?H.spin
 let C=null;
 const chompR=()=>S.csize*DPR,chompH=()=>chompR()*4.2;
 const BITE_MS=205;
+// under a finger the face floats higher, chin just above the fingertip, so you can see it eat. A mouse or pen hides nothing: no lift.
+// Near the bottom edge the lift fades out, so the mouth still reaches the last bit of paper.
+function chompPt(e,r){const p=pt(e,r);if(e.pointerType!=='touch')return p;
+ const L=chompH()*.26+16*DPR,below=Math.max(0,r.height*DPR-p.y);p.y=Math.max(0,p.y-L*Math.min(1,below/(2*L)));return p}
 function chompStart(p){C={x:p.x,y:p.y,bx:p.x,by:p.y,ph:0,tl:performance.now(),tilt:0,bites:[],crumbs:[]};SFX.chompStart();chompBite();C.raf=requestAnimationFrame(chompTick)}
 function chompStop(){if(!C)return;cancelAnimationFrame(C.raf);if(Math.hypot(C.x-C.bx,C.y-C.by)>chompR()*.4)chompBite();C=null;SFX.chompStop()}
 function chompBite(){
@@ -1089,8 +1093,8 @@ async function start(data){
  fit();paintBg(ctx,0,0,paper.width,paper.height);
  setTool('brush');setColor(S.color);press(cats,'k',S.cat);buildStamps();press(faces,'f',S.face);thumbsF();press(styles,'y',S.style);thumbsY();catIcons();btns();fingUI();sndUI();
  // thumbnails wait for the font (two of them have letters), but not for long
- // the private photo face: only looked for where it can exist (the Android app, or testing on this computer)
- if(AND||location.hostname==='localhost')SD_CHOMPER.usePhoto().then(ok=>{if(ok)dot()});
+ // the private photo face and recorded chomps: only looked for where they can exist (the Android app, or testing on this computer)
+ if(AND||location.hostname==='localhost'){SD_CHOMPER.usePhoto().then(ok=>{if(ok)dot()});SD_SOUNDS.useVoice()}
  Promise.race([document.fonts?document.fonts.ready:null,wait(500)]).then(()=>{thumbsOK=true;if(TQ.size&&!tqRaf)tqRaf=requestAnimationFrame(runThumbs)});
  if(data&&data.cur)S.cur=data.cur;
  syncBase();
