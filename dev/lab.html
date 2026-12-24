@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Space Doodles lab</title>
+<link rel="icon" href="../icon-192.png">
+<!-- Test page for stamps and sounds. Not part of the app: the Android build and the offline cache leave it out. -->
+<style>
+@font-face{font-family:'Baloo 2';font-weight:400 800;font-display:swap;src:url(../fonts/baloo2-latin.woff2) format('woff2')}
+:root{color-scheme:dark;--bg:#0b1433;--pan:#18235a;--pan2:#222f6e;--ink:#eef1ff;--mut:#aab4e6;--acc:#ffd23f;--out:#1b1f3b;--bad:#ff6b6b;--warn:#ffb347}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 'Baloo 2',system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--pan2);border:0;border-radius:10px;padding:4px 12px;cursor:pointer;font-weight:600}
+button:hover{filter:brightness(1.2)}
+button[aria-pressed=true]{background:var(--acc);color:var(--out)}
+select,input[type=text],input[type=search]{background:var(--pan);border:1px solid #33408a;border-radius:8px;padding:3px 6px}
+input[type=color]{width:36px;height:30px;border:0;background:none;padding:0}
+label{display:inline-flex;align-items:center;gap:6px;color:var(--mut)}
+code,textarea{font:13px/1.45 ui-monospace,monospace}
+header{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 14px;background:#0d173d;border-bottom:1px solid #26336f}
+header h1{margin:0 8px 0 0;font-size:20px}
+#watch{margin-left:auto;color:var(--mut);font-size:13px}
+#watch.on::before{content:'● ';color:#6be38b}
+#err{margin:10px 14px;padding:10px 14px;border-radius:10px;background:#4a1020;border:1px solid var(--bad);white-space:pre-wrap}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;border-bottom:1px solid #1d2960}
+.seg{display:inline-flex;gap:2px;background:var(--pan);border-radius:12px;padding:2px}
+.seg button{background:none}
+.seg button[aria-pressed=true]{background:var(--acc)}
+#sum{color:var(--mut);font-size:13px}
+#sum b.bad{color:var(--bad)} #sum b.warn{color:var(--warn)}
+main{padding:12px 14px 40px}
+h2{font-size:17px;margin:18px 0 8px;color:var(--mut);font-weight:700}
+h2:first-child{margin-top:0}
+.grid{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.card{width:min-content;min-width:110px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border-radius:12px;background:var(--pan);cursor:pointer;border:2px solid transparent}
+.card:hover{border-color:#4a5bb8}
+.card.sel{border-color:var(--acc)}
+.card .pic{border-radius:8px;display:block;flex:none}
+.card .nm{font-size:13px;font-weight:600;text-align:center;line-height:1.2}
+.card .ds{font-size:11px;color:var(--mut);text-align:center;line-height:1.2}
+.card .id{font-size:11px;color:var(--mut)}
+.card .w{font-size:11px;color:var(--warn);text-align:center;line-height:1.2}
+.card .e{font-size:11px;color:var(--bad);text-align:center;line-height:1.2}
+.bg-night{background:#070a1f radial-gradient(#fff 0.8px,transparent 1.2px) 0 0/23px 23px}
+.bg-black{background:#000}
+.bg-white{background:#fff}
+.bg-checker{background:repeating-conic-gradient(#888 0 25%,#bbb 0 50%) 0 0/16px 16px}
+.one{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.info{min-width:260px;flex:1}
+.info table{border-collapse:collapse}
+.info td{padding:1px 10px 1px 0;vertical-align:top}
+.info td:first-child{color:var(--mut)}
+.nav{display:flex;gap:6px;margin:10px 0}
+.tip{color:var(--mut);font-size:13px;margin:4px 0 0}
+/* app look-alikes for the menu thumbnails */
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.stp,.fc,.sty,.cat{padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:14px}
+.stp{width:64px;height:64px;background:var(--pan2)} .stp canvas{width:56px;height:56px}
+.cat{width:52px;height:46px;background:var(--pan)} .cat canvas{width:38px;height:38px}
+.fc,.sty{width:50px;height:50px;background:var(--pan2)} .fc canvas,.sty canvas{width:42px;height:42px}
+/* sounds */
+.snd{display:grid;grid-template-columns:auto max-content auto;justify-content:start;gap:8px 14px;align-items:center;max-width:900px}
+.snd .play{min-width:140px;padding:8px 14px}
+.snd .hold{background:#4b2a7a}
+.snd .hold.on{background:var(--acc);color:var(--out)}
+.desc{color:var(--mut);font-size:13px}
+.sketch{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:18px;align-items:start}
+@media(max-width:800px){.sketch{grid-template-columns:1fr}}
+.knobs{display:grid;grid-template-columns:auto 1fr 64px;gap:6px 10px;align-items:center}
+.knobs span{color:var(--mut)}
+.knobs output{font-size:13px;text-align:right}
+.knobs input[type=range]{width:100%}
+#code{width:100%;min-height:170px;background:#070c26;border:1px solid #33408a;border-radius:10px;padding:10px;color:#d8defc;resize:vertical}
+#scope{width:100%;height:110px;background:#070c26;border-radius:10px;display:block;margin-top:10px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#copied{color:#6be38b;font-size:13px}
+</style>
+<script>
+// Catch errors in stamps.js / sounds.js so a typo shows up on the page instead of a blank screen.
+window.LABERR=[];
+addEventListener('error',e=>{LABERR.push(e);if(window.labShowErr)labShowErr(e)});
+</script>
+</head>
+<body>
+<header>
+ <h1>Space Doodles lab</h1>
+ <div class="seg" id="tabs"><button data-tab="stamps">Stamps</button><button data-tab="sounds">Sounds</button></div>
+ <span id="watch"></span>
+</header>
+<div id="err" hidden></div>
+
+<section id="tab-stamps" hidden>
+ <div class="bar">
+  <div class="seg" id="views"><button data-view="group">All stamps</button><button data-view="one">One stamp</button><button data-view="thumbs">Menu thumbnails</button></div>
+  <label data-for="group thumbs">Group <select id="cat"></select></label>
+  <label data-for="one">Stamp <select id="stamp"></select></label>
+  <label>Face <select id="face"></select></label>
+  <label>Style <select id="style"></select></label>
+  <label title="Colour for the silhouette style">Colour <input type="color" id="color"></label>
+  <label data-for="group">Size <input type="range" id="size" min="8" max="120"><output id="sizev"></output></label>
+  <label>Paper <select id="bg"><option value="night">Starry night</option><option value="black">Black</option><option value="white">White</option><option value="checker">Checker (see-through)</option></select></label>
+  <label data-for="group one" title="Dashed circle: the size the child picked. Box: the area the stamp may cover (ext)."><input type="checkbox" id="guides"> Guides</label>
+  <label data-for="group one" title="Show the whole area the stamp may cover instead of cropping close"><input type="checkbox" id="full"> Full area</label>
+  <label data-for="group"><input type="search" id="find" placeholder="Find stamp…" size="12"></label>
+  <label data-for="group"><input type="checkbox" id="probs"> Only problems</label>
+  <span id="sum"></span>
+ </div>
+ <main id="out"></main>
+</section>
+
+<section id="tab-sounds" hidden>
+ <main>
+  <h2>The app's sounds</h2>
+  <div class="snd" id="sfxlist"></div>
+  <p class="tip">These play the real code from <code>sounds.js</code>. <b>Edit a copy</b> loads a sound's code into the sketchpad below so you can change numbers and play it, without touching the file.</p>
+
+  <h2>Sound sketchpad</h2>
+  <div class="sketch">
+   <div>
+    <div class="btns"><label>Start from <select id="preset"></select></label><button id="rand">Surprise me</button></div>
+    <div class="knobs" id="knobs"></div>
+    <p class="tip" id="knobnote" hidden></p>
+   </div>
+   <div>
+    <div class="btns">
+     <button id="play" style="background:var(--acc);color:var(--out)">▶ Play</button>
+     <label>Name <input type="text" id="sname" size="10" spellcheck="false"></label>
+     <button id="copy">Copy code</button><span id="copied"></span>
+    </div>
+    <textarea id="code" spellcheck="false" aria-label="Sound code"></textarea>
+    <p class="tip">The sliders rewrite this code. You can also edit it by hand: <b>Play</b> always plays what is in the box. To keep a sound, copy it into the <code>SFX</code> list in <code>sounds.js</code> (it ends with a comma, ready to paste), then call it from <code>index.html</code>, for example <code>SFX.zap()</code>.</p>
+    <canvas id="scope"></canvas>
+   </div>
+  </div>
+ </main>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+const DPR=Math.min(2,Math.max(1,window.devicePixelRatio||1));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- errors: show which file and line broke ---------- */
+function where(e){ // "stamps.js line 120" from an error event or an Error's stack
+ if(e&&e.filename)return e.filename.split('/').pop().split('?')[0]+' line '+e.lineno;
+ const m=e&&e.stack&&e.stack.match(/(stamps|sounds)\.js[^:]*:(\d+):\d+/);return m?m[1]+'.js line '+m[2]:'';
+}
+window.labShowErr=e=>{const b=$('err');b.hidden=false;
+ b.textContent+=(b.textContent?'\n':'')+'Error'+(where(e)?' in '+where(e):'')+': '+(e.message||e)+'\nFix it and save: the page reloads by itself.'};
+LABERR.forEach(labShowErr);
+
+/* ---------- load the real app files (fresh copies, not from the cache) ---------- */
+function load(src){return new Promise(ok=>{const s=document.createElement('script');s.src=src+'?t='+Date.now();s.onload=s.onerror=ok;document.head.appendChild(s)})}
+load('../stamps.js').then(()=>load('../sounds.js')).then(start);
+
+/* ---------- reload by itself when stamps.js or sounds.js changes ---------- */
+function watch(){
+ const w=$('watch');
+ if(!location.protocol.startsWith('http')){w.textContent='Opened as a file: press F5 after saving (or open it with Live Preview to reload by itself)';return}
+ w.className='on';w.textContent='Watching stamps.js and sounds.js: saves reload this page';
+ const seen={};
+ setInterval(async()=>{for(const f of['../stamps.js','../sounds.js','lab.html']){
+  try{const t=await(await fetch(f,{cache:'no-store'})).text();if(seen[f]!==undefined&&seen[f]!==t){save();location.reload();return}seen[f]=t}catch(e){}
+ }},900);
+}
+
+/* ---------- state, kept across reloads ---------- */
+const st=Object.assign({tab:'stamps',view:'group',cat:'all',stamp:'',face:'auto',style:'cartoon',color:'#f4a340',size:34,bg:'night',guides:false,full:false,find:'',probs:false,scroll:0},
+ JSON.parse(localStorage.getItem('sdlab')||'{}'));
+function save(){st.scroll=scrollY;localStorage.setItem('sdlab',JSON.stringify(st))}
+addEventListener('beforeunload',save);
+
+function start(){
+ watch();
+ const tabs=$('tabs');
+ tabs.onclick=e=>{const b=e.target.closest('button');if(b){st.tab=b.dataset.tab;showTab();save()}};
+ if(!window.SD_STAMPS)labShowErr({message:'stamps.js did not load, so there is nothing to show on the Stamps tab.'});
+ if(!window.SD_SOUNDS)labShowErr({message:'sounds.js did not load, so there is nothing to play on the Sounds tab.'});
+ if(window.SD_STAMPS)stampsInit();
+ if(window.SD_SOUNDS)soundsInit();
+ showTab();
+ requestAnimationFrame(()=>scrollTo(0,st.scroll||0));
+}
+function showTab(){for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.tab===st.tab);
+ $('tab-stamps').hidden=st.tab!=='stamps';$('tab-sounds').hidden=st.tab!=='sounds';if(st.tab==='sounds')scope()}
+
+/* =====================================================================
+   STAMPS
+   ===================================================================== */
+let SD,ST,ALL;
+function stampsInit(){
+ SD=window.SD_STAMPS;ST=SD.ST;ALL=Object.values(ST);
+ if(!ST[st.stamp])st.stamp=ALL[0].id;
+ const catName=k=>(SD.CATS.find(c=>c[0]===k)||[k,k])[1];
+ $('cat').innerHTML='<option value="all">All groups</option>'+SD.CATS.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('');
+ $('stamp').innerHTML=SD.CATS.map(([k,l])=>`<optgroup label="${esc(l)}">`+ALL.filter(s=>s.cat===k).map(s=>`<option value="${s.id}">${esc(s.label)} (${s.id})</option>`).join('')+'</optgroup>').join('')
+  +(ALL.some(s=>!SD.CATS.find(c=>c[0]===s.cat))?'<optgroup label="Not in any group">'+ALL.filter(s=>!SD.CATS.find(c=>c[0]===s.cat)).map(s=>`<option value="${s.id}">${esc(s.label)} (${s.id})</option>`).join('')+'</optgroup>':'');
+ $('face').innerHTML=SD.FACES.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('');
+ $('style').innerHTML=SD.STYLES.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('');
+ for(const k of['cat','stamp','face','style','color','size','bg','find']){const el=$(k);el.value=st[k];el.oninput=()=>{st[k]=el.type==='range'?+el.value:el.value;save();draw()}}
+ for(const k of['guides','full','probs']){const el=$(k);el.checked=st[k];el.onchange=()=>{st[k]=el.checked;save();draw()}}
+ $('views').onclick=e=>{const b=e.target.closest('button');if(b){st.view=b.dataset.view;save();draw();scrollTo(0,0)}};
+ $('out').onclick=e=>{const c=e.target.closest('[data-pick]');if(!c)return;const[k,v]=c.dataset.pick.split(':');
+  if(k==='stamp'){st.stamp=v;st.view='one';scrollTo(0,0)}else st[k]=v;
+  for(const n of['stamp','face','style'])$(n).value=st[n];save();draw()};
+ addEventListener('keydown',e=>{if(st.tab!=='stamps'||st.view!=='one'||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){step(e.key==='ArrowRight'?1:-1);e.preventDefault()}});
+ window.catName=catName;
+ draw();
+}
+function step(d){const ids=$('stamp').querySelectorAll('option'),list=[...ids].map(o=>o.value),i=list.indexOf(st.stamp);
+ st.stamp=list[(i+d+list.length)%list.length];$('stamp').value=st.stamp;save();draw()}
+
+/* Draws one stamp into an offscreen canvas covering its whole area, then checks the pixels:
+   does the drawing reach the edge of that area? (Then previews and art styles cut it off, and undo can leave bits behind.) */
+function render(id,face,style,r){
+ const R=Math.round(r*DPR),E=SD.stampExt(id,R,style),W=E*2;
+ const cv=document.createElement('canvas');cv.width=cv.height=W;const c=cv.getContext('2d',{willReadFrequently:true});
+ let err=null;try{SD.drawStyled(c,id,E,E,R,face,style,st.color)}catch(e){err=e;console.error(id,e)}
+ const d=c.getImageData(0,0,W,W).data;let x0=W,y0=W,x1=-1,y1=-1;
+ for(let y=0;y<W;y++){const o=y*W*4;for(let x=0;x<W;x++)if(d[o+x*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+ const empty=x1<0,edge=!empty&&(x0<=0||y0<=0||x1>=W-1||y1>=W-1);
+ const s=ST[id],Rk=Math.min(R*(s&&s.k||1),!style||style==='cartoon'?2000:700);
+ const reach=empty?0:Math.max(E-x0,x1-E,E-y0,y1-E); // farthest drawn pixel from the centre
+ return{cv,E,R:Rk,err,empty,edge,reach};
+}
+// a card: the stamp on the chosen paper, cropped close (same scale for every card) or showing its whole area
+function card(id,face,style,r,opt){
+ opt=opt||{};const q=render(id,face,style,r),s=ST[id];
+ const h=(st.full&&!opt.crop)||q.edge||q.empty?q.E:Math.min(q.E,Math.ceil(Math.max(q.R*1.15,q.reach+4*DPR)));
+ const out=document.createElement('canvas');out.width=out.height=h*2;out.className='pic bg-'+st.bg;
+ out.style.width=out.style.height=(h*2/DPR)+'px';
+ const c=out.getContext('2d');c.drawImage(q.cv,q.E-h,q.E-h,h*2,h*2,0,0,h*2,h*2);
+ if(st.guides){c.save();c.lineWidth=DPR;c.setLineDash([5*DPR,4*DPR]);c.strokeStyle='#38e0ff';c.beginPath();c.arc(h,h,q.R,0,7);c.stroke();
+  if(h===q.E){c.setLineDash([]);c.strokeStyle=q.edge?'#ff6b6b':'#38e0ff88';c.strokeRect(DPR/2,DPR/2,h*2-DPR,h*2-DPR)}c.restore()}
+ const el=document.createElement('div');el.className='card'+(opt.sel?' sel':'');if(opt.pick)el.dataset.pick=opt.pick;
+ el.title=opt.title||(s?s.label+' ('+id+')':id);el.appendChild(out);
+ if(opt.name!==false){const[nm,...ds]=(opt.name||(s?s.label:id)).split(' · ');
+  el.insertAdjacentHTML('beforeend',`<span class="nm">${esc(nm)}</span>`+(ds.length?`<span class="ds">${esc(ds.join(' · '))}</span>`:'')+(opt.id!==false?`<span class="id">${esc(id)}</span>`:''))}
+ if(q.err)el.insertAdjacentHTML('beforeend',`<span class="e">${esc(q.err.message)}${where(q.err)?' ('+esc(where(q.err))+')':''}</span>`);
+ else if(q.empty)el.insertAdjacentHTML('beforeend','<span class="e">Draws nothing</span>');
+ else if(q.edge)el.insertAdjacentHTML('beforeend','<span class="w">Reaches the edge of its area: gets cut off</span>');
+ el.prob=q.err?'err':q.empty?'err':q.edge?'edge':'';return el;
+}
+
+/* Rendering ~100 stamps (some styles are pixel work) takes a moment, so cards are added a few per frame. */
+let job=0;
+function queue(tasks,done){const my=++job;let i=0;
+ (function run(){if(my!==job)return;const t0=performance.now();while(i<tasks.length&&performance.now()-t0<24)tasks[i++]();if(i<tasks.length)requestAnimationFrame(run);else if(done)done()})()}
+
+function draw(){
+ if(!SD)return;
+ for(const b of $('views').children)b.setAttribute('aria-pressed',b.dataset.view===st.view);
+ for(const l of document.querySelectorAll('[data-for]'))l.hidden=!l.dataset.for.split(' ').includes(st.view);
+ $('sizev').textContent=st.size;
+ const out=$('out');out.innerHTML='';$('sum').textContent='';
+ if(st.view==='group')drawGroup(out);else if(st.view==='one')drawOne(out);else drawThumbs(out);
+}
+
+function drawGroup(out){
+ const f=st.find.trim().toLowerCase();
+ const cats=st.cat==='all'?[...SD.CATS.map(c=>c[0]),...new Set(ALL.map(s=>s.cat).filter(k=>!SD.CATS.find(c=>c[0]===k)))]:[st.cat];
+ const tasks=[];let n=0,bad=0,edge=0;
+ for(const k of cats){
+  const list=ALL.filter(s=>s.cat===k&&(!f||s.id.includes(f)||s.label.toLowerCase().includes(f)));if(!list.length)continue;
+  const h=document.createElement('h2');h.textContent=(SD.CATS.find(c=>c[0]===k)?catName(k):k+' (not in any group: add it to CATS)')+' · '+list.length;
+  const g=document.createElement('div');g.className='grid';out.append(h,g);
+  for(const s of list)tasks.push(()=>{const el=card(s.id,st.face,st.style,st.size,{pick:'stamp:'+s.id});n++;
+   if(el.prob==='err')bad++;if(el.prob==='edge')edge++;if(!st.probs||el.prob)g.appendChild(el);
+   $('sum').innerHTML=`${n} stamps`+(bad?` · <b class="bad">${bad} broken</b>`:'')+(edge?` · <b class="warn">${edge} reach the edge</b>`:'')+(!bad&&!edge&&n===tasks.length?' · all fine':'')});
+ }
+ if(!tasks.length)out.innerHTML='<p class="tip">No stamps match.</p>';
+ queue(tasks,()=>{if(st.probs)for(const g of out.querySelectorAll('.grid'))if(!g.children.length){g.previousSibling.remove();g.remove()}});
+}
+
+function drawOne(out){
+ const id=st.stamp,s=ST[id];if(!s){out.textContent='No such stamp.';return}
+ const wrap=document.createElement('div');wrap.className='one';out.appendChild(wrap);
+ const big=card(id,st.face,st.style,110,{name:false});big.style.cursor='default';wrap.appendChild(big);
+ const opts=Object.entries(s).filter(([k])=>!['id','label','cat','draw'].includes(k));
+ const info=document.createElement('div');info.className='info';
+ info.innerHTML=`<h2 style="margin:0;color:var(--ink);font-size:22px">${esc(s.label)}</h2>
+  <table><tr><td>id</td><td><code>${esc(id)}</code></td></tr><tr><td>group</td><td>${esc(catName(s.cat))} <code>${esc(s.cat)}</code></td></tr>
+  ${opts.map(([k,v])=>`<tr><td>${esc(k)}</td><td><code>${esc(typeof v==='function'?'function':JSON.stringify(v))}</code> <span class="desc">${esc(OPT[k]||'')}</span></td></tr>`).join('')}</table>
+  <div class="nav"><button id="prev">◀ Previous</button><button id="next">Next ▶</button></div>
+  <p class="tip">Arrow keys step through the stamps too. Click any picture below to switch to that face or style.</p>`;
+ wrap.appendChild(info);info.querySelector('#prev').onclick=()=>step(-1);info.querySelector('#next').onclick=()=>step(1);
+ const sec=(title,tip)=>{const h=document.createElement('h2');h.textContent=title;const g=document.createElement('div');g.className='grid';out.append(h);if(tip){const p=document.createElement('p');p.className='tip';p.textContent=tip;out.append(p)}out.append(g);return g};
+ const tasks=[];
+ const gs=sec('Sizes a child can pick','The app goes from tiny to giant. Check that outlines and details still read at the small end.');
+ for(const r of[5,10,20,40,80])tasks.push(()=>gs.appendChild(card(id,st.face,st.style,r,{name:'size '+r,id:false,crop:true})));
+ const gy=sec('Art styles');
+ for(const[k,l]of SD.STYLES)tasks.push(()=>gy.appendChild(card(id,st.face,k,34,{name:l,id:false,pick:'style:'+k,sel:k===st.style})));
+ const gf=sec('Faces',s.cat==='parts'?'The app hides faces for the Parts group.':'');
+ for(const[k,l]of SD.FACES)tasks.push(()=>gf.appendChild(card(id,k,st.style,34,{name:l,id:false,pick:'face:'+k,sel:k===st.face})));
+ const gt=sec('In the menu','How it looks on its stamp button, and as a group icon if it is one.');
+ tasks.push(()=>{const row=document.createElement('div');row.className='row';row.appendChild(thumbBtn('stp',id,st.face,56,st.style));
+  for(const c of SD.CATS.filter(c=>c[2]===id))row.appendChild(thumbBtn('cat',c[2],c[3],38,c[4],c[5]));gt.appendChild(row)});
+ queue(tasks);
+}
+// what the stamp options mean (see def() in stamps.js)
+const OPT={th:'thumbnail size, as a share of the button',ox:'thumbnail nudge sideways',oy:'thumbnail nudge up/down',k:'size multiplier when placed (giant stamps)',dflt:"the face it wears on 'Stamp's own face'",disk:'circle drawn behind the thumbnail'};
+
+function thumbBtn(cls,id,face,px,style,col){
+ const b=document.createElement('span');b.className=cls;const cv=document.createElement('canvas');b.appendChild(cv);b.title=(ST[id]||{}).label||id;
+ try{SD.drawThumb(cv,id,face,px,style,col||st.color)}catch(e){b.style.outline='2px solid var(--bad)';b.title+=' – '+e.message}
+ return b;
+}
+function drawThumbs(out){
+ const tasks=[];
+ const h=document.createElement('h2');h.textContent='Group icons';const r=document.createElement('div');r.className='row';out.append(h,r);
+ for(const c of SD.CATS)tasks.push(()=>{const b=thumbBtn('cat',c[2],c[3],38,c[4],c[5]);b.title=c[1];r.appendChild(b)});
+ const cats=st.cat==='all'?SD.CATS.map(c=>c[0]):[st.cat];
+ for(const k of cats){const h=document.createElement('h2');h.textContent=catName(k);const row=document.createElement('div');row.className='row';out.append(h,row);
+  for(const s of ALL.filter(s=>s.cat===k))tasks.push(()=>{const b=thumbBtn('stp',s.id,st.face,56,st.style);b.dataset.pick='stamp:'+s.id;b.style.cursor='pointer';row.appendChild(b)})}
+ const p=document.createElement('p');p.className='tip';p.textContent='Thumbnail framing comes from the th, ox and oy options of each stamp. Click one to open it.';out.prepend(p);
+ queue(tasks);
+}
+
+/* =====================================================================
+   SOUNDS
+   ===================================================================== */
+let SFX,AN=null;
+// The audio context, with everything routed through an analyser so the scope can show any sound, the app's own included.
+function audio(){
+ const a=SD_SOUNDS.ctx();if(!a)return null;
+ if(!AN){AN=a.createAnalyser();AN.fftSize=2048;const real=a.destination;AN.connect(real);
+  try{Object.defineProperty(a,'destination',{value:AN})}catch(e){}}
+ return a;
+}
+const LIST=[
+ ['boing','Boing','placing a stamp, saving a picture, switching sounds on'],
+ ['bloop','Bloop','filling an area'],
+ ['chomp','Chomp','one empty bite of the chomper'],
+ ['chime','Chime','the sparkle brush (a random note each time)'],
+];
+function soundsInit(){
+ SFX=SD_SOUNDS.SFX;const L=$('sfxlist');
+ for(const[k,l,d]of LIST){if(!SFX[k])continue;
+  L.insertAdjacentHTML('beforeend',`<button class="play" data-play="${k}">▶ ${l}</button><span class="desc">${d}</span><button data-edit="${k}">Edit a copy</button>`)}
+ L.insertAdjacentHTML('beforeend',`<button class="play hold" id="hold-er">Hold: Eraser</button>
+  <span class="desc">rubbing hiss with squeaky chirps. Speed <input type="range" id="erspd" min="0" max="300" value="120"> <label><input type="checkbox" id="erwob" checked> wobble like a hand</label></span><span></span>
+  <button class="play hold" id="hold-vd">Hold: Black hole</button><span class="desc">rumble, wind, whispers and a drone that build while you hold</span><span></span>
+  <button class="play hold" id="hold-ch">Hold: Chomper</button><span class="desc">evil robot laugh with a bite five times a second. <label><input type="checkbox" id="chate" checked> eating something</label></span><span></span>`);
+ // any other sounds added to SFX later show up here too
+ for(const k of Object.keys(SFX))if(typeof SFX[k]==='function'&&!LIST.find(x=>x[0]===k)&&!/^(erase|void|chompSt)/.test(k))
+  L.insertAdjacentHTML('beforeend',`<button class="play" data-play="${k}">▶ ${esc(k)}</button><span class="desc">new sound</span><button data-edit="${k}">Edit a copy</button>`);
+ L.onclick=e=>{const p=e.target.closest('[data-play]'),ed=e.target.closest('[data-edit]');
+  if(p){audio();SFX[p.dataset.play]()}
+  if(ed){const src=SFX[ed.dataset.edit].toString();$('code').value=src+',';$('sname').value=ed.dataset.edit;$('preset').value='';note('The box holds a copy of '+ed.dataset.edit+'. Change its numbers by hand and press Play (or Ctrl+Enter). Moving a slider replaces it.');$('code').scrollIntoView({block:'center'})}};
+ hold($('hold-er'),()=>{audio();SFX.eraseStart();const t0=performance.now();
+   const iv=setInterval(()=>{const v=$('erspd').value/100,w=$('erwob').checked?.35+.65*Math.abs(Math.sin((performance.now()-t0)/170)):1;SFX.erase(v*w)},16);
+   return()=>{clearInterval(iv);SFX.eraseStop()}});
+ hold($('hold-vd'),()=>{audio();SFX.voidStart();return()=>SFX.voidStop()});
+ hold($('hold-ch'),()=>{audio();SFX.chompStart();const iv=setInterval(()=>SFX.chomp($('chate').checked),205);return()=>{clearInterval(iv);SFX.chompStop()}});
+ sketchInit();
+}
+function hold(btn,startFn){let stop=null;
+ const up=()=>{if(stop){stop();stop=null;btn.classList.remove('on')}};
+ btn.addEventListener('pointerdown',e=>{if(stop)return;btn.setPointerCapture(e.pointerId);btn.classList.add('on');stop=startFn()});
+ for(const ev of['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(ev,up);
+ btn.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!stop&&!e.repeat){e.preventDefault();btn.classList.add('on');stop=startFn()}});
+ btn.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')up()});
+}
+
+/* ---------- sketchpad: sliders write Web Audio code in the same shape as sounds.js ---------- */
+const K=[ // key, label, min, max, step, log scale
+ ['wave','Wave'],
+ ['from','Start pitch',40,5000,0,1],['to','End pitch',40,5000,0,1],['slide','Slide'],
+ ['len','Length',.03,2,.01],['vol','Volume',.02,.5,.01],['att','Fade in',.005,.6,.005],
+ ['vibr','Wobble speed',0,40,.5],['vibd','Wobble amount',0,400,1],
+ ['filt','Filter'],['fhz','Filter pitch',60,10000,0,1],['q','Filter sharpness',.3,20,.1],
+ ['rand','Random pitch ±%',0,40,1],
+];
+const CHOICE={wave:['sine','triangle','square','sawtooth','noise'],slide:['curve','straight','none'],filt:['off','lowpass','highpass','bandpass']};
+const BASE={wave:'sine',from:440,to:440,slide:'curve',len:.3,vol:.25,att:.015,vibr:0,vibd:0,filt:'off',fhz:2000,q:1,rand:0};
+const PRESETS={
+ 'Zap':{name:'zap',wave:'square',from:1500,to:180,len:.25,vol:.1,filt:'lowpass',fhz:3500},
+ 'Pop':{name:'pop',wave:'sine',from:380,to:1500,len:.08,vol:.3},
+ 'Ding':{name:'ding',wave:'triangle',from:1568,to:1568,slide:'none',len:.7,vol:.12,rand:6},
+ 'Whoosh':{name:'whoosh',wave:'noise',from:250,to:3200,len:.55,vol:.3,att:.25,filt:'bandpass',q:1.5},
+ 'Slide whistle':{name:'whistle',wave:'sine',from:420,to:1700,slide:'straight',len:.8,vol:.18,att:.06,vibr:6,vibd:18},
+ 'Wobble':{name:'wobble',wave:'triangle',from:320,to:140,len:.7,vol:.25,vibr:12,vibd:60},
+ 'Squeak':{name:'squeak',wave:'sine',from:1800,to:2700,len:.12,vol:.15,vibr:30,vibd:200},
+ 'Thud':{name:'thud',wave:'sine',from:150,to:45,len:.3,vol:.5,filt:'lowpass',fhz:400},
+ 'Splat':{name:'splat',wave:'noise',from:1800,to:200,len:.25,vol:.35,filt:'lowpass',q:4},
+};
+let P;
+const toPos=(k,v)=>{const d=K.find(x=>x[0]===k);return d[5]?Math.log(v/d[2])/Math.log(d[3]/d[2])*1000:v};
+const fromPos=(k,p)=>{const d=K.find(x=>x[0]===k);return d[5]?Math.round(d[2]*Math.pow(d[3]/d[2],p/1000)):+p};
+function sketchInit(){
+ const kn=$('knobs');
+ for(const d of K){const[k,l,mn,mx,stp,lg]=d;
+  if(CHOICE[k])kn.insertAdjacentHTML('beforeend',`<span>${l}</span><select data-k="${k}">${CHOICE[k].map(v=>`<option>${v}</option>`).join('')}</select><output></output>`);
+  else kn.insertAdjacentHTML('beforeend',`<span>${l}</span><input type="range" data-k="${k}" min="${lg?0:mn}" max="${lg?1000:mx}" step="${lg?1:stp}"><output data-o="${k}"></output>`)}
+ kn.oninput=e=>{const k=e.target.dataset.k;if(!k)return;P[k]=e.target.tagName==='SELECT'?e.target.value:fromPos(k,e.target.value);$('preset').value='';knobs();writeCode()};
+ kn.addEventListener('change',()=>playCode()); // hear it when you let go of a slider
+ $('preset').innerHTML='<option value="">(your own)</option>'+Object.keys(PRESETS).map(n=>`<option>${n}</option>`).join('');
+ $('preset').oninput=()=>{const n=$('preset').value;if(!n)return;usePreset(n);playCode()};
+ $('rand').onclick=()=>{const r=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
+  P=Object.assign({},BASE,{name:$('sname').value||'mine',wave:pick(CHOICE.wave),from:Math.round(Math.exp(r(Math.log(80),Math.log(3000)))),to:Math.round(Math.exp(r(Math.log(80),Math.log(3000)))),
+   slide:pick(CHOICE.slide),len:+r(.06,.7).toFixed(2),vol:.2,att:pick([.015,.015,.05,.2]),vibr:Math.random()<.4?+r(3,30).toFixed(1):0,vibd:Math.round(r(10,200)),filt:pick(CHOICE.filt),fhz:Math.round(r(300,5000)),q:+r(.5,6).toFixed(1),rand:pick([0,0,5,10])});
+  $('preset').value='';knobs();writeCode();playCode()};
+ $('sname').oninput=()=>{P.name=$('sname').value.replace(/[^\w$]/g,'')||'mine';writeCode()};
+ $('play').onclick=playCode;
+ $('copy').onclick=async()=>{const t=$('code').value.trim().replace(/,?\s*$/,',');
+  try{await navigator.clipboard.writeText(t);$('copied').textContent='Copied'}catch(e){$('code').select();$('copied').textContent='Press Ctrl+C'}setTimeout(()=>$('copied').textContent='',1800)};
+ $('code').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();playCode()}});
+ usePreset('Zap');
+}
+function usePreset(n){P=Object.assign({},BASE,PRESETS[n]);$('preset').value=n;knobs();writeCode()}
+function knobs(){
+ $('sname').value=P.name;
+ for(const el of $('knobs').querySelectorAll('[data-k]')){const k=el.dataset.k;el.value=CHOICE[k]?P[k]:toPos(k,P[k])}
+ for(const o of $('knobs').querySelectorAll('[data-o]')){const k=o.dataset.o,v=P[k];
+  o.textContent=['from','to','fhz','vibd'].includes(k)?v+' Hz':k==='vibr'?v+' /s':['len','att'].includes(k)?v+' s':k==='rand'?'±'+v+'%':v}
+ // greys out what does nothing with the current choices
+ const off={to:P.slide==='none',fhz:P.filt==='off'&&P.wave!=='noise',q:P.filt==='off'&&P.wave!=='noise',vibd:!P.vibr};
+ for(const el of $('knobs').querySelectorAll('[data-k]'))el.disabled=!!off[el.dataset.k];
+}
+const n=v=>{const s=String(+(+v).toFixed(3));return s.replace(/^0\./,'.').replace(/^-0\./,'-.')}; // .25, the way sounds.js writes numbers
+function gen(p){
+ const T=n(p.len),noise=p.wave==='noise',filt=noise?(p.filt==='off'?'bandpass':p.filt):p.filt,k=p.rand>0?'*k':'';
+ const dec=['t=a.currentTime'],s=[];
+ if(p.rand>0)dec.push(`k=1+(Math.random()*2-1)*${n(p.rand/100)}`);
+ let src,pitch;
+ if(noise){src='n';dec.push('n=a.createBufferSource()');s.push(`n.buffer=noiseBuf(a,'white');n.loop=true;`)}
+ else{src='o';dec.push('o=a.createOscillator()');s.push(`o.type='${p.wave}';`)}
+ if(filt!=='off'){dec.push('b=a.createBiquadFilter()');s.push(`b.type='${filt}';b.Q.value=${n(p.q)};`)}
+ dec.push('g=a.createGain()');
+ // the pitch sweep moves the oscillator, or for noise the filter
+ pitch=noise?'b.frequency':'o.frequency';
+ if(!noise&&filt!=='off')s.push(`b.frequency.value=${p.fhz};`);
+ if(p.slide==='none')s.push(`${pitch}.value=${p.from}${k};`);
+ else s.push(`${pitch}.setValueAtTime(${p.from}${k},t);${pitch}.${p.slide==='curve'?'exponential':'linear'}RampToValueAtTime(${p.to}${k},t+${T});`);
+ if(p.vibr>0&&p.vibd>0){dec.push('l=a.createOscillator()','lg=a.createGain()');s.push(`l.frequency.value=${n(p.vibr)};lg.gain.value=${p.vibd};l.connect(lg).connect(${pitch});`)}
+ if(+p.att===.015)s.push(`env(a,g,t,${n(p.vol)},${T});`);
+ else s.push(`g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(${n(p.vol)},t+${n(p.att)});g.gain.exponentialRampToValueAtTime(.0001,t+${n(Math.max(p.len,+p.att+.02))});`);
+ s.push(`${src}.connect(${filt!=='off'?'b).connect(':''}g).connect(a.destination);`);
+ const end=n(Math.max(p.len,+p.att+.02)+.02),srcs=[src].concat(p.vibr>0&&p.vibd>0?['l']:[]);
+ s.push(srcs.map(x=>`${x}.start(t);`).join('')+srcs.map(x=>`${x}.stop(t+${end})`).join(';'));
+ return ` ${p.name}(){const a=ac();if(!a)return;const ${dec.join(',')};${s.join('')}},`;
+}
+function writeCode(){$('code').value=gen(P);note('')}
+function note(t){$('knobnote').textContent=t;$('knobnote').hidden=!t}
+function playCode(){
+ const a=audio();if(!a)return;
+ const code=$('code').value.trim().replace(/,\s*$/,'');
+ try{const obj=new Function('ac','env','noiseBuf','return {'+code+'}')(()=>audio(),SD_SOUNDS.env,SD_SOUNDS.noiseBuf);
+  const fn=Object.values(obj).find(v=>typeof v==='function');if(!fn)throw new Error('No sound function found in the box');
+  fn.call(SFX);$('code').style.borderColor=''}
+ catch(e){$('code').style.borderColor='var(--bad)';$('copied').textContent='';alert('That code has a mistake: '+e.message)}
+ scope();
+}
+let scopeRaf=0;
+function scope(){
+ if(scopeRaf)return;const cv=$('scope');
+ (function tick(){
+  scopeRaf=st.tab==='sounds'&&!document.hidden?requestAnimationFrame(tick):0;
+  const w=cv.clientWidth*DPR,h=cv.clientHeight*DPR;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  const c=cv.getContext('2d');c.clearRect(0,0,w,h);c.strokeStyle='#26336f';c.beginPath();c.moveTo(0,h/2);c.lineTo(w,h/2);c.stroke();
+  if(!AN)return;const d=new Uint8Array(AN.fftSize);AN.getByteTimeDomainData(d);
+  c.strokeStyle='#ffd23f';c.lineWidth=1.5*DPR;c.beginPath();
+  for(let i=0;i<d.length;i++){const x=i/(d.length-1)*w,y=d[i]/255*h;i?c.lineTo(x,y):c.moveTo(x,y)}c.stroke();
+ })();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&st.tab==='sounds')scope()});
+</script>
+</body>
+</html>

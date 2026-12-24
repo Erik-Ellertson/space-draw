@@ -35,6 +35,9 @@ Then open the site in Chrome on the phone and tap **Install app** (in the My dra
 
 - `index.html` – the app
 - `stamps.js` – all stamps and faces, drawn in code (no images)
+- `sounds.js` – all sound effects, made with Web Audio (no sound files)
+- `chomper.js` – the Chomper's puppet face, drawn in code (see below)
+- `dev/lab.html` – test page for stamps and sounds (not part of the app; see below)
 - `sw.js` – offline support (web version only)
 - `fonts/` – the Baloo 2 font (SIL Open Font License), bundled so nothing loads from the internet
 - `android/` – the Android app project; it copies the files above into the APK when it builds
@@ -45,3 +48,18 @@ Then open the site in Chrome on the phone and tap **Install app** (in the My dra
 - Drawings stay on this device. Uninstalling the app or clearing Chrome's site data removes them, so use **Download picture** for keepers.
 - To publish an update, bump `V` in `sw.js` so phones pick up the new files.
 - Testing on your computer: run `python3 -m http.server` in this folder and open http://localhost:8000.
+
+## The Chomper
+
+Hold and drag it: a puppet face with a hinged jaw bites the drawing away and laughs like an evil robot. By default the face is a cartoon boy drawn in `chomper.js`.
+
+The Android app can use a photo instead. Put two pictures, both 520 x 740 with a clear background, in `private/`: `face-top.webp` (the head, down to the upper teeth) and `face-jaw.webp` (the jaw, in its place on the same frame). The build copies them into the APK, and they also show when testing on localhost. `private/` is in `.gitignore`: this repo and its website are public, so family photos stay out of both. An APK with the photo in it is private too, so don't attach it to a public release.
+
+## Testing stamps and sounds
+
+`dev/lab.html` is a test page for working on stamps and sounds. It loads the real `stamps.js` and `sounds.js`, and it is not part of the app (the Android build and the offline cache leave it out).
+
+- **Stamps:** every stamp in any face and art style, on any paper. One stamp at all sizes, styles and faces, plus how it looks in the menu. Stamps that throw an error, draw nothing, or reach the edge of the area they may cover are flagged (those get cut off in previews and art styles, and undo can leave bits behind).
+- **Sounds:** play every sound, hold the eraser and black hole sounds, and a sketchpad that turns sliders into code in the same shape as `sounds.js`, ready to paste.
+
+Serve the repo folder over http so the page reloads by itself when you save `stamps.js` or `sounds.js`: open it with VS Code's Live Preview, or run `python3 -m http.server 8000` in the repo folder and open http://localhost:8000/dev/lab.html. Opened straight from disk it works too, but you press F5 after saving.

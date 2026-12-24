@@ -55,13 +55,15 @@ h1 svg{width:30px;height:30px;flex:none}
 
 <style>
 .dock{display:grid;gap:7px;padding:8px 8px 10px}
-.row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px}
+.panel{display:grid;gap:7px;min-width:0}
+.row{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:3px}
 .row::-webkit-scrollbar{display:none}
-#tools{overflow:visible;gap:4px}
-.tool{flex:1 1 0;flex-direction:column;gap:1px;min-width:0;min-height:58px;padding:4px 0;font-size:min(12.5px,2.95vw);line-height:1;letter-spacing:-.01em;text-align:center;overflow:hidden}
+#tools{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));overflow:visible;gap:4px}
+.tool{flex-direction:column;gap:1px;min-width:0;min-height:58px;padding:4px 0;font-size:12.5px;line-height:1;letter-spacing:-.01em;text-align:center;overflow:hidden}
 .tool[aria-pressed=true]{background:var(--acc);color:var(--out)}
-#colors{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;padding:3px}
-.sw{height:38px;min-height:38px;min-width:0;padding:0;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(0,0,0,.28)}
+#colors{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;padding:3px;justify-items:center}
+/* always a circle: as wide as its column allows, never stretched */
+.sw{width:100%;max-width:var(--sw,42px);aspect-ratio:1;height:auto;min-height:0;min-width:0;padding:0;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(0,0,0,.28)}
 .sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--acc)}
 .pick{position:relative;overflow:hidden;background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red);display:grid;place-items:center;font-weight:800;color:#fff;text-shadow:0 1px 2px #000}
 .pick i{width:46%;height:46%;border-radius:50%;box-shadow:0 0 0 2px #fff;display:none}
@@ -90,6 +92,12 @@ h1 svg{width:30px;height:30px;flex:none}
 .sca{position:absolute;top:50%;z-index:2;min-width:0;min-height:0;width:30px;height:30px;padding:0;margin-top:-15px;border-radius:50%;background:#fff;color:var(--out);box-shadow:0 2px 8px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s}
 .sca svg{width:18px;height:18px;stroke-width:3}
 .sca.l{left:2px}.sca.r{right:2px}
+/* lists that scroll up and down (side panel): the same hints, turned */
+.sc.v::before,.sc.v::after{left:0;right:0;width:auto;height:30px}
+.sc.v::before{bottom:auto;background:linear-gradient(to bottom,var(--bg) 15%,transparent)}
+.sc.v::after{top:auto;background:linear-gradient(to top,var(--bg) 15%,transparent)}
+.sc.v>.sca{left:50%;right:auto;top:auto;margin:0 0 0 -15px;transform:rotate(90deg)}
+.sc.v>.sca.l{top:2px}.sc.v>.sca.r{bottom:2px}
 .sc.l>.sca.l,.sc.r>.sca.r{opacity:.95;pointer-events:auto}
 /* face + style: indented under the stamps, labelled, joined by a bracket line */
 .mods{display:grid;gap:4px;margin-left:12px;padding:2px 0 2px 8px;border-left:3px solid var(--pan2);border-radius:0 0 0 10px}
@@ -101,17 +109,127 @@ h1 svg{width:30px;height:30px;flex:none}
 input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 #dot{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:12px;background:#fff;overflow:hidden}
 #dot i{display:block;border-radius:50%}
+
+/* ---------- layouts ----------
+ Upright screens: tools and colours in a dock under the paper (the rules above).
+ Sideways screens: tools in a rail on the left, everything else in a panel on the right, so the paper keeps the full height.
+ "Short" = a phone or small tablet on its side; "tall" = big tablets, desktops, ultrawides. */
+@media(orientation:portrait),(max-width:559px){
+ #colors{--sw:48px}
+}
+@media(max-width:559px) and (min-height:720px){ /* upright phone: two rows of bigger buttons, Stamps gets a double one */
+ #tools{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .tool{min-height:50px;padding:3px 0}
+ .tool svg{width:25px;height:25px}
+ .tool[data-t=stamp]{grid-column:span 2}
+}
+@media(max-width:559px) and (max-height:719px){ /* small upright phone: one row, pictures only */
+ .tool{font-size:0;min-height:48px}
+}
+@media(orientation:portrait) and (min-width:560px){
+ #colors{grid-template-columns:repeat(15,minmax(0,1fr))}
+}
+@media(orientation:portrait) and (min-width:700px) and (min-height:900px){ /* upright tablet: room for two rows of stamps */
+ .tool{min-height:72px;font-size:15px}
+ .tool svg{width:36px;height:36px}
+ #stamps{display:grid;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:max-content;justify-content:start}
+ .stp{width:64px}
+}
+@media(orientation:landscape) and (min-width:560px){
+ body{display:grid;grid-template:auto minmax(0,1fr)/auto minmax(0,1fr) var(--pw);--pw:clamp(300px,27vw,420px)}
+ .dock{display:contents}
+ header{grid-area:1/3;padding:8px 8px 4px}
+ h1 span{display:none}
+ #stage{grid-area:1/2/3/3;margin:6px 0}
+ #tools{grid-area:1/1/3/2;grid-template-columns:84px;grid-template-rows:repeat(9,minmax(0,88px));padding:8px 6px;gap:5px}
+ .tool{min-height:0;font-size:13px}
+ .tool svg{width:32px;height:32px}
+ .panel{grid-area:2/3;min-height:0;display:flex;flex-direction:column;gap:8px;padding:4px 8px 8px}
+ .panel>*{flex:none}
+ #colors{grid-template-columns:repeat(5,minmax(0,1fr));--sw:56px}
+ #cats{flex-wrap:wrap}
+ .sc-s{flex:1 1 0;min-height:70px;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+ #stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));align-content:start;overflow:hidden auto}
+ .stp{width:100%}
+ .mods{margin-left:4px}
+}
+@media(orientation:landscape) and (min-width:560px) and (min-height:900px){ /* every face and style in view, no sideways scrolling */
+ #faces,#styles{flex-wrap:wrap}
+}
+@media(orientation:landscape) and (min-width:1400px) and (min-height:800px){
+ body{--pw:460px}
+ #tools{grid-template-columns:104px;grid-template-rows:repeat(9,minmax(0,104px))}
+ .tool{font-size:16px}
+ .tool svg{width:42px;height:42px}
+ #colors{--sw:64px;gap:12px}
+ #stamps{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
+ .stp{height:76px}
+ .stp canvas{width:68px;height:68px}
+}
+@media(orientation:landscape) and (min-width:2300px) and (min-height:800px){
+ body{--pw:600px}
+ h1 span{display:inline}
+ #colors{--sw:80px}
+ #stamps{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
+ .stp{height:100px}
+ .stp canvas{width:88px;height:88px}
+ .cat{flex-basis:58px;height:52px}
+}
+@media(orientation:landscape) and (min-width:560px) and (max-height:600px){
+ /* phone on its side: the panel widens for stamps, and groups, stamps, faces and styles stand side by side as columns */
+ body{--pw:clamp(236px,28vw,300px)}
+ body.st{--pw:clamp(290px,46vw,500px)}
+ header{padding:6px 8px 2px;gap:4px;justify-content:flex-end}
+ h1{display:none}
+ header button{flex:1 1 0;max-width:72px;min-width:0;min-height:42px;padding:0}
+ #save{font-size:0;gap:0;padding:0}
+ #tools{grid-template-columns:repeat(2,54px);grid-template-rows:repeat(5,minmax(0,76px));padding:6px;gap:4px}
+ .tool{font-size:11px;padding:2px 0}
+ .tool svg{width:25px;height:25px}
+ .tool[data-t=stamp]{grid-column:span 2}
+ .panel{gap:4px;padding:2px 8px 4px}
+ #colors{--sw:46px;gap:6px}
+ .sizer{gap:8px}
+ .sizer span{width:36px}
+ .st .panel{display:grid;grid-template:minmax(0,1fr) auto/48px minmax(0,1fr) auto auto;gap:4px}
+ .st .sizer{grid-area:2/1/3/5}
+ .st .sc{min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+ .st .sc-c{grid-area:1/1}
+ .st .sc-s{grid-area:1/2}
+ .mods,.mod{display:contents}
+ #facem .sc{grid-area:1/3}
+ #stylem .sc{grid-area:1/4}
+ .ml{display:none}
+ .st #cats,.st #faces,.st #styles{flex-direction:column;flex-wrap:nowrap;overflow:hidden auto;padding:2px;gap:4px}
+ .st #cats .cat{flex:0 0 42px;width:44px;min-width:0;min-height:0}
+ .cat canvas{width:34px;height:34px}
+ .st #faces .fc,.st #styles .sty{flex:0 0 46px;width:46px;min-height:0}
+ #stamps{grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:4px;padding:2px}
+ .stp{height:52px;min-width:0}
+ .stp canvas{width:46px;height:46px}
+ .st #colors{grid-area:1/3;grid-template-columns:repeat(2,34px);grid-auto-rows:34px;gap:8px;padding:6px;align-content:start;overflow:hidden auto;scrollbar-width:none}
+}
+@media(orientation:landscape) and (min-width:560px) and (max-width:760px) and (max-height:600px){ /* small phone: thinner side columns, so three stamps fit across */
+ .st .panel{grid-template-columns:40px minmax(0,1fr) auto auto}
+ .st #cats .cat{width:36px;flex-basis:38px}
+ .cat canvas{width:30px;height:30px}
+ .st #faces .fc,.st #styles .sty{width:38px;flex-basis:40px}
+ .fc canvas,.sty canvas{width:34px;height:34px}
+ #stamps{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 </style>
 <section class="dock">
-  <div class="row" id="tools" role="toolbar" aria-label="Tools"></div>
+   <div class="row" id="tools" role="toolbar" aria-label="Tools"></div>
+ <div class="panel">
   <div id="colors" aria-label="Colors"></div>
-  <div class="sc" hidden><div class="row" id="cats" aria-label="Stamp groups"></div></div>
-  <div class="sc" hidden><div class="row" id="stamps" aria-label="Stamps"></div></div>
+  <div class="sc sc-c" hidden><div class="row" id="cats" aria-label="Stamp groups"></div></div>
+  <div class="sc sc-s" hidden><div class="row" id="stamps" aria-label="Stamps"></div></div>
   <div class="mods" id="mods" hidden>
    <div class="mod" id="facem"><span class="ml" aria-hidden="true">Face</span><div class="sc"><div class="row" id="faces" aria-label="Face for this stamp"></div></div></div>
    <div class="mod" id="stylem"><span class="ml" aria-hidden="true">Style</span><div class="sc"><div class="row" id="styles" aria-label="Art style for this stamp"></div></div></div>
   </div>
   <div class="sizer"><span id="szl">Size</span><input type="range" id="sz" min="0" max="1000" value="500" aria-label="Size"><div id="dot"><i></i></div></div>
+ </div>
 </section>
 
 <style>
@@ -146,13 +264,26 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 #cpv::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:#fff;border:3px solid #1b1f3b}
 #cpv::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#fff;border:3px solid #1b1f3b}
 .cplab{margin:4px 0 0;color:var(--mut);font-size:14px}
-#cprec{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;min-height:38px}
+#cprec{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;min-height:38px;justify-items:center}
 #cprec p{grid-column:1/-1;margin:0;color:var(--mut);font-size:14px}
 #bgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin:4px 0 2px}
 .bgb{flex-direction:column;gap:4px;height:auto;padding:6px;background:var(--pan2);font-size:14px;line-height:1.1}
 .bgb canvas,.bgb i{display:block;width:100%;height:64px;border-radius:10px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
 .bgb[aria-pressed=true]{box-shadow:0 0 0 3px var(--acc)}
 .bgb .pk{background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:28px;color:#fff;text-shadow:0 1px 3px #000}
+@media(orientation:landscape) and (max-height:600px){
+ .ov{place-items:center}
+ .sheet{border-radius:22px;max-height:96dvh;padding:12px 14px 14px}
+ /* colour picker: wheel on the left, the rest on the right */
+ .cpk{width:min(100% - 16px,760px);height:96dvh;display:grid;grid-template:auto auto auto minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1fr);gap:4px 16px}
+ #cpwrap{grid-area:1/1/6/2;min-height:0}
+ .cphead{grid-area:1/2}.cphead h2{font-size:22px}
+ .cpk .sizer{grid-area:2/2}
+ .cpk .cplab{grid-area:3/2}
+ #cprec{grid-area:4/2;align-content:start;overflow:hidden auto}
+ .cpk .bar{grid-area:5/2;margin-top:4px}
+ .cpk .bar button{flex:1 1 100px}
+}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9;background:var(--acc);color:var(--out);font-weight:800;padding:10px 18px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:90vw;text-align:center}
 </style>
 <div class="ov" id="svov" hidden>
@@ -203,6 +334,8 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 <div id="toast" role="status" hidden></div>
 
 <script src="stamps.js"></script>
+<script src="sounds.js"></script>
+<script src="chomper.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -224,69 +357,17 @@ const TOOLS=[
  ['eraser','Eraser','<g transform="rotate(-38 12 12)" stroke="#1b1f3b" stroke-width="1.4"><path d="M4 9.5h16a1.5 1.5 0 011.5 1.5v3.5H2.5V11A1.5 1.5 0 014 9.5z" fill="#ffa3c2"/><path d="M2.5 14.5h19v1.5a1.5 1.5 0 01-1.5 1.5H4A1.5 1.5 0 012.5 16z" fill="#e8628f"/><path d="M5.5 11.6h9" stroke="#fff" stroke-width="1.2" opacity=".75"/></g><path d="M17.5 21.2h.01M20.3 20h.01" stroke="#e8628f" stroke-width="2.2"/>'],
  ['fill','Fill','<path d="M15.3 6.2Q11.5 -.6 5.4 3" stroke-width="1.7"/><path d="M15.2 13.2c1.6 1.4 2.6 3.4 2.6 5.3v1.2" stroke="var(--paint)" stroke-width="2.6"/><ellipse cx="18" cy="21.2" rx="3.6" ry="1.3" fill="var(--paint)" stroke="none"/><g transform="rotate(115 10 10)" stroke="#1b1f3b" stroke-width="1.4"><path d="M4.5 6.5l1.6 10.5h7.8l1.6-10.5z" fill="#cfd6ea"/><ellipse cx="10" cy="6.5" rx="5.5" ry="1.6" fill="var(--paint)"/></g>'],
  ['hole','Black hole','<circle cx="12" cy="12" r="9.5" stroke="#ff9f1c" stroke-width="1.3" stroke-dasharray="3 2.2" opacity=".8"/><path d="M4.5 14.5C6 9.5 12 6.5 17.5 8.5M19.5 9.5C18 14.5 12 17.5 6.5 15.5" stroke="#ffcf6e" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#05060f" stroke="#ffcf6e" stroke-width="1.5"/>'],
+ ['chomp','Chomper','<path d="M5.5 12h13v6h-13z" fill="#5a1024" stroke="#1b1f3b" stroke-width="1.2"/><g stroke="#1b1f3b" stroke-width="1.2"><path d="M4.300 17.200Q12 18.800 19.700 17.200 19 22.800 12 22.800T4.300 17.200z" fill="#ffd9bd"/><path d="M3.800 12.800V8Q4.500 1.500 12 1.500T20.200 8v4.800z" fill="#ffd9bd"/><path d="M3.600 8.200Q3.500 1 12 1t8.400 7.200Q17.500 7 15.800 5 12 7.300 8 5.300 6.500 7 3.600 8.200z" fill="#e2b36a"/></g><path d="M8.300 13.500h7.400" stroke="#fff" stroke-width="2" stroke-linecap="butt"/><path d="M8.800 9.500h.01M15.200 9.500h.01" stroke="#1b1f3b" stroke-width="2.600"/>'],
  ['stamp','Stamps','<circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10.5" ry="3.6" transform="rotate(-20 12 12)"/>']
 ];
 const lget=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lset=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
-const S={tool:'brush',color:'#3557d6',bg:lget('spacedoodles.bg')||'stars',size:14,ssize:50,hsize:60,cat:'planets',stamp:'earth',face:'auto',style:'cartoon',fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
+const S={tool:'brush',color:'#3557d6',bg:lget('spacedoodles.bg')||'stars',size:14,ssize:50,hsize:60,csize:46,cat:'planets',stamp:'earth',face:'auto',style:'cartoon',fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
 let dirty=false,stT=0;
 const soon=()=>{clearTimeout(stT);stT=setTimeout(()=>stash(),4000)};
 
-/* ---------- sounds (made with Web Audio, no files) ---------- */
-let AC=null;
-function ac(){if(!S.sound)return null;try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}}
-function env(a,g,t,peak,dur){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+dur)}
-const NB={};
-function noiseBuf(a,kind){if(NB[kind])return NB[kind];const n=a.sampleRate*2,b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);let l=0,p0=0,p1=0,p2=0;
- for(let i=0;i<n;i++){const w=Math.random()*2-1;
-  if(kind==='brown'){l=(l+.02*w)/1.02;d[i]=l*3.5}
-  else if(kind==='pink'){p0=.997*p0+w*.029591;p1=.985*p1+w*.032534;p2=.95*p2+w*.048056;d[i]=(p0+p1+p2+w*.1848)*.6}
-  else d[i]=w}
- return NB[kind]=b}
-const SFX={
- boing(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),l=a.createOscillator(),lg=a.createGain(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(520,t);o.frequency.exponentialRampToValueAtTime(170,t+.45);l.frequency.value=24;lg.gain.value=45;l.connect(lg).connect(o.frequency);env(a,g,t,.32,.5);o.connect(g).connect(a.destination);o.start(t);l.start(t);o.stop(t+.52);l.stop(t+.52)},
- bloop(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(260,t);o.frequency.exponentialRampToValueAtTime(900,t+.16);env(a,g,t,.28,.22);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.24)},
- chime(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),g=a.createGain(),n=[1047,1175,1319,1568,1760,2093];o.type='triangle';o.frequency.value=n[Math.random()*n.length|0];env(a,g,t,.07,.3);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.32)},
- /* eraser: a dry rubbery "shhk" of rubbing plus squeaky stick-slip chirps, like a wet finger on a window */
- er:null,
- eraseStart(){const a=ac();if(!a)return;const t=a.currentTime,out=a.createGain();out.gain.value=.9;out.connect(a.destination);
-  const n=a.createBufferSource();n.buffer=noiseBuf(a,'white');n.loop=true;const nf=a.createBiquadFilter();nf.type='bandpass';nf.frequency.value=2200;nf.Q.value=.8;
-  const nh=a.createBiquadFilter();nh.type='highpass';nh.frequency.value=700;const ng=a.createGain();ng.gain.value=0;n.connect(nf).connect(nh).connect(ng).connect(out);
-  const o=a.createOscillator();o.type='sawtooth';o.frequency.value=900;const f1=a.createBiquadFilter();f1.type='bandpass';f1.Q.value=7;f1.frequency.value=1900;
-  const f2=a.createBiquadFilter();f2.type='peaking';f2.frequency.value=3300;f2.Q.value=4;f2.gain.value=9;
-  const am=a.createGain();am.gain.value=.55;const l=a.createOscillator();l.type='square';l.frequency.value=34;const lg=a.createGain();lg.gain.value=.45;l.connect(lg).connect(am.gain);
-  const sg=a.createGain();sg.gain.value=0;o.connect(f1).connect(f2).connect(am).connect(sg).connect(out);
-  n.start(t);o.start(t);l.start(t);this.er={n,o,l,ng,nf,sg,out,next:0}},
- erase(speed){const q=this.er;if(!q||!AC)return;const t=AC.currentTime,s=Math.min(speed,3);
-  q.ng.gain.setTargetAtTime(s>.04?Math.min(.32,.07+s*.13):0,t,.035);q.nf.frequency.setTargetAtTime(1600+s*900,t,.05);
-  if(s>.18&&t>=q.next){ // a squeaky chirp: pitch jumps, slides up a little, chatters, then lets go
-   const f=650+Math.random()*750,d=.07+Math.random()*.16;q.o.frequency.cancelScheduledValues(t);q.o.frequency.setValueAtTime(f,t);q.o.frequency.linearRampToValueAtTime(f*(1.04+Math.random()*.12),t+d);
-   q.l.frequency.setValueAtTime(24+Math.random()*22,t);q.sg.gain.cancelScheduledValues(t);q.sg.gain.setValueAtTime(q.sg.gain.value,t);
-   q.sg.gain.linearRampToValueAtTime(Math.min(.2,.07+s*.05),t+.012);q.sg.gain.setTargetAtTime(0,t+d,.025);q.next=t+d+.05+Math.random()*(.35/(.5+s))}
-  else if(s<=.04){q.sg.gain.setTargetAtTime(0,t,.02)}},
- eraseStop(){const q=this.er;if(!q||!AC)return;const t=AC.currentTime;q.out.gain.setTargetAtTime(0,t,.03);for(const x of[q.n,q.o,q.l])x.stop(t+.25);this.er=null},
- /* black hole: deep rumble + blowing wind + ghostly whispers + a dark drone, all growing while you hold */
- vd:null,
- voidStart(){const a=ac();if(!a)return;const t=a.currentTime,out=a.createGain();out.gain.setValueAtTime(.0001,t);out.gain.exponentialRampToValueAtTime(.85,t+.9);
-  const comp=a.createDynamicsCompressor();out.connect(comp).connect(a.destination);const src=[];
-  const noise=(kind)=>{const n=a.createBufferSource();n.buffer=noiseBuf(a,kind);n.loop=true;n.loopStart=Math.random();n.start(t);src.push(n);return n};
-  // rumble
-  const rl=a.createBiquadFilter();rl.type='lowpass';rl.frequency.value=160;const rg=a.createGain();rg.gain.value=1.1;noise('brown').connect(rl).connect(rg).connect(out);
-  // wind: a breathy band that swoops up and down
-  const wf=a.createBiquadFilter();wf.type='bandpass';wf.Q.value=1.4;wf.frequency.value=500;const wl=a.createOscillator();wl.frequency.value=.23;const wlg=a.createGain();wlg.gain.value=320;wl.connect(wlg).connect(wf.frequency);
-  const wg=a.createGain();wg.gain.value=.3;const wa=a.createOscillator();wa.frequency.value=.37;const wag=a.createGain();wag.gain.value=.16;wa.connect(wag).connect(wg.gain);noise('pink').connect(wf).connect(wg).connect(out);wl.start(t);wa.start(t);src.push(wl,wa);
-  // whispers: noise through drifting vowel-like resonances
-  const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=500;const wh=a.createGain();wh.gain.value=0;const fm=[];const wn=noise('white');
-  for(const fq of[650,1150,2500]){const b=a.createBiquadFilter();b.type='bandpass';b.Q.value=11;b.frequency.value=fq;wn.connect(b).connect(hp);fm.push(b)}hp.connect(wh).connect(out);
-  // drone: detuned low saws that sink a little
-  const dl=a.createBiquadFilter();dl.type='lowpass';dl.frequency.value=260;const dg=a.createGain();dg.gain.value=.13;dl.connect(dg).connect(out);
-  const ds=[49,49.6,73.4].map(f=>{const o=a.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.86,t+6);o.connect(dl);o.start(t);src.push(o);return o});
-  const sub=a.createOscillator();sub.frequency.value=34;const sg=a.createGain();sg.gain.value=.35;sub.connect(sg).connect(out);sub.start(t);src.push(sub);
-  this.vd={out,src,fm,wh,ds,tick:setInterval(()=>{if(!AC)return;const n=AC.currentTime,V=[[700,1100,2450],[400,800,2600],[300,2200,3000],[600,1000,2400],[500,1500,2500]][Math.random()*5|0];
-   fm.forEach((b,i)=>b.frequency.setTargetAtTime(V[i]*(.85+Math.random()*.3),n,.12));wh.gain.setTargetAtTime(Math.random()<.65?.06+Math.random()*.1:0,n,.15)},340)}},
- voidStop(){const q=this.vd;if(!q||!AC)return;const t=AC.currentTime;clearInterval(q.tick);q.ds.forEach(o=>{o.frequency.cancelScheduledValues(t);o.frequency.setValueAtTime(o.frequency.value,t);o.frequency.exponentialRampToValueAtTime(18,t+.5)});
-  q.out.gain.cancelScheduledValues(t);q.out.gain.setValueAtTime(q.out.gain.value,t);q.out.gain.setTargetAtTime(.0001,t+.05,.14);for(const x of q.src)x.stop(t+.9);this.vd=null}
-};
+/* ---------- sounds: sounds.js (made with Web Audio, no files) ---------- */
+const SFX=SD_SOUNDS.SFX;SD_SOUNDS.enabled=()=>S.sound;
 
 /* ---------- canvas setup ---------- */
 // `paper` stays GPU-drawn (no willReadFrequently): pixels are only read back at the end of an action,
@@ -516,6 +597,7 @@ let gsp=null;
 function stampSprite(){const k=[S.stamp,S.face,S.style,S.color,S.ssize].join('|');if(!gsp||gsp.k!==k)gsp={k,s:SD.sprite(S.stamp,S.ssize*DPR,S.face,S.style,S.color)};return gsp.s}
 function ghost(p){if(!p){oclear();return}
  if(S.tool==='hole'){holeDraw(p.x,p.y,0);return}
+ if(S.tool==='chomp'){const k='c'+S.csize+SD_CHOMPER.isPhoto();if(gk!==k){chompDraw(p.x,p.y,.35,0);gk=k}else gmove(p.x,p.y-SD_CHOMPER.up(chompH()));return}
  gh.style.opacity=S.tool==='stamp'?(act===null?.45:.9):1;
  if(S.tool==='stamp'){const X=Math.round(p.x),Y=Math.round(p.y),sp=stampSprite(),k='s'+gsp.k;
   if(gk!==k){if(sp){const c=gplace(X,Y,sp.E);c.drawImage(sp.cv,gE-sp.E,gE-sp.E)}
@@ -543,6 +625,7 @@ over.addEventListener('pointerdown',e=>{
  if(S.tool==='fill')return;
  oclear();
  if(S.tool==='hole'){begin();holeStart(p);return}
+ if(S.tool==='chomp'){begin();chompStart(p);return}
  if(S.tool==='eraser')SFX.eraseStart();
  begin();p.w=wid(p);acc=0;crAcc=0;seg(p,p);
 });
@@ -551,6 +634,7 @@ over.addEventListener('pointermove',e=>{
  if(act===null){if(e.pointerType==='pen'||e.pointerType==='mouse')ghost(S.tool==='fill'?null:pt(e,r));return}
  if(e.pointerId!==act)return;
  if(S.tool==='hole'){last=pt(e,r);if(H){H.x=last.x;H.y=last.y}return}
+ if(S.tool==='chomp'){last=pt(e,r);if(C){C.x=last.x;C.y=last.y}return}
  let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];
  const before=last;
  if(S.tool==='stamp'||S.tool==='fill'){last=pt(evs[evs.length-1],r);if(S.tool==='stamp')ghost(last)}
@@ -565,6 +649,7 @@ function end(e){
  if(S.tool==='eraser')SFX.eraseStop();
  let full=null;
  if(S.tool==='hole'){full=H&&H.img;holeStop()}
+ if(S.tool==='chomp')chompStop();
  if(e.type==='pointerup'&&last){
   if(S.tool==='stamp'){begin();placeStamp(last.x,last.y);SFX.boing()}
   else if(S.tool==='fill'){begin();full=flood(last.x,last.y,S.color);if(full)SFX.bloop()}
@@ -621,6 +706,39 @@ function holeDraw(x,y,ramp){const R=holeR(),eh=Math.max(5*DPR,R*.15),sp=H?H.spin
  octx.rotate(sp);octx.lineCap='round';for(let k=0;k<3;k++){octx.rotate(2.094);octx.strokeStyle=k%2?'#ffd23f':'#ff9f1c';octx.lineWidth=Math.max(2,eh*.22);octx.beginPath();octx.arc(0,0,eh*1.55,0,1.7);octx.stroke()}
  octx.beginPath();octx.arc(0,0,eh,0,7);octx.fillStyle='#05060f';octx.fill();octx.lineWidth=Math.max(1.5,eh*.12);octx.strokeStyle='#ffcf6e';octx.stroke();octx.restore()}
 
+/* ---------- chomper: hold and drag a puppet face that bites the drawing away (chomper.js draws it) ----------
+ Each time the jaw snaps shut, one bite-shaped piece turns back into background. Bites are plain canvas drawing,
+ so the paper is never read back while it eats; crumb colours come from `base`, the picture from before this turn. */
+let C=null;
+const chompR=()=>S.csize*DPR,chompH=()=>chompR()*4.2;
+const BITE_MS=205;
+function chompStart(p){C={x:p.x,y:p.y,bx:p.x,by:p.y,ph:0,tl:performance.now(),tilt:0,bites:[],crumbs:[]};SFX.chompStart();chompBite();C.raf=requestAnimationFrame(chompTick)}
+function chompStop(){if(!C)return;cancelAnimationFrame(C.raf);if(Math.hypot(C.x-C.bx,C.y-C.by)>chompR()*.4)chompBite();C=null;SFX.chompStop()}
+function chompBite(){
+ const R=chompR(),x=C.x,y=C.y,W=base.width,Hh=base.height,n=9,a0=Math.random()*6.283;let ate=false;
+ // a few spots inside the bite: is there anything here, and what colour are the crumbs?
+ for(let i=0;i<9;i++){const a=i*2.4+a0,d=R*.85*Math.sqrt(i/9),px=Math.round(x+Math.cos(a)*d),py=Math.round(y+Math.sin(a)*d);
+  if(px<0||py<0||px>=W||py>=Hh||C.bites.some(b=>Math.hypot(b[0]-px,b[1]-py)<b[2]*.9))continue;
+  const q=bctx.getImageData(px,py,1,1).data,t=((py%bgN)*bgN+px%bgN)*4;
+  if(Math.abs(q[0]-bgPx[t])+Math.abs(q[1]-bgPx[t+1])+Math.abs(q[2]-bgPx[t+2])<40)continue;
+  ate=true;for(let k=0;k<2;k++)C.crumbs.push({x:px,y:py,vx:(Math.random()-.5)*R*7,vy:-R*(1.500+Math.random()*4),s:R*(.07+Math.random()*.1),c:`rgb(${q[0]},${q[1]},${q[2]})`,t:0})}
+ if(C.crumbs.length>50)C.crumbs.splice(0,C.crumbs.length-50);
+ // the bite: a circle with tooth marks around the edge
+ ctx.beginPath();ctx.arc(x,y,R*.84,0,6.2832);for(let i=0;i<n;i++){const a=a0+i*6.2832/n,cx=x+Math.cos(a)*R*.72,cy=y+Math.sin(a)*R*.72;ctx.moveTo(cx+R*.28,cy);ctx.arc(cx,cy,R*.28,0,6.2832)}
+ ctx.fillStyle=bgPat;ctx.fill();grow(x,y,R+2);dirty=true;C.bites.push([x,y,R]);C.bx=x;C.by=y;SFX.chomp(ate)}
+function chompTick(now){if(!C)return;const dt=Math.min(.05,(now-C.tl)/1000);C.tl=now;
+ // a fast drag bites faster, so it leaves a trail instead of gaps
+ const far=Math.hypot(C.x-C.bx,C.y-C.by)/chompR();C.ph+=dt*1000/BITE_MS*(1+Math.min(1.500,far*.6));
+ if(C.ph>=1){C.ph%=1;chompBite()}
+ const dx=C.x-(C.lx===undefined?C.x:C.lx);C.lx=C.x;C.tilt+=(Math.max(-.22,Math.min(.22,dx/chompR()*.9))-C.tilt)*Math.min(1,dt*9);
+ for(const q of C.crumbs){q.t+=dt;q.vy+=chompR()*26*dt;q.x+=q.vx*dt;q.y+=q.vy*dt}C.crumbs=C.crumbs.filter(q=>q.t<.7);
+ // jaw: drops open, hangs a moment, snaps shut
+ const p=C.ph;chompDraw(C.x,C.y,p<.45?Math.sin(p/.45*1.571):p<.7?1:Math.max(0,1-(p-.7)/.3),C.tilt);C.raf=requestAnimationFrame(chompTick)}
+function chompDraw(x,y,open,tilt){
+ const h=chompH(),E=SD_CHOMPER.reach(h),cy=y-SD_CHOMPER.up(h),c=gplace(x,cy,E,E>420?.6:1);gh.style.opacity=act===null?.6:1;
+ SD_CHOMPER.draw(c,gE,gE+y-cy-open*h*.02,h,open,tilt);
+ if(C)for(const q of C.crumbs){c.fillStyle=q.c;c.fillRect(q.x-x+gE-q.s/2,q.y-cy+gE-q.s/2,q.s,q.s)}}
+
 /* ---------- fill ----------
  Reads the CPU copy (`base`, same as the paper between actions). Tapping the background fills all of it,
  stars included, and only the rows and columns the fill reaches are scanned again afterwards.
@@ -667,7 +785,7 @@ stamps.onclick=e=>{const b=e.target.closest('.stp');if(!b)return;S.stamp=b.datas
 faces.onclick=e=>{const b=e.target.closest('.fc');if(!b)return;S.face=b.dataset.f;press(faces,'f',S.face);thumbsS();thumbsY();dot()};
 styles.onclick=e=>{const b=e.target.closest('.sty');if(!b)return;S.style=b.dataset.y;press(styles,'y',S.style);rows();thumbsS();thumbsF();dot()};
 function press(root,key,val){for(const b of root.children)if(b.dataset[key]!==undefined)b.setAttribute('aria-pressed',b.dataset[key]===val)}
-function buildStamps(){stamps.innerHTML=Object.values(ST).filter(s=>s.cat===S.cat).map(s=>`<button class="stp" data-s="${s.id}" aria-label="${s.label}" title="${s.label}" aria-pressed="${s.id===S.stamp}"><canvas></canvas></button>`).join('');stamps.scrollLeft=0;thumbsS();edge(stamps)}
+function buildStamps(){stamps.innerHTML=Object.values(ST).filter(s=>s.cat===S.cat).map(s=>`<button class="stp" data-s="${s.id}" aria-label="${s.label}" title="${s.label}" aria-pressed="${s.id===S.stamp}"><canvas></canvas></button>`).join('');stamps.scrollLeft=stamps.scrollTop=0;thumbsS();edge(stamps)}
 /* Thumbnails are the heaviest part of the menus. Each one is drawn once per look and kept (TC);
    rows that are hidden wait until they show, and the rest are drawn a few per frame, visible ones first. */
 const TC=new Map(),TQ=new Map();let tqRaf=0,thumbsOK=false;
@@ -681,7 +799,7 @@ function runThumbs(){
  tqRaf=0;if(!thumbsOK){tqRaf=requestAnimationFrame(runThumbs);return}
  const t0=performance.now(),vis=[],rest=[];
  for(const[cv,args]of TQ){if(!cv.isConnected){TQ.delete(cv);continue}const row=cv.closest('.row'),hid=!cv.offsetParent;if(hid)continue;
-  const r=cv.getBoundingClientRect(),rr=row.getBoundingClientRect();(r.right>rr.left-60&&r.left<rr.right+60?vis:rest).push([cv,args])}
+  const r=cv.getBoundingClientRect(),rr=row.getBoundingClientRect();(r.right>rr.left-60&&r.left<rr.right+60&&r.bottom>rr.top-60&&r.top<rr.bottom+60?vis:rest).push([cv,args])}
  for(const[cv,args]of vis.concat(rest)){
   const k=args.join('|');if(!TC.has(k)){const c=document.createElement('canvas');c2d(c);drawThumb(c,...args);TC.set(k,c);if(TC.size>240)TC.delete(TC.keys().next().value)}
   const hit=TC.get(k);cv.width=hit.width;cv.height=hit.height;c2d(cv).drawImage(hit,0,0);cv.dataset.k=k;TQ.delete(cv);
@@ -695,39 +813,43 @@ function setColor(c){
  S.color=c;press(colors,'c',c);const pk=$('pickb'),custom=!COLORS.includes(c);pk.setAttribute('aria-pressed',custom);pk.lastChild.style.background=c;
  tools.style.setProperty('--paint',c);
  if(S.tool==='stamp'&&S.style==='shadow'){thumbsS();thumbsF();thumbsY()}
- else if(S.tool==='eraser'||S.tool==='stamp'||S.tool==='hole')setTool('brush');
+ else if(S.tool==='eraser'||S.tool==='stamp'||S.tool==='hole'||S.tool==='chomp')setTool('brush');
  dot()}
 /* size slider: exponential, so the small end goes all the way down to about one pixel */
 // [smallest, largest, curve]: brush curve <1 puts ~24px (old 80% mark) at the middle and reaches 160px at the end
-const SZ={brush:[.35,160,.535],stamp:[4,150,1],hole:[18,150,1]};
+const SZ={brush:[.35,160,.535],stamp:[4,150,1],hole:[18,150,1],chomp:[20,105,1]};
 const toSize=(t,[lo,hi,k])=>lo*Math.pow(hi/lo,Math.pow(t/1000,k)),
  fromSize=(v,[lo,hi,k])=>Math.round(1000*Math.pow(Math.min(1,Math.max(0,Math.log(v/lo)/Math.log(hi/lo))),1/k));
 // silhouettes show the colours instead of faces; parts have no face to change
-function rows(){const st=S.tool==='stamp';cats.parentNode.hidden=stamps.parentNode.hidden=$('mods').hidden=!st;colors.hidden=st&&S.style!=='shadow';$('facem').hidden=S.style==='shadow'||ST[S.stamp].cat==='parts';edges()}
+function rows(){const st=S.tool==='stamp';document.body.classList.toggle('st',st);cats.parentNode.hidden=stamps.parentNode.hidden=$('mods').hidden=!st;colors.hidden=st&&S.style!=='shadow';$('facem').hidden=S.style==='shadow'||ST[S.stamp].cat==='parts';edges()}
 /* scroll hints: each row's wrapper gets .l / .r when there is more to scroll that way */
 const ARW=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
-function edge(r){const w=r.parentNode,m=r.scrollWidth-r.clientWidth;w.classList.toggle('l',r.scrollLeft>2);w.classList.toggle('r',r.scrollLeft<m-2)}
+// a row scrolls sideways in the dock and up and down in the side panel; the CSS decides, by overflow-y
+const vert=r=>getComputedStyle(r).overflowY==='auto';
+function edge(r){const w=r.parentNode,v=vert(r),at=v?r.scrollTop:r.scrollLeft,m=v?r.scrollHeight-r.clientHeight:r.scrollWidth-r.clientWidth;w.classList.toggle('v',v);w.classList.toggle('l',at>2);w.classList.toggle('r',at<m-2)}
+const nudge=(r,d)=>r.scrollBy({[vert(r)?'top':'left']:d*.7*(vert(r)?r.clientHeight:r.clientWidth),behavior:'smooth'});
 function edges(){for(const r of[cats,stamps,faces,styles])edge(r);if(TQ.size&&!tqRaf)tqRaf=requestAnimationFrame(runThumbs)}
 for(const r of[cats,stamps,faces,styles]){
  const w=r.parentNode;w.insertAdjacentHTML('beforeend',`<button class="sca l" tabindex="-1" aria-hidden="true">${ARW('M15 5l-7 7 7 7')}</button><button class="sca r" tabindex="-1" aria-hidden="true">${ARW('M9 5l7 7-7 7')}</button>`);
- w.querySelector('.sca.l').onclick=()=>r.scrollBy({left:-r.clientWidth*.7,behavior:'smooth'});
- w.querySelector('.sca.r').onclick=()=>r.scrollBy({left:r.clientWidth*.7,behavior:'smooth'});
+ w.querySelector('.sca.l').onclick=()=>nudge(r,-1);
+ w.querySelector('.sca.r').onclick=()=>nudge(r,1);
  r.addEventListener('scroll',()=>{edge(r);if(TQ.size&&!tqRaf)tqRaf=requestAnimationFrame(runThumbs)},{passive:true});
 }
 if(window.ResizeObserver){const ro=new ResizeObserver(edges);for(const r of[cats,stamps,faces,styles])ro.observe(r)}
 function setTool(t){
  S.tool=t;press(tools,'t',t);const st=t==='stamp';
  rows();
- $('sz').value=st?fromSize(S.ssize,SZ.stamp):t==='hole'?fromSize(S.hsize,SZ.hole):fromSize(S.size,SZ.brush);
- $('szl').textContent=st?'Stamp':t==='hole'?'Pull':'Size';dot();
+ $('sz').value=st?fromSize(S.ssize,SZ.stamp):t==='hole'?fromSize(S.hsize,SZ.hole):t==='chomp'?fromSize(S.csize,SZ.chomp):fromSize(S.size,SZ.brush);
+ $('szl').textContent=st?'Stamp':t==='hole'?'Pull':t==='chomp'?'Bite':'Size';dot();
 }
-$('sz').addEventListener('input',e=>{const v=+e.target.value;if(S.tool==='stamp')S.ssize=toSize(v,SZ.stamp);else if(S.tool==='hole')S.hsize=toSize(v,SZ.hole);else S.size=toSize(v,SZ.brush);dot()});
+$('sz').addEventListener('input',e=>{const v=+e.target.value;if(S.tool==='stamp')S.ssize=toSize(v,SZ.stamp);else if(S.tool==='hole')S.hsize=toSize(v,SZ.hole);else if(S.tool==='chomp')S.csize=toSize(v,SZ.chomp);else S.size=toSize(v,SZ.brush);dot()});
 let dotCv=null;
 function dot(){const el=$('dot');
  if(S.tool==='stamp'){if(!dotCv||dotCv.parentNode!==el){el.innerHTML='';dotCv=document.createElement('canvas');c2d(dotCv);dotCv.style.width=dotCv.style.height='42px';el.appendChild(dotCv)}
   const k=[S.stamp,S.face,S.style,S.color].join('|');if(dotCv.dataset.k!==k){drawThumb(dotCv,S.stamp,S.face,42,S.style,S.color);dotCv.dataset.k=k}
   dotCv.style.transform=`scale(${.12+.88*fromSize(S.ssize,SZ.stamp)/1000})`;return}
  dotCv=null;
+ if(S.tool==='chomp'){el.innerHTML='<canvas width="92" height="92" style="width:46px;height:46px"></canvas>';const h=30+56*fromSize(S.csize,SZ.chomp)/1000;SD_CHOMPER.draw(c2d(el.firstChild),43,46+h*.36,h,.5,0);return}
  if(S.tool==='hole'){const z=12+30*fromSize(S.hsize,SZ.hole)/1000;el.innerHTML=`<i style="width:${z}px;height:${z}px;background:radial-gradient(#05060f 30%,#ff9f1c 40%,#ffd23f 48%,rgba(255,159,28,.25) 62%,transparent 70%)"></i>`;return}
  const z=Math.max(1,S.size),s=z<=30?z:30+12*Math.log(z/30)/Math.log(SZ.brush[1]/30);el.innerHTML=`<i style="width:${s}px;height:${s}px;background:${S.tool==='eraser'?bgHex(S.bg)+';box-shadow:inset 0 0 0 2px #9aa3b5':S.tool==='rainbow'?'conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red)':S.color}"></i>`}
 
@@ -735,7 +857,7 @@ function dot(){const el=$('dot');
 {
  const dock=document.querySelector('.dock'),tip=$('tip');let lp=null,hideT=0;
  const show=b=>{const r=b.getBoundingClientRect();tip.textContent=b.getAttribute('aria-label').replace(/^Art style: /,'');tip.hidden=false;
-  const w=tip.offsetWidth/2,x=Math.min(innerWidth-w-6,Math.max(w+6,r.left+r.width/2));tip.style.left=x+'px';tip.style.top=(r.top-8)+'px';clearTimeout(hideT)};
+  const w=tip.offsetWidth/2,x=Math.min(innerWidth-w-6,Math.max(w+6,r.left+r.width/2));tip.style.left=x+'px';tip.style.top=(r.top>tip.offsetHeight+12?r.top-8:r.bottom+8+tip.offsetHeight)+'px';clearTimeout(hideT)};
  const hide=ms=>{clearTimeout(hideT);hideT=setTimeout(()=>tip.hidden=true,ms)};
  dock.addEventListener('pointerdown',e=>{const b=e.target.closest('.cat,.stp,.fc,.sty');if(!b||e.pointerType==='mouse')return;lp={b,x:e.clientX,y:e.clientY,fired:false};lp.t=setTimeout(()=>{lp.fired=true;show(b)},450)});
  dock.addEventListener('pointermove',e=>{if(lp&&!lp.fired&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>10){clearTimeout(lp.t);lp=null}});
@@ -967,6 +1089,8 @@ async function start(data){
  fit();paintBg(ctx,0,0,paper.width,paper.height);
  setTool('brush');setColor(S.color);press(cats,'k',S.cat);buildStamps();press(faces,'f',S.face);thumbsF();press(styles,'y',S.style);thumbsY();catIcons();btns();fingUI();sndUI();
  // thumbnails wait for the font (two of them have letters), but not for long
+ // the private photo face: only looked for where it can exist (the Android app, or testing on this computer)
+ if(AND||location.hostname==='localhost')SD_CHOMPER.usePhoto().then(ok=>{if(ok)dot()});
  Promise.race([document.fonts?document.fonts.ready:null,wait(500)]).then(()=>{thumbsOK=true;if(TQ.size&&!tqRaf)tqRaf=requestAnimationFrame(runThumbs)});
  if(data&&data.cur)S.cur=data.cur;
  syncBase();
