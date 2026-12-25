@@ -4,7 +4,7 @@ A drawing app for kids. It runs fully on the phone, works offline, and keeps dra
 
 There are two ways to run it, built from the same files:
 
-- **Android app** (recommended): a ~200 KB APK with everything inside it. It has no internet permission at all. See [android/README.md](android/README.md).
+- **Android app** (recommended): an APK of about 1 MB with everything inside it. It has no internet permission at all. See [android/README.md](android/README.md).
 - **Web app**: served from GitHub Pages and installable from Chrome. Details below.
 
 Undo has no step limit. Each step stores only the area it changed, compressed. The history is kept with the current picture, so undo still works after the app is closed and opened again. "New picture" is a step too, so undo brings the old picture back. As a safety net for phone storage, the oldest steps are dropped once the history passes about 200 MB.
@@ -20,6 +20,9 @@ The app is tuned to stay smooth on slow phones, tablets and old PCs:
 - Previews (stamp, brush ring, black hole) sit on a small floating canvas that is only moved, never redrawn, while the finger moves.
 - The crayon copies a few pre-drawn speckle pictures instead of scattering hundreds of dots per move.
 - Menu thumbnails are cached and drawn a few per frame; the gallery shows small thumbnails instead of full-size pictures.
+- Settings has a graphics detail level. On "Auto" the app times a bit of drawing once and picks Low, Medium or High.
+- The hungry black hole runs on the graphics chip: the picture is uploaded once, then only the corners of its pieces move.
+- Blinking faces are drawn on a small canvas floating over the paper, one at a time, and only for the latest stamps.
 - The paper resolution is capped (2 paper pixels per screen pixel, about 3.5 million pixels for the whole screen).
 
 ## Put the web version on your phone
@@ -29,12 +32,15 @@ The app has to be served over HTTPS once so Android can install it. Any static h
 - **Cloudflare Pages:** Workers & Pages → Create → Pages → "Upload assets", then drop this folder in.
 - **GitHub Pages:** push these files to a repo, then Settings → Pages → deploy from the main branch.
 
-Then open the site in Chrome on the phone and tap **Install app** (in the My drawings menu) or Chrome's menu → **Add to Home screen**. After that it opens like a normal app, with no browser bar, and works with no internet.
+Then open the site in Chrome on the phone and tap **Install app** (in Settings: tap the Space Doodles logo) or Chrome's menu → **Add to Home screen**. After that it opens like a normal app, with no browser bar, and works with no internet.
 
 ## Files
 
 - `index.html` – the app
 - `stamps.js` – all stamps and faces, drawn in code (no images)
+- `real.js` – the Realistic look: planets, moons and stars shaded pixel by pixel
+- `maps/` – surface maps for the real planets and moons (see Credits)
+- `devour.js` – the black hole's "Swallow" mode (WebGL, with a plain canvas fallback)
 - `sounds.js` – all sound effects, made with Web Audio (no sound files, apart from the Chomper's optional private ones)
 - `chomper.js` – the Chomper's puppet face, drawn in code (see below)
 - `dev/lab.html` – test page for stamps and sounds (not part of the app; see below)
@@ -53,7 +59,13 @@ Then open the site in Chrome on the phone and tap **Install app** (in the My dra
 
 Hold and drag it: a puppet face with a hinged jaw bites the drawing away and laughs like an evil robot. By default the face is a cartoon boy drawn in `chomper.js`.
 
-The Android app can use a photo instead. Put two pictures, both 520 x 740 with a clear background, in `private/`: `face-top.webp` (the head, down to the upper teeth) and `face-jaw.webp` (the jaw, in its place on the same frame). It can use a recorded voice for the bites too: `chomp-1.ogg` to `chomp-3.ogg` in the same folder, each at most about 0.28 seconds long, picked at random. The build copies all of these into the APK, and they also work when testing on localhost. `private/` is in `.gitignore`: this repo and its website are public, so family photos and voices stay out of both. An APK with them in it is private too, so don't attach it to a public release.
+The Android app can use a photo instead. Put two pictures, both 520 x 740 with a clear background, in `private/`: `face-top.webp` (the head, down to the upper teeth) and `face-jaw.webp` (the jaw, in its place on the same frame). It can use a recorded voice for the bites too: `chomp-1.ogg` to `chomp-6.ogg` in the same folder, each at most about 0.28 seconds long, and laughs, `laugh-1.ogg` (a whole one, about a second) and `villain-wah.ogg` with `villain-ha.ogg` (single syllables the app builds a new robot villain laugh from each time). They are picked at random. With recorded laughs the made-up robot laugh is off unless it is turned on in Settings. A name in `name.txt` is used for the labels in Settings, where photo and cartoon can be switched too. The build copies all of these into the APK, and they also work when testing on localhost. `private/` is in `.gitignore`: this repo and its website are public, so family photos and voices stay out of both. An APK with them in it is private too, so don't attach it to a public release.
+
+## Credits
+
+- Maps of Mercury, Venus, Earth, the Moon, Mars, Jupiter, Saturn and Neptune: [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Scaled down and recompressed.
+- Maps of the other moons and small worlds: NASA / JPL / USGS Astrogeology, public domain. Scaled down, with unmapped areas filled in.
+- Font: Baloo 2, SIL Open Font License.
 
 ## Testing stamps and sounds
 

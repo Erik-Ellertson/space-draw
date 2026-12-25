@@ -7,7 +7,7 @@
 const OUT='#1b1f3b',P=Math.PI,FW=520,FH=740,HEAD=690;  // frame size, and the head's height in it
 const MX=215,MY=580;                                   // the middle of the mouth
 const SHUT=-50,WIDE=112;                               // how far the jaw moves, closed and wide open
-let top=null,jaw=null,photo=false;
+let top=null,jaw=null,photo=false,pic=null; // pic: the photo's two pieces, once loaded
 
 // where head and jaw part: along the bottom of the upper teeth, a little lower on the right like a real grin
 function cut(c){c.lineTo(0,530);c.lineTo(60,533);c.lineTo(146,541);c.quadraticCurveTo(215,570,283,555);c.lineTo(403,565);c.lineTo(FW,567)}
@@ -36,7 +36,7 @@ function cartoon(c){
  mouth();fs('#5a1a2a');c.save();mouth();c.clip();c.fillStyle='#fff';c.fillRect(110,520,210,52);c.strokeStyle='rgba(27,31,59,.35)';c.lineWidth=4;for(let x=150;x<300;x+=28){c.beginPath();c.moveTo(x,520);c.lineTo(x,575);c.stroke()}
  c.beginPath();c.ellipse(214,640,62,40,0,0,7);fs('#ff6f91',6);c.restore();mouth();c.lineWidth=9;c.strokeStyle=OUT;c.stroke();
 }
-function ready(){if(!top){top=piece(false,cartoon);jaw=piece(true,cartoon)}}
+let toon=null;function ready(){if(!top){toon=toon||[piece(false,cartoon),piece(true,cartoon)];[top,jaw]=toon}}
 
 /* x,y: the middle of the mouth. h: height of the head. open: 0 shut, 1 wide open. tilt: radians.
    Draws at most `reach(h)` away from the point `up(h)` above the mouth. */
@@ -52,6 +52,8 @@ function draw(c,x,y,h,open,tilt){
 const up=h=>h*.24,reach=h=>h*.72;
 const load=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
 // swaps in the private photo when this copy of the app has one; keeps the cartoon otherwise
-async function usePhoto(){try{const[a,b]=await Promise.all([load('private/face-top.webp'),load('private/face-jaw.webp')]);top=a;jaw=b;return photo=true}catch(e){return false}}
-window.SD_CHOMPER={draw,up,reach,usePhoto,isPhoto:()=>photo};
+async function usePhoto(){try{const[a,b]=await Promise.all([load('private/face-top.webp'),load('private/face-jaw.webp')]);pic=[a,b];choose(true);return true}catch(e){return false}}
+// photo or cartoon
+function choose(p){photo=!!(p&&pic);if(photo)[top,jaw]=pic;else top=jaw=null}
+window.SD_CHOMPER={draw,up,reach,usePhoto,choose,isPhoto:()=>photo,hasPhoto:()=>!!pic};
 })();

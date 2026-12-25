@@ -29,16 +29,19 @@ button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2
 <style>
 header{display:flex;align-items:center;gap:6px;padding:6px 8px}
 h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;font-weight:800;line-height:1;white-space:nowrap}
-h1 svg{width:30px;height:30px;flex:none}
+#set{background:none;font:inherit;padding:0 8px 0 4px;gap:6px}
+#set:hover{background:var(--pan)}
+#set svg{width:32px;height:32px;stroke:none;flex:none}
+#set .gear{width:20px;height:20px;stroke:var(--mut);stroke-width:2.4}
 #save{background:var(--acc);color:var(--out);padding:0 14px}
 @media(max-width:420px){h1 span{display:none}}
 </style>
 <header>
-  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="17" rx="15" ry="5" fill="none" stroke="#ffd23f" stroke-width="2.5" transform="rotate(-18 16 17)"/><circle cx="16" cy="16" r="8.5" fill="#ff8c5a" stroke="#1b1f3b" stroke-width="1.5"/><circle cx="13" cy="15" r="1.4" fill="#1b1f3b"/><circle cx="19" cy="15" r="1.4" fill="#1b1f3b"/><path d="M13 18.5q3 2.5 6 0" fill="none" stroke="#1b1f3b" stroke-width="1.5" stroke-linecap="round"/></svg><span>Space Doodles</span></h1>
+  <h1><button id="set" aria-label="Space Doodles: settings"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="17" rx="15" ry="5" fill="none" stroke="#ffd23f" stroke-width="2.5" transform="rotate(-18 16 17)"/><circle cx="16" cy="16" r="8.5" fill="#ff8c5a" stroke="#1b1f3b" stroke-width="1.5"/><circle cx="13" cy="15" r="1.4" fill="#1b1f3b"/><circle cx="19" cy="15" r="1.4" fill="#1b1f3b"/><path d="M13 18.5q3 2.5 6 0" fill="none" stroke="#1b1f3b" stroke-width="1.5" stroke-linecap="round"/></svg><span>Space Doodles</span><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></h1>
   <button id="undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
   <button id="redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
   <button id="new" aria-label="New picture"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10v7M8.5 13.5h7"/></svg></button>
-  <button id="gal" aria-label="My drawings and settings"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg></button>
+  <button id="gal" aria-label="My drawings"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg></button>
   <button id="save"><svg viewBox="0 0 24 24"><path d="M12 3v11M7.5 9.5L12 14l4.5-4.5"/><path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></svg>Save</button>
 </header>
 
@@ -49,9 +52,11 @@ h1 svg{width:30px;height:30px;flex:none}
 #stage canvas{position:absolute;left:0;top:0;touch-action:none}
 #over{position:absolute;inset:0;touch-action:none}
 #gh{pointer-events:none;visibility:hidden;will-change:transform}
+#an{pointer-events:none;visibility:hidden}
+#stage canvas.eat{pointer-events:none}
 #stage::after{content:'';position:absolute;inset:1px;border-radius:20px;box-shadow:inset 0 0 0 3px #2a3a85,0 0 0 30px var(--bg);pointer-events:none}
 </style>
-<main id="stage"><canvas id="paper" width="1" height="1"></canvas><canvas id="gh" width="16" height="16"></canvas><div id="over" role="img" aria-label="Drawing paper"></div></main>
+<main id="stage"><canvas id="paper" width="1" height="1"></canvas><canvas id="an" width="16" height="16"></canvas><canvas id="gh" width="16" height="16"></canvas><div id="over" role="img" aria-label="Drawing paper"></div></main>
 
 <style>
 .dock{display:grid;gap:7px;padding:8px 8px 10px}
@@ -77,7 +82,7 @@ h1 svg{width:30px;height:30px;flex:none}
 .sty canvas{width:42px;height:42px}
 .sty[aria-pressed=true]{background:var(--acc)}
 #tip{position:fixed;z-index:9;transform:translate(-50%,-100%);background:#fff;color:var(--out);font-weight:800;font-size:15px;padding:6px 12px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.45);pointer-events:none;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
-.tool svg{width:28px;height:28px}
+.tool svg{width:28px;height:28px;overflow:visible}
 .stp{flex:0 0 64px;height:64px;padding:0;background:var(--pan2)}
 .stp canvas{width:56px;height:56px}
 .fc{flex:0 0 50px;height:50px;padding:0;background:var(--pan2)}
@@ -104,7 +109,14 @@ h1 svg{width:30px;height:30px;flex:none}
 .mod{display:flex;align-items:center;gap:6px;min-width:0}
 .ml{flex:0 0 34px;font-size:13px;font-weight:800;line-height:1;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;writing-mode:vertical-rl;transform:rotate(180deg);text-align:center}
 .mod .sc{flex:1}
+.sizers{display:grid;gap:2px}
 .sizer{display:flex;align-items:center;gap:10px;padding:0 4px}
+#fsizer.off{opacity:.35}
+#fsizer input{height:36px}
+/* two or three choices side by side */
+.seg{display:flex;gap:4px;padding:3px;background:var(--pan);border-radius:16px}
+.seg button{flex:1;background:none;border-radius:13px;min-height:42px;padding:0 8px;line-height:1.1}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--out)}
 .sizer span{font-size:14px;color:var(--mut);width:40px}
 input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 #dot{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:12px;background:#fff;overflow:hidden}
@@ -180,7 +192,10 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  body{--pw:clamp(236px,28vw,300px)}
  body.st{--pw:clamp(290px,46vw,500px)}
  header{padding:6px 8px 2px;gap:4px;justify-content:flex-end}
- h1{display:none}
+ h1{margin:0;flex:1 1 0;max-width:72px}
+ #set{flex:1;max-width:none;gap:2px;padding:0}
+ #set svg{width:26px;height:26px}
+ #set .gear{width:14px;height:14px}
  header button{flex:1 1 0;max-width:72px;min-width:0;min-height:42px;padding:0}
  #save{font-size:0;gap:0;padding:0}
  #tools{grid-template-columns:repeat(2,54px);grid-template-rows:repeat(5,minmax(0,76px));padding:6px;gap:4px}
@@ -192,7 +207,10 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  .sizer{gap:8px}
  .sizer span{width:36px}
  .st .panel{display:grid;grid-template:minmax(0,1fr) auto/48px minmax(0,1fr) auto auto;gap:4px}
- .st .sizer{grid-area:2/1/3/5}
+ .st .sizers{grid-area:2/1/3/5;display:flex}
+ .st .sizers .sizer{flex:1 1 0}
+ .st #fsizer input{height:44px}
+ .seg button{min-height:38px}
  .st .sc{min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
  .st .sc-c{grid-area:1/1}
  .st .sc-s{grid-area:1/2}
@@ -228,7 +246,9 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
    <div class="mod" id="facem"><span class="ml" aria-hidden="true">Face</span><div class="sc"><div class="row" id="faces" aria-label="Face for this stamp"></div></div></div>
    <div class="mod" id="stylem"><span class="ml" aria-hidden="true">Style</span><div class="sc"><div class="row" id="styles" aria-label="Art style for this stamp"></div></div></div>
   </div>
-  <div class="sizer"><span id="szl">Size</span><input type="range" id="sz" min="0" max="1000" value="500" aria-label="Size"><div id="dot"><i></i></div></div>
+  <div class="seg" id="hmode" role="group" aria-label="Black hole kind" hidden><button data-m="swirl"><svg viewBox="0 0 24 24"><path d="M12 12a2 2 0 012 2c0 2-2 3-4 3-3 0-5-2-5-5 0-4 3-7 7-7 5 0 8 4 8 8"/></svg>Swirl</button><button data-m="eat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.4" fill="currentColor"/><path d="M3 4l4 1-1 3zM20 3l1 4-4 0zM21 20l-4-1 2-3zM4 21l0-4 3 1z" fill="currentColor" stroke-width="1"/></svg>Swallow</button></div>
+  <div class="sizers"><div class="sizer"><span id="szl">Size</span><input type="range" id="sz" min="0" max="1000" value="500" aria-label="Size"><div id="dot"><i></i></div></div>
+  <div class="sizer" id="fsizer" hidden><span>Face</span><input type="range" id="fsz" min="0" max="1000" value="667" aria-label="Face size"></div></div>
  </div>
 </section>
 
@@ -242,8 +262,24 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 .ghost{background:var(--pan2)}
 #nm{width:100%;font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid #34449a;background:#0f1846;color:var(--ink);-webkit-user-select:text;user-select:text}
 #svst,#gnote{color:var(--mut);font-size:14px;min-height:20px;margin:8px 0 0}
-.opts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
-.opts button{flex:1 1 130px;background:var(--pan2);font-size:15px}
+/* settings: one line each */
+#stl h3{margin:16px 0 2px;font-size:15px;font-weight:800;color:var(--acc);letter-spacing:.02em}
+.op{display:flex;align-items:center;gap:12px;min-height:50px;padding:3px 0;border-top:1px solid #2a3a85}
+#stl h3+.op{border-top:0}
+.op>span{flex:1 1 auto;line-height:1.2}
+.op small{display:block;color:var(--mut);font-size:13px}
+.op .seg{flex:0 1 auto;background:var(--bg)}
+.op .seg button{white-space:nowrap;min-width:0;min-height:40px;padding:0 11px;font-size:14.5px}
+.op input{flex:0 1 210px}
+.op>button{background:var(--pan2)}
+.sw2{flex:none;width:58px;min-width:58px;min-height:44px;padding:0;background:none!important}
+.sw2 i{display:block;width:54px;height:30px;border-radius:99px;background:#0f1846;box-shadow:inset 0 0 0 2px #3c4da6;position:relative;transition:background .15s}
+.sw2 i::after{content:'';position:absolute;left:5px;top:5px;width:20px;height:20px;border-radius:50%;background:var(--mut);transition:transform .15s}
+.sw2[aria-checked=true] i{background:var(--acc);box-shadow:none}
+.sw2[aria-checked=true] i::after{background:var(--out);transform:translateX(24px)}
+.op.in{margin-left:14px}
+.credit{color:var(--mut);font-size:12.5px;line-height:1.35;margin:14px 0 0}
+@media(max-width:480px){.op.w{flex-wrap:wrap;padding-bottom:8px}.op.w>.seg,.op.w>input{flex:1 1 100%}}
 #glist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .card{background:var(--pan2);border-radius:16px;padding:8px;display:grid;gap:6px}
 .card img{width:100%;height:120px;object-fit:contain;background:#fff;border-radius:10px}
@@ -303,13 +339,14 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 <div class="ov" id="gov" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="gh">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><h2 id="gh" style="margin:0 auto 0 0">My drawings</h2><button id="gx" class="ghost">Close</button></div>
-    <div class="opts">
-      <button id="snd" aria-pressed="true">Sounds: on</button>
-      <button id="fing" aria-pressed="true">Finger drawing: on</button>
-      <button id="inst" hidden>Install app</button>
-    </div>
     <div id="glist"></div>
     <p id="gnote" aria-live="polite"></p>
+  </div>
+</div>
+<div class="ov" id="stov" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sth">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><h2 id="sth" style="margin:0 auto 0 0">Settings</h2><button id="stx" class="ghost">Close</button></div>
+    <div id="stl"></div>
   </div>
 </div>
 <div class="ov" id="cpov" hidden>
@@ -333,14 +370,16 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 <div id="tip" hidden></div>
 <div id="toast" role="status" hidden></div>
 
+<script src="real.js"></script>
 <script src="stamps.js"></script>
 <script src="sounds.js"></script>
 <script src="chomper.js"></script>
+<script src="devour.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
 const SD=window.SD_STAMPS,{CATS,FACES,STYLES,ST,drawStyled,drawThumb,starPath}=SD;
-const paper=$('paper'),over=$('over'),stage=$('stage');
+const GFX_SLOW=7,GFX_MID=4,RL=SD_REAL,paper=$('paper'),over=$('over'),stage=$('stage');
 const ctx=paper.getContext('2d'),gh=$('gh'),gctx=gh.getContext('2d');
 // paper pixels per screen pixel: at most 2, and kept under ~3.5 million pixels for the whole screen on big sharp displays
 const DPR=Math.max(1,Math.min(window.devicePixelRatio||1,2,Math.sqrt(3.5e6/((screen.width*screen.height)||1e6))));
@@ -355,14 +394,20 @@ const TOOLS=[
  ['rainbow','Rainbow','<g stroke-width="2.2"><path d="M2.5 19a9.5 9.5 0 0119 0" stroke="#e8452c"/><path d="M4.7 19a7.3 7.3 0 0114.6 0" stroke="#ff8c1a"/><path d="M6.9 19a5.1 5.1 0 0110.2 0" stroke="#ffd23f"/><path d="M9.1 19a2.9 2.9 0 015.8 0" stroke="#4fc04a"/></g><path d="M1.4 19a10.6 10.6 0 0121.2 0M10.2 19a1.8 1.8 0 013.6 0" stroke="#1b1f3b" stroke-width=".9" opacity=".55"/>'],
  ['sparkle','Sparkle','<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>'],
  ['eraser','Eraser','<g transform="rotate(-38 12 12)" stroke="#1b1f3b" stroke-width="1.4"><path d="M4 9.5h16a1.5 1.5 0 011.5 1.5v3.5H2.5V11A1.5 1.5 0 014 9.5z" fill="#ffa3c2"/><path d="M2.5 14.5h19v1.5a1.5 1.5 0 01-1.5 1.5H4A1.5 1.5 0 012.5 16z" fill="#e8628f"/><path d="M5.5 11.6h9" stroke="#fff" stroke-width="1.2" opacity=".75"/></g><path d="M17.5 21.2h.01M20.3 20h.01" stroke="#e8628f" stroke-width="2.2"/>'],
- ['fill','Fill','<path d="M15.3 6.2Q11.5 -.6 5.4 3" stroke-width="1.7"/><path d="M15.2 13.2c1.6 1.4 2.6 3.4 2.6 5.3v1.2" stroke="var(--paint)" stroke-width="2.6"/><ellipse cx="18" cy="21.2" rx="3.6" ry="1.3" fill="var(--paint)" stroke="none"/><g transform="rotate(115 10 10)" stroke="#1b1f3b" stroke-width="1.4"><path d="M4.5 6.5l1.6 10.5h7.8l1.6-10.5z" fill="#cfd6ea"/><ellipse cx="10" cy="6.5" rx="5.5" ry="1.6" fill="var(--paint)"/></g>'],
+ ['fill','Fill','<path d="M15.2 13.2c1.6 1.4 2.6 3.4 2.6 5.3v1.2" stroke="var(--paint)" stroke-width="2.6"/><ellipse cx="18" cy="21.2" rx="3.6" ry="1.3" fill="var(--paint)" stroke="none"/><g transform="rotate(-15 10.4 10.2)"><path d="M10.4 10.2L10.05 5.2C9.75 .1 15.6 -.2 15.4 5L14.3 8.5" stroke="#1b1f3b" stroke-width="3"/><path d="M14.3 8.5L15.4 5C15.6 -.2 9.75 .1 10.05 5.2" stroke="#eef1ff" stroke-width="1.3"/></g><g transform="rotate(115 10 10)" stroke="#1b1f3b" stroke-width="1.4"><path d="M4.5 6.5l1.6 10.5h7.8l1.6-10.5z" fill="#cfd6ea"/><ellipse cx="10" cy="6.5" rx="5.5" ry="1.6" fill="var(--paint)"/></g><g transform="rotate(-15 10.4 10.2)"><path d="M10.4 10.2L10.05 5.2C10.01 4.59 10.07 4.05 10.19 3.57" stroke="#1b1f3b" stroke-width="3" stroke-linecap="butt"/><path d="M10.4 10.2L10.05 5.2C9.98 3.93 10.28 2.95 10.79 2.29" stroke="#eef1ff" stroke-width="1.3"/></g><circle cx="10.4" cy="10.2" r="1.25" fill="#eef1ff" stroke="#1b1f3b" stroke-width="1"/>'],
  ['hole','Black hole','<circle cx="12" cy="12" r="9.5" stroke="#ff9f1c" stroke-width="1.3" stroke-dasharray="3 2.2" opacity=".8"/><path d="M4.5 14.5C6 9.5 12 6.5 17.5 8.5M19.5 9.5C18 14.5 12 17.5 6.5 15.5" stroke="#ffcf6e" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#05060f" stroke="#ffcf6e" stroke-width="1.5"/>'],
  ['chomp','Chomper','<path d="M5.5 12h13v6h-13z" fill="#5a1024" stroke="#1b1f3b" stroke-width="1.2"/><g stroke="#1b1f3b" stroke-width="1.2"><path d="M4.300 17.200Q12 18.800 19.700 17.200 19 22.800 12 22.800T4.300 17.200z" fill="#ffd9bd"/><path d="M3.800 12.800V8Q4.500 1.500 12 1.500T20.200 8v4.800z" fill="#ffd9bd"/><path d="M3.600 8.200Q3.500 1 12 1t8.400 7.200Q17.500 7 15.800 5 12 7.300 8 5.300 6.500 7 3.600 8.200z" fill="#e2b36a"/></g><path d="M8.300 13.500h7.400" stroke="#fff" stroke-width="2" stroke-linecap="butt"/><path d="M8.800 9.500h.01M15.200 9.500h.01" stroke="#1b1f3b" stroke-width="2.600"/>'],
  ['stamp','Stamps','<circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10.5" ry="3.6" transform="rotate(-20 12 12)"/>']
 ];
 const lget=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lset=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
-const S={tool:'brush',color:'#3557d6',bg:lget('spacedoodles.bg')||'stars',size:14,ssize:50,hsize:60,csize:46,cat:'planets',stamp:'earth',face:'auto',style:'cartoon',fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
+const S={tool:'brush',color:'#3557d6',bg:lget('spacedoodles.bg')||'stars',size:14,ssize:50,hsize:60,csize:46,hmode:lget('spacedoodles.hole')==='eat'?'eat':'swirl',fscale:1,seed:1+(Math.random()*2e9|0),cat:'planets',stamp:'earth',face:'auto',style:'cartoon',fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
+/* ---------- settings (tap the title) ----------
+ null = automatic. Kept in one little JSON note on the device. */
+const O=Object.assign({vol:80,real:true,voice:true,robot:null,ha:true,hee:false,ho:true,gasp:false,pitch:35,crunch:true,photo:true,gfx:'auto',blink:null},(()=>{try{return JSON.parse(lget('spacedoodles.opts')||'{}')}catch(e){return{}}})());
+/* how much this device can take: 0 low, 1 medium, 2 high. Measured once with a bit of real planet drawing (a new PC needs about 2 ms, an old tablet 10 or more) */
+const autoLevel=(()=>{let v=lget('spacedoodles.auto2');if(v===null||!/^[012]$/.test(v)){const ms=RL.bench(),mem=navigator.deviceMemory||4,cores=navigator.hardwareConcurrency||4;v=ms>GFX_SLOW||mem<=2||cores<=2?0:ms>GFX_MID||mem<4||cores<=4?1:2;lset('spacedoodles.auto2',v)}return+v})();
+const LV=()=>O.gfx==='auto'?autoLevel:+O.gfx,calm=matchMedia('(prefers-reduced-motion:reduce)').matches,blinkOn=()=>O.blink===null?!calm:O.blink;
 let dirty=false,stT=0;
 const soon=()=>{clearTimeout(stT);stT=setTimeout(()=>stash(),4000)};
 
@@ -460,7 +505,7 @@ function growAll(){box=[0,0,paper.width,paper.height]}
 /* o.full: a full-canvas ImageData that already holds the result (fill, black hole), so the paper isn't read back.
    o.gb / o.ga: the background before / after, for steps that change it (new picture, open). */
 function commit(o){
- o=o||{};const b=box;box=null;if(!b)return;
+ o=o||{};const b=box;box=null;if(!b)return;rev++;animStop();
  const x=Math.max(0,Math.floor(b[0])),y=Math.max(0,Math.floor(b[1])),w=Math.min(paper.width,Math.ceil(b[2]))-x,h=Math.min(paper.height,Math.ceil(b[3]))-y;
  if(w<1||h<1)return;
  // the paper itself is never read with getImageData: after a couple of reads Chrome moves a canvas off the
@@ -496,6 +541,7 @@ function trim(){ // free raw pixels far from the current spot once their PNG exi
   for(const s of[e.b,e.a])if(s.raw&&s.blob){rawBytes-=s.raw.data.length;s.raw=null}}
 }
 async function paint(en,side){
+ rev++;animStop();
  const s=en[side];
  if(s.raw){ctx.putImageData(s.raw,en.x,en.y);bctx.putImageData(s.raw,en.x,en.y)}
  else{const bm=await createImageBitmap(s.blob);ctx.drawImage(bm,en.x,en.y);bctx.drawImage(bm,en.x,en.y);bm.close&&bm.close()}
@@ -594,31 +640,83 @@ function line(a,pts){
 }
 // the stamp preview is drawn once into its own canvas and only copied while the finger moves
 let gsp=null;
-function stampSprite(){const k=[S.stamp,S.face,S.style,S.color,S.ssize].join('|');if(!gsp||gsp.k!==k)gsp={k,s:SD.sprite(S.stamp,S.ssize*DPR,S.face,S.style,S.color)};return gsp.s}
+function stampSprite(){const k=[S.stamp,S.face,S.style,S.color,S.ssize,S.fscale,S.seed,LV()].join('|');if(!gsp||gsp.k!==k){
+ if(!SD.ready(S.stamp,S.ssize*DPR,S.style))SD.load(S.stamp).then(()=>{gsp=null;gk=null}); // the detailed map is still on its way: soft version for now
+ gsp={k,s:SD.sprite(S.stamp,S.ssize*DPR,S.face,S.style,S.color,look())}}return gsp.s}
+const look=()=>({s:S.fscale,v:S.seed});
 function ghost(p){if(!p){oclear();return}
- if(S.tool==='hole'){holeDraw(p.x,p.y,0);return}
+ if(S.tool==='hole'){eatCore=false;holeDraw(p.x,p.y,0);return}
  if(S.tool==='chomp'){const k='c'+S.csize+SD_CHOMPER.isPhoto();if(gk!==k){chompDraw(p.x,p.y,.35,0);gk=k}else gmove(p.x,p.y-SD_CHOMPER.up(chompH()));return}
  gh.style.opacity=S.tool==='stamp'?(act===null?.45:.9):1;
  if(S.tool==='stamp'){const X=Math.round(p.x),Y=Math.round(p.y),sp=stampSprite(),k='s'+gsp.k;
   if(gk!==k){if(sp){const c=gplace(X,Y,sp.E);c.drawImage(sp.cv,gE-sp.E,gE-sp.E)}
-   else{const E=SD.stampExt(S.stamp,S.ssize*DPR,S.style),c=gplace(X,Y,E,.5);drawStyled(c,S.stamp,gE,gE,S.ssize*DPR,S.face,S.style,S.color)} // giant: half resolution
+   else{const E=SD.stampExt(S.stamp,S.ssize*DPR,S.style),c=gplace(X,Y,E,.5);drawStyled(c,S.stamp,gE,gE,S.ssize*DPR,S.face,S.style,S.color,look())} // giant: half resolution
    gk=k}
   gmove(X,Y);return}
  const r=wid(p)/2,k='r'+Math.round(r*2);
  if(gk!==k){const c=gplace(p.x,p.y,r+3*DPR);c.beginPath();c.arc(gE,gE,r,0,7);c.lineWidth=3*DPR;c.strokeStyle='rgba(255,255,255,.6)';c.stroke();c.lineWidth=1.5*DPR;c.strokeStyle='rgba(27,31,59,.75)';c.stroke();gk=k}
  gmove(p.x,p.y)}
-function placeStamp(x,y){const sp=stampSprite();
- if(sp){const X=Math.round(x),Y=Math.round(y);ctx.drawImage(sp.cv,X-sp.E,Y-sp.E);grow(X,Y,sp.E)}
- else grow(x,y,drawStyled(ctx,S.stamp,x,y,S.ssize*DPR,S.face,S.style,S.color))}
+function placeStamp(x,y){const sp=stampSprite(),X=Math.round(x),Y=Math.round(y);faceRec(X,Y);
+ if(sp){ctx.drawImage(sp.cv,X-sp.E,Y-sp.E);grow(X,Y,sp.E)}
+ else grow(X,Y,drawStyled(ctx,S.stamp,X,Y,S.ssize*DPR,S.face,S.style,S.color,look()));
+ S.seed=1+(Math.random()*2e9|0)} // the next one gets a slightly different face
+
+/* ---------- blinking and fidgeting ----------
+ Stamps are paint once they land, so a living face needs a little memory: FR keeps, for the latest stamps, the picture under the face.
+ Now and then one of them blinks, glances around or wiggles, on a small canvas (#an) floating exactly over the face; the paper itself is
+ never touched. Before each move the paper there is compared with how the stamp left it: drawn over, erased or swirled away = no more moves
+ (and undo wakes it up again). */
+let FR=[],rev=0,newFR=null,frDirty=false,anT=0,anR=0;const an=$('an'),anx=an.getContext('2d');
+const frMax=()=>[[8,1.2e6],[24,5e6],[40,12e6]][LV()];
+function sumOf(q){const d=new Uint32Array(bctx.getImageData(q.x,q.y,q.w,q.h).data.buffer);let h=7;for(let i=0;i<d.length;i++)h=Math.imul(h^d[i],16777619);return h}
+function faceRec(X,Y){newFR=null;if(!blinkOn())return;let l=null;
+ try{l=SD.live(S.stamp,X,Y,S.ssize*DPR,S.face,S.style,look(),frMax()[1]/3);if(!l)return;
+  const x=Math.max(0,l.x),y=Math.max(0,l.y),w=Math.min(base.width,l.x+l.w)-x,h=Math.min(base.height,l.y+l.h)-y;if(w<8||h<8)return;
+  const mk=()=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;return cv},u=mk(),c=u.getContext('2d',{willReadFrequently:true});c.drawImage(base,x,y,w,h,0,0,w,h);c.drawImage(l.under,l.x-x,l.y-y);
+  let o=null;if(l.over){o=mk();o.getContext('2d',{willReadFrequently:true}).drawImage(l.over,l.x-x,l.y-y)}
+  newFR={x,y,w,h,u,o,faces:l.faces}}catch(e){newFR=null}}
+function faceKeep(){ // right after the stamp is committed
+ if(!newFR)return;const q=newFR;newFR=null;q.sum=sumOf(q);q.rev=rev;q.ok=true;FR.push(q);frDirty=true;const[n,px]=frMax();let t=0;for(const f of FR)t+=f.w*f.h;while(FR.length>n||(t>px&&FR.length>1)){const f=FR.shift();t-=f.w*f.h}
+ animSoon()}
+function animStop(){if(anR){cancelAnimationFrame(anR);anR=0}an.style.visibility='hidden'}
+function animSoon(ms){clearTimeout(anT);if(FR.length&&blinkOn())anT=setTimeout(animGo,ms||(1100+Math.random()*2600)/Math.min(2,Math.sqrt(FR.length)))}
+const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+// each move: how long it takes [ms], and the pose at time t
+const MOVES={
+ blink:()=>{const twice=Math.random()<.22;return[twice?430:190,t=>{if(twice&&t>240)t-=240;return{b:t<45?.55:t<140?1:t<185?.55:0}}]},
+ look:()=>{const a=Math.random()*6.283,X=Math.cos(a)*.36,Y=Math.sin(a)*.2,hold=450+Math.random()*900;return[hold+260,t=>{const k=ease(t/120)*(1-ease((t-hold-120)/130));return{gx:X*k,gy:Y*k}}]},
+ tilt:()=>{const s=Math.random()<.5?-1:1;return[620,t=>({t:s*.07*Math.sin(t/620*6.283)*(1-t/620*.4)})]},
+ mouth:()=>[420,t=>({m:.16*Math.sin(t/420*9.42)*(1-t/420)})]};
+function animGo(){
+ if(document.hidden||act!==null||busy||!blinkOn()||document.querySelector('.ov:not([hidden])')){animSoon(1500);return}
+ // a random face that is still the way its stamp left it
+ const order=FR.map(f=>[Math.random(),f]).sort((a,b)=>a[0]-b[0]);let q=null,tries=0;
+ for(const[,f]of order){if(f.rev!==rev){if(++tries>3)break;f.ok=f.x+f.w<=base.width&&f.y+f.h<=base.height&&sumOf(f)===f.sum;f.rev=rev}if(f.ok){q=f;break}}
+ if(!q){animSoon(3000);return}
+ const eyes=SD.BLINKS.has(q.faces[0].f),all=Math.random()<.35,who=Math.random()*q.faces.length|0,r=Math.random(),kind=eyes?(r<.5?'blink':r<.8?'look':r<.9?'tilt':'mouth'):r<.6?'tilt':'mouth',[len,pose]=MOVES[kind]();
+ an.width=q.w;an.height=q.h;an.style.width=q.w/DPR+'px';an.style.height=q.h/DPR+'px';an.style.left=q.x/DPR+'px';an.style.top=q.y/DPR+'px';
+ let t0=0,lastK='';
+ const tick=now=>{anR=0;if(!t0)t0=now;const t=now-t0;if(t>=len){animStop();animSoon();return}
+  const p=pose(t),k=JSON.stringify(p,(k,v)=>typeof v==='number'?Math.round(v*60):v); // a pose that is held costs nothing
+  if(k!==lastK){lastK=k;anx.setTransform(1,0,0,1,0,0);anx.drawImage(q.u,0,0);anx.setTransform(1,0,0,1,-q.x,-q.y);anx.lineCap=anx.lineJoin='round';
+   q.faces.forEach((f,i)=>SD.face(anx,f.x,f.y,f.r,f.f,f.ink,all||i===who?Object.assign({s:f.v},p):{s:f.v}));anx.setTransform(1,0,0,1,0,0);if(q.o)anx.drawImage(q.o,0,0);an.style.visibility='visible'}
+  anR=requestAnimationFrame(tick)};
+ anR=requestAnimationFrame(tick)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)animSoon()});
+// faces survive a restart together with the picture
+const pxOf=cv=>cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,cv.width,cv.height),cvOf=im=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d',{willReadFrequently:true}).putImageData(im,0,0);return c};
+function facesSave(){if(!frDirty)return;frDirty=false;const l=FR.map(q=>({x:q.x,y:q.y,w:q.w,h:q.h,sum:q.sum,faces:q.faces,u:pxOf(q.u),o:q.o?pxOf(q.o):null}));idb('meta','readwrite',s=>s.put(l,'faces')).catch(()=>{})}
+async function facesLoad(){try{const l=await idb('meta','readonly',s=>s.get('faces'));if(l&&!FR.length){FR=l.map(q=>Object.assign(q,{u:cvOf(q.u),o:q.o?cvOf(q.o):null,rev:-1,ok:false}));animSoon(1200)}}catch(e){}}
 
 over.addEventListener('pointerenter',()=>orc=null);
 // Cancel the touch sequence itself (pointer events still arrive). Otherwise lifting a moving finger starts a
 // "fling", and Android swallows the next tap (Undo, a tool...) as "stop the fling" for about a second.
 for(const t of['touchstart','touchmove'])over.addEventListener(t,e=>e.preventDefault(),{passive:false});
 over.addEventListener('pointerdown',e=>{
- if(e.pointerType==='pen'&&!S.penSeen){S.penSeen=true;S.fingers=false;fingUI();toast('Pen found! Fingers won\'t draw now (change it in My drawings)')}
+ if(e.pointerType==='pen'&&!S.penSeen){S.penSeen=true;S.fingers=false;fingUI();toast('Pen found! Fingers won\'t draw now (change it in Settings)')}
  if(e.pointerType==='touch'&&S.penSeen&&!S.fingers)return;
  if(act!==null||busy)return;
+ animStop();eatStop();
  e.preventDefault();act=e.pointerId;try{over.setPointerCapture(e.pointerId)}catch(_){}
  orc=null;const p=pt(e,orect());last=p;lastT=e.timeStamp;
  if(S.tool==='stamp'){ghost(p);return}
@@ -648,13 +746,13 @@ function end(e){
  if(e.pointerId!==act)return;act=null;
  if(S.tool==='eraser')SFX.eraseStop();
  let full=null;
- if(S.tool==='hole'){full=H&&H.img;holeStop()}
+ if(S.tool==='hole'){full=H&&!H.eat&&H.img;holeStop()}
  if(S.tool==='chomp')chompStop();
  if(e.type==='pointerup'&&last){
   if(S.tool==='stamp'){begin();placeStamp(last.x,last.y);SFX.boing()}
   else if(S.tool==='fill'){begin();full=flood(last.x,last.y,S.color);if(full)SFX.bloop()}
  }
- commit(full?{full}:null);
+ commit(full?{full}:null);faceKeep();if(FR.length)animSoon();
  last=null;oclear();soon();
 }
 over.addEventListener('pointerup',end);
@@ -675,11 +773,21 @@ function warpMap(R){
  return WM={key,Ri,N,K,A,scr:new Uint8ClampedArray(N*N*4)}}
 function holeStart(p){
  let img=null;try{img=bctx.getImageData(0,0,base.width,base.height)}catch(e){}
- H={x:p.x,y:p.y,t0:performance.now(),tl:performance.now(),spin:0,img,od:null};SFX.voidStart();H.raf=requestAnimationFrame(holeTick)}
-function holeStop(){if(!H)return;cancelAnimationFrame(H.raf);H=null;SFX.voidStop()}
+ H={x:p.x,y:p.y,t0:performance.now(),tl:performance.now(),spin:0,img,od:null};SFX.voidStart();if(S.hmode==='eat'&&img)eatStart();H.raf=requestAnimationFrame(holeTick)}
+function holeStop(){if(!H)return;cancelAnimationFrame(H.raf);const e=H.eat,x=H.x,y=H.y,spin=H.spin;H=null;SFX.voidStop();if(e){e.finish(ctx);eatFall(e,x,y,spin)}}
 function holeTick(now){if(!H)return;const dt=Math.min(.05,(now-H.tl)/1000);H.tl=now;
  const ramp=Math.min(1,(now-H.t0)/700),R=holeR();H.spin+=dt*(2+4*ramp);
- if(H.img)warp(H.x,H.y,R,ramp*dt*60);grow(H.x,H.y,R+2);dirty=true;holeDraw(H.x,H.y,ramp);H.raf=requestAnimationFrame(holeTick)}
+ if(H.eat)H.eat.tick(dt,H.x,H.y,ramp);else{if(H.img)warp(H.x,H.y,R,ramp*dt*60);grow(H.x,H.y,R+2)}dirty=true;holeDraw(H.x,H.y,ramp);H.raf=requestAnimationFrame(holeTick)}
+/* the hungry kind (devour.js): the picture is lifted off the paper onto a canvas of its own, where it breaks up and falls in.
+ When the finger lifts, what is left goes back on the paper at once, and the loose pieces finish their fall as decoration. */
+let eatCv=null,eatR=0,eatCore=false; // eatCore: the glowing middle is fading out too (until a moving mouse brings back the preview)
+function eatStart(){const e=SD_DEVOUR.start({w:base.width,h:base.height,img:H.img,bgPx,bgN,R:holeR(),detail:LV()});H.img=null;H.eat=e;
+ eatCv=e.canvas;eatCv.className='eat';eatCv.style.width=base.width/DPR+'px';eatCv.style.height=base.height/DPR+'px';paper.after(eatCv);
+ e.tick(0,H.x,H.y,0);paintBg(ctx,0,0,paper.width,paper.height);growAll();SFX.shatter()}
+function eatStop(){if(eatR){cancelAnimationFrame(eatR);eatR=0}if(eatCv){eatCv.remove();eatCv=null}if(eatCore){eatCore=false;gh.style.opacity=1;oclear()}}
+function eatFall(e,x,y,spin){let t=performance.now(),age=0;const go=now=>{eatR=0;const dt=Math.min(.05,Math.max(0,(now-t)/1000));t=now;
+  if(age===0&&!gOn&&S.tool==='hole')eatCore=true;age+=dt;if(eatCore&&S.tool!=='hole')eatCore=false;if(eatCore){holeDraw(x,y,1,spin+=dt*4);gh.style.opacity=Math.max(0,1-age/.9)}
+  if(e.fall(dt))eatR=requestAnimationFrame(go);else eatStop()};e.fall(0);eatR=requestAnimationFrame(go)}
 function warp(cx,cy,R,s){
  const img=H.img,W=img.width,Hh=img.height,D=img.data,M=warpMap(R),Ri=M.Ri,N=M.N,K=M.K,A=M.A,src=M.scr,
   ci=Math.round(cx),cj=Math.round(cy),x0=Math.max(0,ci-Ri),y0=Math.max(0,cj-Ri),x1=Math.min(W,ci+Ri),y1=Math.min(Hh,cj+Ri),w=x1-x0,h=y1-y0;
@@ -698,9 +806,9 @@ function warp(cx,cy,R,s){
    t0=src[j+2]+(src[j+6]-src[j+2])*fx;b0=src[j2+2]+(src[j2+6]-src[j2+2])*fx;D[i+2]=t0+(b0-t0)*fy;
    D[i+3]=255}}
  ctx.putImageData(img,0,0,x0,y0,w,h)}
-function holeDraw(x,y,ramp){const R=holeR(),eh=Math.max(5*DPR,R*.15),sp=H?H.spin:0;gh.style.opacity=1;const octx=gplace(x,y,Math.max(R+2*DPR,eh*3.2)+2);octx.save();
+function holeDraw(x,y,ramp,turn){const R=holeR(),eh=Math.max(5*DPR,R*.15),sp=H?H.spin:turn||0;gh.style.opacity=1;const octx=gplace(x,y,Math.max(R+2*DPR,eh*3.2)+2);octx.save();
  // reach: a faint dashed ring that spins
- octx.translate(gE,gE);octx.rotate(sp*.3);octx.setLineDash([6*DPR,7*DPR]);octx.lineWidth=1.5*DPR;octx.strokeStyle=`rgba(150,130,230,${.4+.3*ramp})`;octx.beginPath();octx.arc(0,0,R,0,7);octx.stroke();octx.setLineDash([]);
+ octx.translate(gE,gE);octx.rotate(sp*.3);octx.setLineDash([6*DPR,7*DPR]);octx.lineWidth=1.5*DPR;octx.strokeStyle=S.hmode==='eat'?`rgba(255,140,90,${.5+.4*ramp})`:`rgba(150,130,230,${.4+.3*ramp})`;octx.beginPath();octx.arc(0,0,R,0,7);octx.stroke();octx.setLineDash([]);
  // glow + spinning accretion swirl
  const g=octx.createRadialGradient(0,0,eh*.8,0,0,eh*3.2);g.addColorStop(0,'rgba(255,190,80,.95)');g.addColorStop(.35,'rgba(255,120,30,.55)');g.addColorStop(1,'rgba(255,90,20,0)');octx.fillStyle=g;octx.beginPath();octx.arc(0,0,eh*3.2,0,7);octx.fill();
  octx.rotate(sp);octx.lineCap='round';for(let k=0;k<3;k++){octx.rotate(2.094);octx.strokeStyle=k%2?'#ffd23f':'#ff9f1c';octx.lineWidth=Math.max(2,eh*.22);octx.beginPath();octx.arc(0,0,eh*1.55,0,1.7);octx.stroke()}
@@ -786,7 +894,7 @@ cats.onclick=e=>{const b=e.target.closest('.cat');if(!b)return;S.cat=b.dataset.k
 faces.innerHTML=FACES.map(([k,l])=>`<button class="fc" data-f="${k}" aria-label="${l}" title="${l}" aria-pressed="false"><canvas></canvas></button>`).join('');
 styles.innerHTML=STYLES.map(([k,l])=>`<button class="sty" data-y="${k}" aria-label="Art style: ${l}" title="${l}" aria-pressed="false"><canvas></canvas></button>`).join('');
 stamps.onclick=e=>{const b=e.target.closest('.stp');if(!b)return;S.stamp=b.dataset.s;press(stamps,'s',S.stamp);rows();thumbsF();thumbsY();dot()};
-faces.onclick=e=>{const b=e.target.closest('.fc');if(!b)return;S.face=b.dataset.f;press(faces,'f',S.face);thumbsS();thumbsY();dot()};
+faces.onclick=e=>{const b=e.target.closest('.fc');if(!b)return;S.face=b.dataset.f;press(faces,'f',S.face);rows();thumbsS();thumbsY();dot()};
 styles.onclick=e=>{const b=e.target.closest('.sty');if(!b)return;S.style=b.dataset.y;press(styles,'y',S.style);rows();thumbsS();thumbsF();dot()};
 function press(root,key,val){for(const b of root.children)if(b.dataset[key]!==undefined)b.setAttribute('aria-pressed',b.dataset[key]===val)}
 function buildStamps(){stamps.innerHTML=Object.values(ST).filter(s=>s.cat===S.cat).map(s=>`<button class="stp" data-s="${s.id}" aria-label="${s.label}" title="${s.label}" aria-pressed="${s.id===S.stamp}"><canvas></canvas></button>`).join('');stamps.scrollLeft=stamps.scrollTop=0;thumbsS();edge(stamps)}
@@ -798,13 +906,14 @@ const c2d=cv=>cv.getContext('2d',{willReadFrequently:true});
 function thumb(cv,args){
  const k=args.join('|');if(cv.dataset.k===k)return;const hit=TC.get(k);
  if(hit){cv.width=hit.width;cv.height=hit.height;c2d(cv).drawImage(hit,0,0);cv.dataset.k=k;TQ.delete(cv);return}
- TQ.set(cv,args);if(!tqRaf)tqRaf=requestAnimationFrame(runThumbs)}
+ cv.dataset.w=k;TQ.set(cv,args);if(!tqRaf)tqRaf=requestAnimationFrame(runThumbs)}
 function runThumbs(){
  tqRaf=0;if(!thumbsOK){tqRaf=requestAnimationFrame(runThumbs);return}
  const t0=performance.now(),vis=[],rest=[];
  for(const[cv,args]of TQ){if(!cv.isConnected){TQ.delete(cv);continue}const row=cv.closest('.row'),hid=!cv.offsetParent;if(hid)continue;
   const r=cv.getBoundingClientRect(),rr=row.getBoundingClientRect();(r.right>rr.left-60&&r.left<rr.right+60&&r.bottom>rr.top-60&&r.top<rr.bottom+60?vis:rest).push([cv,args])}
  for(const[cv,args]of vis.concat(rest)){
+  if(args[3]==='real'&&!SD.ready(args[0],0,'real')){TQ.delete(cv);SD.load(args[0]).then(()=>{if(cv.isConnected&&cv.dataset.w===args.join('|')){TQ.set(cv,args);if(!tqRaf)tqRaf=requestAnimationFrame(runThumbs)}});cv.dataset.w=args.join('|');continue} // its map is still loading
   const k=args.join('|');if(!TC.has(k)){const c=document.createElement('canvas');c2d(c);drawThumb(c,...args);TC.set(k,c);if(TC.size>240)TC.delete(TC.keys().next().value)}
   const hit=TC.get(k);cv.width=hit.width;cv.height=hit.height;c2d(cv).drawImage(hit,0,0);cv.dataset.k=k;TQ.delete(cv);
   if(performance.now()-t0>8)break}
@@ -825,7 +934,14 @@ const SZ={brush:[.35,160,.535],stamp:[4,150,1],hole:[18,150,1],chomp:[20,105,1]}
 const toSize=(t,[lo,hi,k])=>lo*Math.pow(hi/lo,Math.pow(t/1000,k)),
  fromSize=(v,[lo,hi,k])=>Math.round(1000*Math.pow(Math.min(1,Math.max(0,Math.log(v/lo)/Math.log(hi/lo))),1/k));
 // silhouettes show the colours instead of faces; parts have no face to change
-function rows(){const st=S.tool==='stamp';document.body.classList.toggle('st',st);cats.parentNode.hidden=stamps.parentNode.hidden=$('mods').hidden=!st;colors.hidden=st&&S.style!=='shadow';$('facem').hidden=S.style==='shadow'||ST[S.stamp].cat==='parts';edges()}
+function rows(){const st=S.tool==='stamp';document.body.classList.toggle('st',st);cats.parentNode.hidden=stamps.parentNode.hidden=$('mods').hidden=!st;colors.hidden=st&&S.style!=='shadow';const nof=S.style==='shadow'||ST[S.stamp].cat==='parts';$('facem').hidden=nof;
+ $('fsizer').hidden=!st||nof;$('fsizer').classList.toggle('off',S.face==='none'||(S.face==='auto'&&!ST[S.stamp].dflt));$('hmode').hidden=S.tool!=='hole';
+ // Realistic is only offered where there is a realistic version; other stamps show as cartoon meanwhile
+ const rl=SD.canReal(S.stamp);for(const b of styles.children)if(b.dataset.y==='real')b.hidden=!rl;press(styles,'y',S.style==='real'&&!rl?'cartoon':S.style);edges()}
+function hmodeUI(){press($('hmode'),'m',S.hmode)}
+$('hmode').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.hmode=b.dataset.m;lset('spacedoodles.hole',S.hmode);hmodeUI()};hmodeUI();
+// face size: a quarter of normal, normal two thirds along, and at the end big enough to poke over the edge
+$('fsz').addEventListener('input',e=>{const t=+e.target.value;S.fscale=Math.abs(t-667)<28?1:.25*Math.pow(8,t/1000);dot()});
 /* scroll hints: each row's wrapper gets .l / .r when there is more to scroll that way */
 const ARW=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 // a row scrolls sideways in the dock and up and down in the side panel; the CSS decides, by overflow-y
@@ -850,7 +966,7 @@ $('sz').addEventListener('input',e=>{const v=+e.target.value;if(S.tool==='stamp'
 let dotCv=null;
 function dot(){const el=$('dot');
  if(S.tool==='stamp'){if(!dotCv||dotCv.parentNode!==el){el.innerHTML='';dotCv=document.createElement('canvas');c2d(dotCv);dotCv.style.width=dotCv.style.height='42px';el.appendChild(dotCv)}
-  const k=[S.stamp,S.face,S.style,S.color].join('|');if(dotCv.dataset.k!==k){drawThumb(dotCv,S.stamp,S.face,42,S.style,S.color);dotCv.dataset.k=k}
+  const k=[S.stamp,S.face,S.style,S.color,S.fscale].join('|');if(dotCv.dataset.k!==k){if(!SD.ready(S.stamp,0,S.style))SD.load(S.stamp).then(()=>{if(S.tool==='stamp'){if(dotCv)dotCv.dataset.k='';dot()}});else{drawThumb(dotCv,S.stamp,S.face,42,S.style,S.color,{s:S.fscale});dotCv.dataset.k=k}}
   dotCv.style.transform=`scale(${.12+.88*fromSize(S.ssize,SZ.stamp)/1000})`;return}
  dotCv=null;
  if(S.tool==='chomp'){el.innerHTML='<canvas width="92" height="92" style="width:46px;height:46px"></canvas>';const h=30+56*fromSize(S.csize,SZ.chomp)/1000;SD_CHOMPER.draw(c2d(el.firstChild),43,46+h*.36,h,.5,0);return}
@@ -921,10 +1037,42 @@ function cpUI(){
  $('cprec').onclick=e=>{const b=e.target.closest('[data-rc]');if(b)choose(b.dataset.rc)};
  addEventListener('resize',()=>{if(!$('cpov').hidden)cpLayout()});
 }
-function fingUI(){const b=$('fing');b.textContent='Finger drawing: '+(S.fingers?'on':'off');b.setAttribute('aria-pressed',S.fingers)}
-$('fing').onclick=()=>{S.fingers=!S.fingers;fingUI()};
-function sndUI(){const b=$('snd');b.textContent='Sounds: '+(S.sound?'on':'off');b.setAttribute('aria-pressed',S.sound)}
-$('snd').onclick=()=>{S.sound=!S.sound;lset('spacedoodles.sound',S.sound?'on':'off');sndUI();if(S.sound)SFX.boing()};
+/* ---------- settings sheet ---------- */
+let kid='',installEvt=null,tryT=0; // kid: whose photo and voice this copy has (private/name.txt)
+function applyOpts(){SD_SOUNDS.volume(O.vol/100);Object.assign(SD_SOUNDS.opt,{real:O.real,voice:O.voice,robot:O.robot,ha:O.ha,hee:O.hee,ho:O.ho,gasp:O.gasp,pitch:O.pitch/100,crunch:O.crunch});if(SD_CHOMPER.hasPhoto())SD_CHOMPER.choose(O.photo);RL.setLevel(LV())}
+function saveOpts(){lset('spacedoodles.opts',JSON.stringify(O));applyOpts()}
+const recLaugh=()=>SFX.laughs.length>0,robotOn=()=>O.robot===null?!(recLaugh()&&O.real):O.robot;
+function fingUI(){if(!$('stov').hidden)setUI()}
+function setUI(){
+ const sw=(k,l,on,sub,cls)=>`<div class="op ${cls||''}"><span>${l}${sub?`<small>${sub}</small>`:''}</span><button class="sw2" role="switch" data-k="${k}" aria-checked="${!!on}" aria-label="${l}"><i></i></button></div>`,
+  seg=(k,l,v,list,sub)=>`<div class="op w"><span>${l}${sub?`<small>${sub}</small>`:''}</span><div class="seg" data-g="${k}">${list.map(([a,b])=>`<button data-v="${a}" aria-pressed="${String(v)===String(a)}">${b}</button>`).join('')}</div></div>`,
+  rng=(k,l,v,sub,cls)=>`<div class="op w ${cls||''}"><span>${l}${sub?`<small>${sub}</small>`:''}</span><input type="range" min="0" max="100" value="${v}" data-r="${k}" aria-label="${l}"></div>`,
+  own=kid?kid+"'s":'Recorded',rb=robotOn();
+ $('stl').innerHTML='<h3>Sound</h3>'+sw('sound','Sounds',S.sound)+rng('vol','Volume',O.vol)
+  +'<h3>Chomper</h3>'+(SD_CHOMPER.hasPhoto()?seg('photo','Face',O.photo,[[true,kid?'Real '+kid:'Photo'],[false,'Cartoon']]):'')
+  +(recLaugh()?sw('real',own+' laugh',O.real):'')+(SFX.clips.length?sw('voice',own+' chomps',O.voice):'')+sw('crunch','Teeth and crunching',O.crunch)
+  +sw('robot','Robot laugh',rb)+(rb?sw('ha','Ha ha',O.ha,'','in')+sw('ho','Ho ho',O.ho,'','in')+sw('hee','Hee hee',O.hee,'the high one','in')+sw('gasp','Gasps for air',O.gasp,'high too','in')+rng('pitch','Pitch',O.pitch,'deep to squeaky','in'):'')
+  +'<div class="op"><span>Hear it</span><button id="tryl">Laugh and chomp</button></div>'
+  +'<h3>Graphics</h3>'+seg('gfx','Detail',O.gfx,[['auto','Auto'],[0,'Low'],[1,'Medium'],[2,'High']],'Auto picked '+['Low','Medium','High'][autoLevel]+' for this device. Used by realistic stamps and the black hole.')
+  +sw('blink','Faces blink and fidget',blinkOn())
+  +'<h3>Drawing</h3>'+sw('fingers','Draw with fingers',S.fingers,'Turn off when using a pen')+(installEvt?'<div class="op"><span>Keep it on this device</span><button id="inst">Install app</button></div>':'')
+  +'<p class="credit">Planet maps: Solar System Scope (CC BY 4.0), changed. Moon maps: NASA / JPL / USGS.</p>'}
+function tryLaugh(){clearTimeout(tryT);if(SFX.ch)SFX.chompStop();SFX.nl=0;SFX.turn='laugh';SFX.brisk=true;SFX.chompStart();const iv=setInterval(()=>SFX.chomp(true),205);const stop=()=>{clearInterval(iv);clearTimeout(tryT);SFX.chompStop();SFX.brisk=false;tryStop=null};tryStop=stop;tryT=setTimeout(stop,6500)}
+let tryStop=null;const setClose=()=>{$('stov').hidden=true;if(tryStop)tryStop()};
+$('set').onclick=()=>{setUI();$('stov').hidden=false};$('stx').onclick=setClose;
+$('stl').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;
+ if(b.id==='tryl'){if(tryStop)tryStop();else tryLaugh();return}
+ if(b.id==='inst'){install();return}
+ if(k==='sound'){S.sound=!S.sound;lset('spacedoodles.sound',S.sound?'on':'off');if(S.sound)SFX.boing()}
+ else if(k==='fingers')S.fingers=!S.fingers;
+ else if(k==='robot')O.robot=!robotOn();
+ else if(k==='blink'){O.blink=!blinkOn();animStop();animSoon()}
+ else if(k)O[k]=!O[k];
+ else if(b.dataset.v!==undefined){const g=b.parentNode.dataset.g,v=b.dataset.v;O[g]=g==='photo'?v==='true':v==='auto'?v:+v}
+ const at=document.querySelector('#stov .sheet').scrollTop;saveOpts();setUI();document.querySelector('#stov .sheet').scrollTop=at;
+ if(b.dataset.v!==undefined){gsp=null;for(const k of[...TC.keys()])if(k.includes('|real|'))TC.delete(k);gk=null;dot()}};
+$('stl').addEventListener('input',e=>{const k=e.target.dataset.r;if(k){O[k]=+e.target.value;saveOpts()}});
+$('stl').addEventListener('change',e=>{if(e.target.dataset.r==='vol')SFX.boing()});
 
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)}
 
@@ -1058,16 +1206,16 @@ $('dlb').onclick=async()=>{
 $('shb').onclick=async()=>{try{const blob=await toBlob();if(AND){AND.sharePicture(await b64(blob),fname()+'.png');return}await navigator.share({files:[new File([blob],fname()+'.png',{type:'image/png'})],title:$('nm').value})}catch(e){}};
 $('gal').onclick=()=>{$('gov').hidden=false};
 $('gx').onclick=()=>$('gov').hidden=true;
+$('stov').addEventListener('click',e=>{if(e.target.id==='stov')setClose()});
 for(const o of['svov','gov','cpov','nwov'])$(o).addEventListener('click',e=>{if(e.target.id===o)$(o).hidden=true});
 // Android back button: close an open sheet first; returning false lets the app go to the background
-window.sdBack=()=>{for(const o of['cpov','nwov','svov','gov'])if(!$(o).hidden){$(o).hidden=true;return true}return false};
+window.sdBack=()=>{if(!$('stov').hidden){setClose();return true}for(const o of['cpov','nwov','svov','gov'])if(!$(o).hidden){$(o).hidden=true;return true}return false};
 // the Android app calls this when it goes to the background, so nothing is lost if Android closes it
 window.sdStash=()=>{stash()};
 
 /* ---------- install as an app (outside Claude) ---------- */
-let installEvt=null;
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('inst').hidden=false});
-$('inst').onclick=async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;$('inst').hidden=true};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;fingUI()});
+async function install(){if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;fingUI()}
 if(!inClaude&&!AND&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(!inClaude&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 
@@ -1075,7 +1223,7 @@ if(!inClaude&&navigator.storage&&navigator.storage.persist)navigator.storage.per
 // `base` equals the paper between actions, and reading it costs no trip to the graphics chip; the PNG is made on the worker
 async function stash(){if(!dirty||act!==null||busy)return;dirty=false;const hs=histState(),bg=S.bg;
  try{let b;try{[b]=await enc([bctx.getImageData(0,0,base.width,base.height)],true)}catch(e){b=await toBlob()}
-  await idb('meta','readwrite',s=>{s.put(b,'draft');s.put(hs,'hist');s.put(bg,'bg')})}
+  await idb('meta','readwrite',s=>{s.put(b,'draft');s.put(hs,'hist');s.put(bg,'bg')});facesSave()}
  catch(e){lset('spacedoodles.draft',paper.toDataURL('image/jpeg',.9));lset('spacedoodles.draftbg',bg)}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stash()});
 addEventListener('pagehide',stash);
@@ -1091,15 +1239,15 @@ async function start(data){
  setBg(d?dbg||'#ffffff':ldraft?lget('spacedoodles.draftbg')||'#ffffff':S.bg);
  if(isDark(S.bg))S.color='#ffd23f';
  fit();paintBg(ctx,0,0,paper.width,paper.height);
- setTool('brush');setColor(S.color);press(cats,'k',S.cat);buildStamps();press(faces,'f',S.face);thumbsF();press(styles,'y',S.style);thumbsY();catIcons();btns();fingUI();sndUI();
+ setTool('brush');setColor(S.color);press(cats,'k',S.cat);buildStamps();press(faces,'f',S.face);thumbsF();press(styles,'y',S.style);thumbsY();catIcons();btns();applyOpts();
  // thumbnails wait for the font (two of them have letters), but not for long
  // the private photo face and recorded chomps: only looked for where they can exist (the Android app, or testing on this computer)
- if(AND||location.hostname==='localhost'){SD_CHOMPER.usePhoto().then(ok=>{if(ok)dot()});SD_SOUNDS.useVoice()}
+ if(AND||location.hostname==='localhost'){SD_CHOMPER.usePhoto().then(ok=>{if(ok){SD_CHOMPER.choose(O.photo);dot();fingUI()}});SD_SOUNDS.useVoice().then(fingUI);fetch('private/name.txt').then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(/^[\p{L} '-]{1,20}$/u.test(t)){kid=t;fingUI()}}).catch(()=>{})}
  Promise.race([document.fonts?document.fonts.ready:null,wait(500)]).then(()=>{thumbsOK=true;if(TQ.size&&!tqRaf)tqRaf=requestAnimationFrame(runThumbs)});
  if(data&&data.cur)S.cur=data.cur;
  syncBase();
  if(data&&data.img){await drawSrc(data.img);syncBase()}
- else if(d){if(await drawSrc(d)){syncBase();await restoreHist()}}
+ else if(d){if(await drawSrc(d)){syncBase();await restoreHist();facesLoad()}}
  else if(ldraft){await drawSrc(ldraft);syncBase()}
 }
 setBg(S.bg);

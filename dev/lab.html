@@ -154,7 +154,7 @@ LABERR.forEach(labShowErr);
 
 /* ---------- load the real app files (fresh copies, not from the cache) ---------- */
 function load(src){return new Promise(ok=>{const s=document.createElement('script');s.src=src+'?t='+Date.now();s.onload=s.onerror=ok;document.head.appendChild(s)})}
-load('../stamps.js').then(()=>load('../sounds.js')).then(start);
+load('../real.js').then(()=>{if(window.SD_REAL){SD_REAL.base='../';SD_REAL.setLevel(2)}return load('../stamps.js')}).then(()=>load('../sounds.js')).then(start);
 
 /* ---------- reload by itself when stamps.js or sounds.js changes ---------- */
 function watch(){
@@ -162,13 +162,13 @@ function watch(){
  if(!location.protocol.startsWith('http')){w.textContent='Opened as a file: press F5 after saving (or open it with Live Preview to reload by itself)';return}
  w.className='on';w.textContent='Watching stamps.js and sounds.js: saves reload this page';
  const seen={};
- setInterval(async()=>{for(const f of['../stamps.js','../sounds.js','lab.html']){
+ setInterval(async()=>{for(const f of['../real.js','../stamps.js','../sounds.js','lab.html']){
   try{const t=await(await fetch(f,{cache:'no-store'})).text();if(seen[f]!==undefined&&seen[f]!==t){save();location.reload();return}seen[f]=t}catch(e){}
  }},900);
 }
 
 /* ---------- state, kept across reloads ---------- */
-const st=Object.assign({tab:'stamps',view:'group',cat:'all',stamp:'',face:'auto',style:'cartoon',color:'#f4a340',size:34,bg:'night',guides:false,full:false,find:'',probs:false,scroll:0},
+const labWait={};const st=Object.assign({tab:'stamps',view:'group',cat:'all',stamp:'',face:'auto',style:'cartoon',color:'#f4a340',size:34,bg:'night',guides:false,full:false,find:'',probs:false,scroll:0},
  JSON.parse(localStorage.getItem('sdlab')||'{}'));
 function save(){st.scroll=scrollY;localStorage.setItem('sdlab',JSON.stringify(st))}
 addEventListener('beforeunload',save);
@@ -219,6 +219,7 @@ function step(d){const ids=$('stamp').querySelectorAll('option'),list=[...ids].m
 function render(id,face,style,r){
  const R=Math.round(r*DPR),E=SD.stampExt(id,R,style),W=E*2;
  const cv=document.createElement('canvas');cv.width=cv.height=W;const c=cv.getContext('2d',{willReadFrequently:true});
+ if(style==='real'&&!SD.ready(id,R,style)&&!labWait[id]){labWait[id]=1;SD.load(id).then(()=>{clearTimeout(labWait.t);labWait.t=setTimeout(draw,60)})}
  let err=null;try{SD.drawStyled(c,id,E,E,R,face,style,st.color)}catch(e){err=e;console.error(id,e)}
  const d=c.getImageData(0,0,W,W).data;let x0=W,y0=W,x1=-1,y1=-1;
  for(let y=0;y<W;y++){const o=y*W*4;for(let x=0;x<W;x++)if(d[o+x*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
@@ -440,7 +441,7 @@ function gen(p){
  if(p.vibr>0&&p.vibd>0){dec.push('l=a.createOscillator()','lg=a.createGain()');s.push(`l.frequency.value=${n(p.vibr)};lg.gain.value=${p.vibd};l.connect(lg).connect(${pitch});`)}
  if(+p.att===.015)s.push(`env(a,g,t,${n(p.vol)},${T});`);
  else s.push(`g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(${n(p.vol)},t+${n(p.att)});g.gain.exponentialRampToValueAtTime(.0001,t+${n(Math.max(p.len,+p.att+.02))});`);
- s.push(`${src}.connect(${filt!=='off'?'b).connect(':''}g).connect(a.destination);`);
+ s.push(`${src}.connect(${filt!=='off'?'b).connect(':''}g).connect(bus(a));`);
  const end=n(Math.max(p.len,+p.att+.02)+.02),srcs=[src].concat(p.vibr>0&&p.vibd>0?['l']:[]);
  s.push(srcs.map(x=>`${x}.start(t);`).join('')+srcs.map(x=>`${x}.stop(t+${end})`).join(';'));
  return ` ${p.name}(){const a=ac();if(!a)return;const ${dec.join(',')};${s.join('')}},`;
@@ -450,7 +451,7 @@ function note(t){$('knobnote').textContent=t;$('knobnote').hidden=!t}
 function playCode(){
  const a=audio();if(!a)return;
  const code=$('code').value.trim().replace(/,\s*$/,'');
- try{const obj=new Function('ac','env','noiseBuf','return {'+code+'}')(()=>audio(),SD_SOUNDS.env,SD_SOUNDS.noiseBuf);
+ try{const obj=new Function('ac','env','noiseBuf','bus','return {'+code+'}')(()=>audio(),SD_SOUNDS.env,SD_SOUNDS.noiseBuf,SD_SOUNDS.bus);
   const fn=Object.values(obj).find(v=>typeof v==='function');if(!fn)throw new Error('No sound function found in the box');
   fn.call(SFX);$('code').style.borderColor=''}
  catch(e){$('code').style.borderColor='var(--bad)';$('copied').textContent='';alert('That code has a mistake: '+e.message)}
