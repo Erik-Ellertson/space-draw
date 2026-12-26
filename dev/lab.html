@@ -347,8 +347,9 @@ function soundsInit(){
   <span class="desc">rubbing hiss with squeaky chirps. Speed <input type="range" id="erspd" min="0" max="300" value="120"> <label><input type="checkbox" id="erwob" checked> wobble like a hand</label></span><span></span>
   <button class="play hold" id="hold-vd">Hold: Black hole</button><span class="desc">rumble, wind, whispers and a drone that build while you hold</span><span></span>
   <button class="play hold" id="hold-ch">Hold: Chomper</button><span class="desc">evil robot laugh. <select id="chw"><option value="">any laugh</option><option value="0">1: ha, hee, gasp, ha</option><option value="1">2: hee, gasp, ha</option><option value="2">3: ha, gasp, hee</option><option value="3">4: ho, hee, gasp, ha</option></select> <label><input type="checkbox" id="chbite" checked> biting</label> <label><input type="checkbox" id="chate" checked> eating something</label></span><span></span>`);
+ L.insertAdjacentHTML('beforeend',`<button class="play hold" id="hold-rb">Hold: Raspberry</button><span class="desc">the spray brush. Speed <input type="range" id="rbspd" min="0" max="200" value="40"></span><span></span>`);
  // any other sounds added to SFX later show up here too
- for(const k of Object.keys(SFX))if(typeof SFX[k]==='function'&&!LIST.find(x=>x[0]===k)&&!/^(erase|void|chompSt)/.test(k))
+ for(const k of Object.keys(SFX))if(typeof SFX[k]==='function'&&!LIST.find(x=>x[0]===k)&&!/^(erase|void|chompSt|rasp)/.test(k))
   L.insertAdjacentHTML('beforeend',`<button class="play" data-play="${k}">▶ ${esc(k)}</button><span class="desc">new sound</span><button data-edit="${k}">Edit a copy</button>`);
  L.onclick=e=>{const p=e.target.closest('[data-play]'),ed=e.target.closest('[data-edit]');
   if(p){audio();SFX[p.dataset.play]()}
@@ -358,6 +359,7 @@ function soundsInit(){
    return()=>{clearInterval(iv);SFX.eraseStop()}});
  hold($('hold-vd'),()=>{audio();SFX.voidStart();return()=>SFX.voidStop()});
  hold($('hold-ch'),()=>{audio();const w=$('chw').value;SFX.chompStart(w===''?undefined:+w);const iv=$('chbite').checked?setInterval(()=>SFX.chomp($('chate').checked),205):0;return()=>{clearInterval(iv);SFX.chompStop()}});
+ hold($('hold-rb'),()=>{audio();SFX.raspStart();const iv=setInterval(()=>SFX.rasp($('rbspd').value/100),50);return()=>{clearInterval(iv);SFX.raspStop()}});
  sketchInit();
 }
 function hold(btn,startFn){let stop=null;

@@ -137,14 +137,45 @@ const SFX={
   if(!OPT.crunch)return;
   const hit=(at,f,q,v,d)=>{const n=a.createBufferSource(),b=a.createBiquadFilter(),h=a.createGain();n.buffer=noiseBuf(a,'white');b.type='bandpass';b.frequency.value=f;b.Q.value=q;h.gain.setValueAtTime(v,at);h.gain.exponentialRampToValueAtTime(.0001,at+d);n.connect(b).connect(h).connect(bus(a));n.start(at,Math.random()*1.5);n.stop(at+d+.01)};
   if(!say)hit(t,2200,3,.26,.03);if(ate)for(let i=0;i<4;i++)hit(t+.02+i*.026+Math.random()*.014,800+Math.random()*1500,1.6,.3-i*.05,.045)},
+ /* spray brush: one long raspberry, for as long as you hold. A start that runs into a loop, and an end for when you let go. rz = {main, loop, flaps, ends}:
+    the sounds, and the time of every flap in them, so that the end always comes in exactly on a flap. ends = [[sound, its first flap], ..], short to long.
+    Recorded when this copy has one (useVoice), else made up, modelled on a real one: about 42 flaps a second at first, then a lazy, uneven 25, and racing up to 90 at the end */
+ rz:null,rs:null,
+ raspMade(a){const sr=a.sampleRate,R=(x,y)=>x+Math.random()*(y-x);let lp=0;
+  // one flap: a slap that rings low, a bit of mouth above it, and a puff of breath
+  const flap=(x,at,v)=>{const c=R(.8,1.2),b=R(860,1060),q=R(.9,1.12),o=at*sr|0;for(let k=0;k<sr*.034&&o+k<x.length;k++){const u=k/sr,w=u*6.283*q,on=Math.min(1,u*900);lp+=(Math.random()*2-1-lp)*.3;
+    x[o+k]+=v*on*(.34*Math.sin(w*148)*Math.exp(-u*120)+.3*c*Math.sin(w*340)*Math.exp(-u*190)+.2*Math.sin(w*b)*Math.exp(-u*300)+.55*lp*Math.exp(-u*170))}},
+   buf=x=>{const b=a.createBuffer(1,x.length,sr);b.getChannelData(0).set(x);return b},ss=(p,q,t)=>{t=Math.min(1,Math.max(0,(t-p)/(q-p)));return t*t*(3-2*t)};
+  const f=[];let t=.005,dr=0;while(t<5.8){const q=ss(.3,.95,t),z=Math.random();f.push(t);dr=dr*.86+R(-.13,.13);t+=(1-q)*R(.0225,.025)+q*(z<.07?1.55:z<.17?.62:1)*(1+dr+R(-.1,.1))/25}
+  const lo=f.findIndex(v=>v>1.1),A=f[lo]-.002,B=f[f.length-1]-.002,m=new Float32Array((B+.15)*sr|0);f.pop();for(const v of f)flap(m,v,(1.35-.3*ss(.3,.95,v))*R(.72,1.12));
+  const ia=A*sr|0,ib=B*sr|0;for(let k=0;ib+k<m.length;k++)m[ib+k]=m[ia+k];
+  const ends=[.13,.28,.5].map(len=>{const g=[.002];let u=0;while(u<len){const v=.04*Math.pow(.011/.04,Math.min(1,Math.pow(u/len,.6)));u+=v;g.push(.002+u)}const x=new Float32Array((g[g.length-1]+.03)*sr|0);for(const v of g)flap(x,v,R(.95,1.15));return[buf(x),.002]});
+  return{main:buf(m),loop:[A,B],flaps:f,ends}},
+ raspStart(){const a=ac();if(!a)return;if(this.rs)this.raspStop();const z=this.rz||(this.rz=this.raspMade(a)),t=a.currentTime+.005,s=a.createBufferSource(),v=a.createGain(),g=a.createGain(),lp=a.createBiquadFilter();
+  s.buffer=z.main;s.loop=true;s.loopStart=z.loop[0];s.loopEnd=z.loop[1];lp.type='lowpass';lp.frequency.value=3000;g.gain.value=.62;s.playbackRate.setValueAtTime(1,t);s.connect(v).connect(g).connect(lp).connect(bus(a));s.start(t);
+  this.rs={z,s,v,g,lp,t0:t,t,p:0,r0:1,r1:1}},
+ // where the recording is at time t [s, not yet folded back into the loop], and how fast it plays. The speed glides from r0 to r1 in about 0.07 s
+ raspAt(q,t){const d=Math.max(0,t-q.t),k=Math.exp(-d/.07);return[q.p+q.r1*d+(q.r0-q.r1)*.07*(1-k),q.r1+(q.r0-q.r1)*k]},
+ // speed: how fast the finger went lately [screen pixels per ms]. Faster = higher and a little louder
+ rasp(speed){const q=this.rs;if(!q||!AC)return;const t=AC.currentTime,v=Math.pow(Math.min(1,Math.max(0,speed)/1.8),.8),r=1+.6*v;if(t<q.t0||Math.abs(r-q.r1)<.012)return;
+  [q.p,q.r0]=this.raspAt(q,t);q.t=t;q.r1=r;const w=q.s.playbackRate;w.cancelScheduledValues(t);w.setValueAtTime(q.r0,t);w.setTargetAtTime(r,t,.07);q.g.gain.setTargetAtTime(.62+.14*v,t,.1);q.lp.frequency.setTargetAtTime(3000+800*v,t,.1)},
+ // the longer it was held, the longer the end: a short "pt" after a tap, all of it after two and a half seconds
+ raspStop(){const q=this.rs;if(!q||!AC)return;this.rs=null;const a=AC,z=q.z,[A,B]=z.loop,L=B-A,held=a.currentTime-q.t0,[end,first]=z.ends[held>2.5?2:held>1?1:0],t=Math.max(a.currentTime+.012,q.t0+.11),[p0,r]=this.raspAt(q,t),w=q.s.playbackRate,e=a.createBufferSource(),v=a.createGain(),F=.005;
+  w.cancelScheduledValues(t);w.setValueAtTime(r,t);const p=p0<B?p0:A+(p0-A)%L; // from here on the speed stays put, so the next flap can be timed
+  const f=z.flaps.find(f=>f>p+F*r),at=t+Math.min(.05,((f===undefined?B+z.flaps.find(f=>f>=A)-A:f)-p)/r),r1=1+(r-1)*.4,on=Math.max(t,at-first/r); // after a long gap it does not wait for the flap
+  e.buffer=end;e.playbackRate.setValueAtTime(r,on);e.playbackRate.linearRampToValueAtTime(r1,on+.25);
+  q.v.gain.setValueAtTime(1,on);q.v.gain.linearRampToValueAtTime(0,on+F);v.gain.setValueAtTime(0,on);v.gain.linearRampToValueAtTime(1,on+.002);e.connect(v).connect(q.g);
+  e.start(on);q.s.stop(on+.02)},
  // the picture breaking into pieces (hungry black hole)
  shatter(){const a=ac();if(!a)return;const t=a.currentTime;for(let i=0;i<14;i++){const at=t+Math.pow(Math.random(),1.6)*.5,n=a.createBufferSource(),b=a.createBiquadFilter(),g=a.createGain(),d=.03+Math.random()*.07;n.buffer=noiseBuf(a,'white');b.type='bandpass';b.frequency.value=260+Math.random()*950;b.Q.value=3;g.gain.setValueAtTime(1.1*(1-i/20),at);g.gain.exponentialRampToValueAtTime(.0001,at+d);n.connect(b).connect(g).connect(bus(a));n.start(at,Math.random()*1.5);n.stop(at+d+.01)}},
  chompStop(){const q=this.ch;if(!q||!AC)return;const t=AC.currentTime;clearTimeout(q.tm);q.out.gain.setValueAtTime(.9,t);q.out.gain.setTargetAtTime(0,t+.22,.07);for(const x of q.src)try{x.stop(t+.8)}catch(e){}this.ch=null}
 };
-// loads the private recorded chomps and laughs when this copy of the app has them (chomp-1.ogg to chomp-6.ogg, laugh-1.ogg, villain-wah.ogg and villain-ha.ogg); keeps the made-up bite otherwise
+// loads the private recorded chomps and laughs when this copy of the app has them (chomp-1.ogg to chomp-6.ogg, laugh-1.ogg, villain-wah.ogg and villain-ha.ogg, raspberry-1.ogg, raspberry-end-1 to -3.ogg and raspberry.json); keeps the made-up bite otherwise
 async function useVoice(dir='private/'){try{const d=new OfflineAudioContext(1,1,44100);
  const get=(k,n)=>Promise.all((Array.isArray(n)?n:Array.from({length:n},(_,i)=>i+1)).map(async i=>{try{const r=await fetch(dir+k+'-'+i+'.ogg');return r.ok?await d.decodeAudioData(await r.arrayBuffer()):null}catch(e){return null}}));
- const[c,l,s]=await Promise.all([get('chomp',6),get('laugh',1),get('villain',['wah','ha'])]);[SFX.wah,SFX.ha]=s;SFX.clips=c.filter(Boolean);SFX.laughs=l.filter(Boolean);return SFX.clips.length+SFX.laughs.length>0}catch(e){return false}}
+ const[c,l,s]=await Promise.all([get('chomp',6),get('laugh',1),get('villain',['wah','ha'])]);[SFX.wah,SFX.ha]=s;
+ try{const r=await fetch(dir+'raspberry.json');if(r.ok){const j=await r.json(),[m,...e]=await get('raspberry',[1,'end-1','end-2','end-3']);if(m&&e.every(Boolean))SFX.rz={main:m,loop:j.loop,flaps:j.flaps,ends:e.map((b,i)=>[b,j.ends[i]])}}}catch(e){}
+ SFX.clips=c.filter(Boolean);SFX.laughs=l.filter(Boolean);return SFX.clips.length+SFX.laughs.length>0}catch(e){return false}}
 Object.assign(SND,{SFX,env,noiseBuf,ctx:ac,bus,volume,opt:OPT,useVoice});
 window.SD_SOUNDS=SND;
 })();

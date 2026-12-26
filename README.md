@@ -42,6 +42,7 @@ Then open the site in Chrome on the phone and tap **Install app** (in Settings: 
 - `real.js` – the Realistic look: planets, moons and stars shaded pixel by pixel
 - `maps/` – surface maps for the real planets and moons (see Credits)
 - `devour.js` – the black hole's "Swallow" mode (WebGL, with a plain canvas fallback)
+- `spray.js` – the Spray brush: the order of the worlds, their sizes, and where the moons go
 - `sounds.js` – all sound effects, made with Web Audio (no sound files, apart from the Chomper's optional private ones)
 - `chomper.js` – the Chomper's puppet face, drawn in code (see below)
 - `dev/lab.html` – test page for stamps and sounds (not part of the app; see below)
@@ -55,6 +56,14 @@ Then open the site in Chrome on the phone and tap **Install app** (in Settings: 
 - Drawings stay on this device. Uninstalling the app or clearing Chrome's site data removes them, so use **Download picture** for keepers.
 - To publish an update, bump `V` in `sw.js` so phones pick up the new files.
 - Testing on your computer: run `python3 -m http.server` in this folder and open http://localhost:8000.
+
+## The Spray brush
+
+Draw with it and worlds pour out: the Sun, the planets and dwarf planets, then exoplanets and stars, nearest to the Sun first or mixed up. Moons come out small, around their own planet. It keeps going while you hold still, and the next stroke carries on where the last one stopped; a new picture (or tapping "In order") starts again at the Sun. Pick a face for all of them, or a different one on each. The Raspberry sound can be switched off next to it; its pitch follows how fast you draw.
+
+The raspberry is made up, or recorded: `node dev/raspberry.mjs recording.wav` cuts a recording of one long raspberry into a start, a slow and uneven loop, and three ends (the longer you hold, the longer the end) in `private/` (never in git, see The Chomper).
+
+Worlds are drawn a few per frame, so slow devices keep up.
 
 ## The Chomper
 
