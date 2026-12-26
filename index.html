@@ -120,6 +120,8 @@ h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;fo
 /* spray brush: order, look and sound */
 .spm{display:flex;flex-wrap:wrap;gap:7px}
 .spm .seg{flex:1 1 170px}
+.spm .seg.rs{flex:2 1 260px}
+.rs button{gap:5px}
 .spm svg{width:24px;height:24px;flex:none}
 .fc svg{width:36px;height:36px}
 .sizer span{font-size:14px;color:var(--mut);width:40px}
@@ -139,12 +141,11 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  .tool{min-height:50px;padding:3px 0}
  .tool svg{width:25px;height:25px}
 }
-@media(orientation:portrait) and (max-width:559px){ /* spray options on one line: the raspberry button is just its picture */
- .spm{flex-wrap:nowrap;gap:5px}
- .spm .seg{flex:1 1 0;min-width:0;gap:2px}
- .spm .seg.rs{flex:0 0 52px}
- .spm .seg button{min-width:0;padding:0 2px;font-size:15px;letter-spacing:-.01em}
- .rs span{display:none}
+@media(orientation:portrait) and (max-width:559px){ /* spray options: two lines, a bit lower than elsewhere, so the paper stays big */
+ .spm{gap:5px}
+ .spm .seg{flex:1 1 40%;min-width:0;gap:2px;padding:2px}
+ .spm .seg.rs{flex:1 1 100%}
+ .spm .seg button{min-width:0;min-height:36px;padding:0 2px;font-size:15px;letter-spacing:-.01em}
 }
 @media(max-width:559px) and (max-height:719px){ /* small upright phone: one row, pictures only */
  .tool{font-size:0;min-height:48px}
@@ -227,6 +228,9 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  .mods,.mod{display:contents}
  #facem .sc{grid-area:1/3}
  body:not(.st) #facem .sc{flex:none}
+ .spm .seg.rs{flex-basis:100%}
+ .rs svg{display:none}
+ .spm .rs button{min-width:0;padding:0 2px;font-size:14px;letter-spacing:-.01em}
  #stylem .sc{grid-area:1/4}
  .ml{display:none}
  .st #cats,.st #faces,.st #styles{flex-direction:column;flex-wrap:nowrap;overflow:hidden auto;padding:2px;gap:4px}
@@ -261,7 +265,7 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
   <div class="spm" id="spm" hidden>
    <div class="seg" role="group" aria-label="What comes out" data-g="spo"><button data-v="sun">In order</button><button data-v="mix">Mixed up</button></div>
    <div class="seg" role="group" aria-label="Look" data-g="spy"><button data-v="cartoon">Cartoon</button><button data-v="real">Realistic</button></div>
-   <div class="seg rs"><button id="rasp" aria-pressed="false" aria-label="Raspberry sound" title="Raspberry sound"><svg viewBox="0 0 24 24"><path d="M3 8c3 2.500 15 2.500 18 0"/><path d="M8 9.700V15a4 4 0 008 0V9.700z" fill="#ff6f91"/><path d="M12 11v4"/></svg><span>Raspberry sound</span></button></div>
+   <div class="seg rs" role="group" aria-label="Sound" data-g="sps"><button data-v="can"><svg viewBox="0 0 24 24"><path d="M4 10.500h8V20a1.500 1.500 0 01-1.500 1.500h-5A1.500 1.500 0 014 20zM6 7h4v3.500H6z"/><path d="M14 7.500h.01M17.500 5h.01M17.500 9.500h.01M21 3h.01M21 7.500h.01M21 12h.01" stroke-width="2.600"/></svg>Spray can</button><button data-v="rasp"><svg viewBox="0 0 24 24"><path d="M3 8c3 2.500 15 2.500 18 0"/><path d="M8 9.700V15a4 4 0 008 0V9.700z" fill="#ff6f91"/><path d="M12 11v4"/></svg>Raspberry</button><button data-v="off">Quiet</button></div>
   </div>
   <div class="sizers"><div class="sizer"><span id="szl">Size</span><input type="range" id="sz" min="0" max="1000" value="500" aria-label="Size"><div id="dot"><i></i></div></div>
   <div class="sizer" id="fsizer" hidden><span>Face</span><input type="range" id="fsz" min="0" max="1000" value="667" aria-label="Face size"></div></div>
@@ -422,7 +426,7 @@ const lset=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return fal
 const S={tool:'brush',color:'#3557d6',bg:lget('spacedoodles.bg')||'stars',size:14,ssize:50,hsize:60,csize:46,psize:26,hmode:lget('spacedoodles.hole')==='eat'?'eat':'swirl',fscale:1,seed:1+(Math.random()*2e9|0),cat:'planets',stamp:'earth',face:'auto',style:'cartoon',fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
 /* ---------- settings (tap the title) ----------
  null = automatic. Kept in one little JSON note on the device. */
-const O=Object.assign({vol:80,real:true,voice:true,robot:null,ha:true,hee:false,ho:true,gasp:false,pitch:35,crunch:true,photo:true,spo:'sun',spy:'cartoon',spf:'none',rasp:true,gfx:'auto',blink:null},(()=>{try{return JSON.parse(lget('spacedoodles.opts')||'{}')}catch(e){return{}}})());
+const O=Object.assign({vol:80,real:true,voice:true,robot:null,ha:true,hee:false,ho:true,gasp:false,pitch:35,crunch:true,photo:true,spo:'sun',spy:'cartoon',spf:'none',sps:'can',gfx:'auto',blink:null},(()=>{try{return JSON.parse(lget('spacedoodles.opts')||'{}')}catch(e){return{}}})());
 /* how much this device can take: 0 low, 1 medium, 2 high. Measured once with a bit of real planet drawing (a new PC needs about 2 ms, an old tablet 10 or more) */
 const autoLevel=(()=>{let v=lget('spacedoodles.auto2');if(v===null||!/^[012]$/.test(v)){const ms=RL.bench(),mem=navigator.deviceMemory||4,cores=navigator.hardwareConcurrency||4;v=ms>GFX_SLOW||mem<=2||cores<=2?0:ms>GFX_MID||mem<4||cores<=4?1:2;lset('spacedoodles.auto2',v)}return+v})();
 const LV=()=>O.gfx==='auto'?autoLevel:+O.gfx,calm=matchMedia('(prefers-reduced-motion:reduce)').matches,blinkOn=()=>O.blink===null?!calm:O.blink;
@@ -888,10 +892,11 @@ function chompDraw(x,y,open,tilt){
  fills the paper outwards. Drawing is spread over the frames (at most SPRAY_MS each), what is left when the finger lifts lands at once. */
 // "a different face on each" leaves out the ones that could scare a small child
 const SPF=FACES.filter(([k,l])=>!/scary/.test(l)&&!/^(auto|none|zombie|skull)$/.test(k)).map(f=>f[0]);
+const SPS={can:'can',rasp:'rasp'}; // the brush's sounds in sounds.js: ..Start and ..Stop
 let Y=null;const SPRAY_MS=7,SPRAY_AVG=350,SPRAY_WAIT=.32; // SPRAY_WAIT: seconds from one family to the next while holding still. SPRAY_AVG: the raspberry follows the finger's average speed over this many ms
-function sprayStart(p){Y={x:p.x,y:p.y,lx:p.x,ly:p.y,due:1,gap:1,tl:performance.now(),h:[],put:[],todo:[]};if(O.rasp)SFX.raspStart();sprayMove(0);sprayDraw(SPRAY_MS);Y.raf=requestAnimationFrame(sprayTick)}
+function sprayStart(p){Y={x:p.x,y:p.y,lx:p.x,ly:p.y,due:1,gap:1,tl:performance.now(),h:[],put:[],todo:[]};const snd=SPS[O.sps];if(snd)SFX[snd+'Start']();sprayMove(0);sprayDraw(SPRAY_MS);Y.raf=requestAnimationFrame(sprayTick)}
 function sprayTick(now){if(!Y)return;const dt=Math.min(.05,Math.max(0,(now-Y.tl)/1000));Y.tl=now;const d=sprayMove(dt);
- Y.h.push([now,d/DPR]);while(Y.h[0][0]<now-SPRAY_AVG)Y.h.shift();SFX.rasp(Y.h.reduce((t,q)=>t+q[1],0)/SPRAY_AVG);sprayDraw(SPRAY_MS);Y.raf=requestAnimationFrame(sprayTick)}
+ Y.h.push([now,d/DPR]);while(Y.h[0][0]<now-SPRAY_AVG)Y.h.shift();if(O.sps==='rasp')SFX.rasp(Y.h.reduce((t,q)=>t+q[1],0)/SPRAY_AVG);sprayDraw(SPRAY_MS);Y.raf=requestAnimationFrame(sprayTick)}
 // what came due since the last frame, spaced out over the way the finger went. Returns how far that was
 function sprayMove(dt){const x0=Y.lx,y0=Y.ly,d=Math.hypot(Y.x-x0,Y.y-y0),sum=Y.due+d/Y.gap+(Y.todo.length>24?0:dt/SPRAY_WAIT);Y.lx=Y.x;Y.ly=Y.y;let k=Y.due,all=sum;
  while(all>=1){const f=all>k?Math.min(1,Math.max(0,(1-k)/(all-k))):1;k-=1;all-=1;const g=SD_SPRAY.next(O.spo,S.psize*DPR);sprayPut(g,x0+(Y.x-x0)*f,y0+(Y.y-y0)*f);
@@ -905,7 +910,7 @@ function sprayPut(g,x,y){const r=orect(),W=Math.min(paper.width,r.width*DPR),Hh=
 function sprayDraw(ms){const t0=performance.now();while(Y.todo.length){const[id,x,y,r]=Y.todo.shift(),q=r/(ST[id].k||1),X=Math.round(x),Q=Math.round(y);
   grow(X,Q,drawStyled(ctx,id,X,Q,q,O.spf==='mix'?SPF[Math.random()*SPF.length|0]:O.spf,O.spy==='real'&&SD.ready(id,0,'real')?'real':'cartoon',S.color,{s:1,v:1+(Math.random()*2e9|0)}));dirty=true; // a map that is not there yet: cartoon meanwhile
   if(performance.now()-t0>ms)break}}
-function sprayStop(){if(!Y)return;cancelAnimationFrame(Y.raf);sprayMove(0);sprayDraw(1e9);Y=null;SFX.raspStop()}
+function sprayStop(){if(!Y)return;cancelAnimationFrame(Y.raf);sprayMove(0);sprayDraw(1e9);Y=null;SFX.canStop();SFX.raspStop()}
 // realistic worlds need their maps: the next few first, then (n = all) one after another in the background
 let spLoad=false;
 async function sprayLoad(n){if(O.spy!=='real'||spLoad)return;spLoad=true;
@@ -1001,10 +1006,12 @@ function rows(){const st=S.tool==='stamp',sp=S.tool==='spray';document.body.clas
  $('fsizer').hidden=!st||nof;$('fsizer').classList.toggle('off',S.face==='none'||(S.face==='auto'&&!ST[S.stamp].dflt));$('hmode').hidden=S.tool!=='hole';
  // Realistic is only offered where there is a realistic version; other stamps show as cartoon meanwhile
  const rl=SD.canReal(S.stamp);for(const b of styles.children)if(b.dataset.y==='real')b.hidden=!rl;press(styles,'y',S.style==='real'&&!rl?'cartoon':S.style);edges()}
-function sprayUI(){for(const g of $('spm').querySelectorAll('[data-g]'))press(g,'v',O[g.dataset.g]);$('rasp').setAttribute('aria-pressed',O.rasp)}
+let spT=0;
+function sprayUI(){for(const g of $('spm').querySelectorAll('[data-g]'))press(g,'v',O[g.dataset.g])}
 $('spm').onclick=e=>{const b=e.target.closest('button');if(!b)return;
- if(b.id==='rasp'){O.rasp=!O.rasp;if(O.rasp&&!Y){SFX.raspStart();setTimeout(()=>{if(!Y)SFX.raspStop()},600)}else SFX.raspStop()}
- else{const g=b.parentNode.dataset.g;O[g]=b.dataset.v;if(g==='spo')SD_SPRAY.restart();else{sprayLoad(99);thumbsF()}} // "In order" starts again at the Sun
+ const g=b.parentNode.dataset.g;O[g]=b.dataset.v;
+ if(g==='sps'){if(!Y){SFX.canStop();SFX.raspStop();const snd=SPS[O.sps];clearTimeout(spT);if(snd){SFX[snd+'Start']();spT=setTimeout(()=>{if(!Y)SFX[snd+'Stop']()},600)}}} // a taste of it
+ else{if(g==='spo')SD_SPRAY.restart();else{sprayLoad(99);thumbsF()}} // "In order" starts again at the Sun
  saveOpts();sprayUI();dot()};sprayUI();
 function hmodeUI(){press($('hmode'),'m',S.hmode)}
 $('hmode').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.hmode=b.dataset.m;lset('spacedoodles.hole',S.hmode);hmodeUI()};hmodeUI();

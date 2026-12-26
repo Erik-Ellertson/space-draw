@@ -59,7 +59,7 @@ Then open the site in Chrome on the phone and tap **Install app** (in Settings: 
 
 ## The Spray brush
 
-Draw with it and worlds pour out: the Sun, the planets and dwarf planets, then exoplanets and stars, nearest to the Sun first or mixed up. Moons come out small, around their own planet. It keeps going while you hold still, and the next stroke carries on where the last one stopped; a new picture (or tapping "In order") starts again at the Sun. Pick a face for all of them, or a different one on each. The Raspberry sound can be switched off next to it; its pitch follows how fast you draw.
+Draw with it and worlds pour out: the Sun, the planets and dwarf planets, then exoplanets and stars, nearest to the Sun first or mixed up. Moons come out small, around their own planet. It keeps going while you hold still, and the next stroke carries on where the last one stopped; a new picture (or tapping "In order") starts again at the Sun. Pick a face for all of them, or a different one on each. It hisses softly like a spray can; next to it you can swap that for a raspberry (its pitch follows how fast you draw) or no sound at all.
 
 The raspberry is made up, or recorded: `node dev/raspberry.mjs recording.wav` cuts a recording of one long raspberry into a start, a slow and uneven loop, and three ends (the longer you hold, the longer the end) in `private/` (never in git, see The Chomper).
 

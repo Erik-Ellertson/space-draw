@@ -137,7 +137,13 @@ const SFX={
   if(!OPT.crunch)return;
   const hit=(at,f,q,v,d)=>{const n=a.createBufferSource(),b=a.createBiquadFilter(),h=a.createGain();n.buffer=noiseBuf(a,'white');b.type='bandpass';b.frequency.value=f;b.Q.value=q;h.gain.setValueAtTime(v,at);h.gain.exponentialRampToValueAtTime(.0001,at+d);n.connect(b).connect(h).connect(bus(a));n.start(at,Math.random()*1.5);n.stop(at+d+.01)};
   if(!say)hit(t,2200,3,.26,.03);if(ate)for(let i=0;i<4;i++)hit(t+.02+i*.026+Math.random()*.014,800+Math.random()*1500,1.6,.3-i*.05,.045)},
- /* spray brush: one long raspberry, for as long as you hold. A start that runs into a loop, and an end for when you let go. rz = {main, loop, flaps, ends}:
+ /* spray brush, the calm one: a quiet, steady hiss, like a real spray can. Air through a small nozzle, rounded off at the top so it never gets sharp */
+ sc:null,
+ canStart(){const a=ac();if(!a)return;if(this.sc)this.canStop();const t=a.currentTime,n=a.createBufferSource(),hp=a.createBiquadFilter(),bp=a.createBiquadFilter(),lp=a.createBiquadFilter(),g=a.createGain();
+  n.buffer=noiseBuf(a,'pink');n.loop=true;hp.type='highpass';hp.frequency.value=1000;bp.type='peaking';bp.frequency.value=4200;bp.Q.value=.7;bp.gain.value=5;lp.type='lowpass';lp.frequency.value=6800;lp.Q.value=.3;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.048,t+.06);n.connect(hp).connect(bp).connect(lp).connect(g).connect(bus(a));n.start(t,Math.random()*1.5);this.sc={n,g,t0:t}},
+ canStop(){const q=this.sc;if(!q||!AC)return;this.sc=null;const e=Math.max(AC.currentTime,q.t0+.12);q.g.gain.setTargetAtTime(0,e,.045);q.n.stop(e+.4)},
+ /* spray brush, the silly one: one long raspberry, for as long as you hold. A start that runs into a loop, and an end for when you let go. rz = {main, loop, flaps, ends}:
     the sounds, and the time of every flap in them, so that the end always comes in exactly on a flap. ends = [[sound, its first flap], ..], short to long.
     Recorded when this copy has one (useVoice), else made up, modelled on a real one: about 42 flaps a second at first, then a lazy, uneven 25, and racing up to 90 at the end */
  rz:null,rs:null,
