@@ -1,5 +1,5 @@
 /* Space Doodles offline support: keeps the app working with no internet. */
-const V='spacedoodles-v12';
+const V='spacedoodles-v13';
 const SHELL=['./','index.html','real.js','stamps.js','sounds.js','chomper.js','devour.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','fonts/baloo2-latin.woff2'];
 for(const m of'callisto ceres charon deimos dione earth enceladus europa ganymede iapetus io jupiter mars mercury mimas moon neptune phobos phoebe pluto rhea saturn tethys titan triton venus vesta'.split(' '))SHELL.push('maps/'+m+'.webp');
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});

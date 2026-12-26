@@ -4,7 +4,8 @@
      shrinks and is gone. Nothing comes back. Some pieces break into shards, some are ground to dust, right away or on the way down.
    Drawn with WebGL on a canvas of its own (one textured triangle mesh). Without WebGL the same pieces are drawn with plain canvas, in bigger chunks.
 
-   const h=SD_DEVOUR.start({w,h,img,bgPx,bgN,R,dark,detail}); every frame h.tick(dt,x,y,ramp); at the end h.finish(ctx) paints what is left
+   const h=SD_DEVOUR.start({w,h,img,bgPx,bgN,R,dark,detail}); every frame h.tick(dt,x,y,ramp,R): R is the size of the ring now, it may grow,
+   and h.ate() tells how much ink (in full pixels, paper does not count) went down since the last time you asked; at the end h.finish(ctx) paints what is left
    onto ctx, and h.fall(dt) (until it returns false) lets the loose pieces drop in afterwards. h.canvas is what to show. */
 (function(){
 const VS='attribute vec2 p,t;attribute vec3 e;uniform vec2 s;varying vec2 v;varying vec3 q;void main(){v=t;q=e;gl_Position=vec4(p.x/s.x*2.-1.,1.-p.y/s.y*2.,0,1);}';
@@ -55,7 +56,7 @@ function start(o){
  // x, y, u, v, rim distance, loose, glow: nine corners a piece (the middle and the eight around it)
  const F=7,V=new Float32Array(NC*9*F),big=NC*9>65535,seen=new Uint8Array(NC);
  for(let c=0;c<NC;c++){let mx=0,my=0;for(let k=0;k<8;k++){const r=rim[c*8+k];mx+=sx[r];my+=sy[r]}const b=c*9*F;V[b+2]=mx/8/W;V[b+3]=my/8/H;V[b+4]=1;for(let k=0;k<8;k++){const r=rim[c*8+k],q=b+(k+1)*F;V[q+2]=sx[r]/W;V[q+3]=sy[r]/H}}
- const I=big?null:new Uint16Array(NC*24);let whole=0,loose=0,hx=0,hy=0,rr=0,R=o.R,eh=Math.max(4,R*.15);
+ const I=big?null:new Uint16Array(NC*24);let whole=0,loose=0,hx=0,hy=0,rr=0,R=o.R,eh=Math.max(4,R*.15),food=0,den=0;
  let cv,ctx,inkC=null,picC=null,pat=null,patI=null;const ink=inkOf(o.img,o.bgPx,o.bgN);
  if(use&&!big){const gl=use.gl;cv=use.cv;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}gl.viewport(0,0,W,H);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
   [ink,o.img].forEach((im,k)=>{gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,use.tex[k]);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,k===0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
@@ -63,12 +64,18 @@ function start(o){
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
  else{const mk=im=>{const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').putImageData(im,0,0);return c};inkC=mk(ink);picC=mk(o.img);cv=document.createElement('canvas');cv.width=W;cv.height=H;ctx=cv.getContext('2d');pat=ctx.createPattern(picC,'no-repeat');patI=ctx.createPattern(inkC,'no-repeat')}
 
+ // how much ink is on each piece, per pixel of its size (den: the same for what is breaking up right now). Bare paper weighs nothing
+ const ds=new Float32Array(NC);{const col=new Uint16Array(W),D=ink.data;for(let x=0,i=0;x<W;x++){while(i<nx-1&&x>=gx[i+1])i++;col[x]=i}
+  for(let y=0,j=0,q=3;y<H;y++){while(j<ny-1&&y>=gy[j+1])j++;const b=j*nx;for(let x=0;x<W;x++,q+=4)if(D[q])ds[b+col[x]]+=D[q]/255}
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)ds[j*nx+i]/=Math.max(1,(gx[i+1]-gx[i])*(gy[j+1]-gy[j]))}
+ const area=(A,n)=>{let a=0;for(let k=0;k<n;k++){const m=(k+1)%n;a+=A[k*2]*A[m*2+1]-A[m*2]*A[k*2+1]}return Math.abs(a)/2},whole8=new Float32Array(16),weight=c=>{for(let k=0;k<8;k++){const r=rim[c*8+k];whole8[k*2]=sx[r];whole8[k*2+1]=sy[r]}return area(whole8,8)*ds[c]};
+
  // ---- fragments: shards and dust from pieces that broke up. A pool; the first `fn` are alive. Up to six corners around a middle
  const FMAX=ctx?150:[500,1800,4000][o.detail],FR=[],FV=ctx?null:new Float32Array(FMAX*7*F);let fn=0,rel=-1;
  // P, Q: corners now and in the picture, [x, y, x, y..], n of them; kick: how hard it is thrown aside
- function frag(P,Q,n,speed,kick,ang){if(fn>=FMAX)return;const f=FR[fn]||(FR[fn]={l:new Float32Array(12),t:new Float32Array(14)});fn++;let x=0,y=0,u=0,v=0;for(let k=0;k<n;k++){x+=P[k*2];y+=P[k*2+1];u+=Q[k*2];v+=Q[k*2+1]}x/=n;y/=n;f.x=x;f.y=y;f.n=n;f.t[0]=u/n/W;f.t[1]=v/n/H;
+ function frag(P,Q,n,speed,kick,ang){const wt=area(Q,n)*den;if(fn>=FMAX){food+=wt;return}const f=FR[fn]||(FR[fn]={l:new Float32Array(12),t:new Float32Array(14)});fn++;let x=0,y=0,u=0,v=0;for(let k=0;k<n;k++){x+=P[k*2];y+=P[k*2+1];u+=Q[k*2];v+=Q[k*2+1]}x/=n;y/=n;f.x=x;f.y=y;f.n=n;f.t[0]=u/n/W;f.t[1]=v/n/H;
   for(let k=0;k<6;k++){const i=Math.min(k,n-1);f.l[k*2]=P[i*2]-x;f.l[k*2+1]=P[i*2+1]-y;f.t[k*2+2]=Q[i*2]/W;f.t[k*2+3]=Q[i*2+1]/H}
-  f.d0=Math.max(eh,Math.hypot(x-hx,y-hy));f.sp=speed;f.q=.7+Math.random()*.9;f.an=0;f.av=rnd(5);f.age=0;f.kx=Math.cos(ang)*kick;f.ky=Math.sin(ang)*kick;f.fd=Math.random();f.life=0;let ar=0;for(let k=0;k<n;k++){const m=(k+1)%n;ar+=P[k*2]*P[m*2+1]-P[m*2]*P[k*2+1]}f.big=Math.abs(ar)/2>grit;return f}
+  f.d0=Math.max(eh,Math.hypot(x-hx,y-hy));f.sp=speed;f.q=.7+Math.random()*.9;f.an=0;f.av=rnd(5);f.age=0;f.kx=Math.cos(ang)*kick;f.ky=Math.sin(ang)*kick;f.fd=Math.random();f.life=0;f.wt=wt;f.den=den;f.big=area(P,n)>grit;return f}
  const grit=o.R*o.R*(o.detail===0||ctx?.02:.006),crack=[]; // smaller than this does not break any further
  // a triangle ground up: cut across its longest side, again and again, not equally deep everywhere
  function dust(P,Q,deep,sp,kick){
@@ -77,7 +84,7 @@ function start(o){
   const m=(b+1)%3,z=(b+2)%3,t=.3+Math.random()*.4,mix=A=>[A[b*2]+(A[m*2]-A[b*2])*t,A[b*2+1]+(A[m*2+1]-A[b*2+1])*t],p=mix(P),q=mix(Q),tri=(A,i,e)=>[A[i*2],A[i*2+1],e[0],e[1],A[z*2],A[z*2+1]];
   dust(tri(P,b,p),tri(Q,b,q),deep-1-(Math.random()<.3?1:0),sp,kick);dust(tri(P,m,p),tri(Q,m,q),deep-1-(Math.random()<.3?1:0),sp,kick)}
  // piece c comes apart. X, Y: where its corner k is now. fine: 0 a few shards with some grit .. 1 all dust
- function crumble(c,X,Y,fine,sp){
+ function crumble(c,X,Y,fine,sp){den=ds[c];
   const P=[],Q=[];let sw=0,ax=0,ay=0,bx=0,by=0;for(let k=0;k<8;k++){const r=rim[c*8+k],w=.25+Math.random();P.push(X(k),Y(k));Q.push(sx[r],sy[r]);sw+=w;ax+=P[k*2]*w;ay+=P[k*2+1]*w;bx+=Q[k*2]*w;by+=Q[k*2+1]*w}ax/=sw;ay/=sw;bx/=sw;by/=sw;
   const s0=Math.random()*8|0,deep=o.detail===0||ctx?1:o.detail===1?2:3;let i=0;while(i<8){const L=Math.random()<fine?1:Math.min(8-i,2+(Math.random()*3|0)),p=[ax,ay],q=[bx,by];for(let k=0;k<=L;k++){const g=(s0+i+k)%8;p.push(P[g*2],P[g*2+1]);q.push(Q[g*2],Q[g*2+1])}i+=L;
    if(L===1)dust(p,q,deep,sp*(.6+Math.random()*.8),R*.55);else frag(p,q,L+2,sp*(.8+Math.random()*.4),R*.22*Math.random(),Math.atan2((p[3]+p[L*2+3])/2-ay,(p[2]+p[L*2+2])/2-ax))}
@@ -94,10 +101,10 @@ function start(o){
    if(st[c]===0){if(rr>0){let mx=0,my=0,nr=1e9;for(let k=0;k<8;k+=2){const r=rim[c*8+k],X=vx[r],Y=vy[r],q=(X-hx)*(X-hx)+(Y-hy)*(Y-hy);mx+=X;my+=Y;if(q<nr)nr=q}if(nr<rr*rr*.5||Math.hypot(mx/4-hx,my/4-hy)<rr*edge[c])snap(c)}continue}
    if(st[c]!==1)continue;
    const dx=hx-px[c],dy=hy-py[c],d=Math.hypot(dx,dy)||1;age[c]+=dt;sp[c]+=dt*R*2.1*Math.min(9,Math.pow(R/Math.max(d,eh*.6),1.25));an[c]+=av[c]*dt*Math.min(1,d/R);
-   const s=sp[c]*dt*Math.min(1,age[c]*5);if(s>=d-eh*.45){st[c]=2;continue}px[c]+=dx/d*s;py[c]+=dy/d*s;
+   const s=sp[c]*dt*Math.min(1,age[c]*5);if(s>=d-eh*.45){st[c]=2;food+=weight(c);continue}px[c]+=dx/d*s;py[c]+=dy/d*s;
    if(cr[c]>0&&d<cr[c]*R&&age[c]>.05&&fn<FMAX*.9){const b=c*9*F;cr[c]=0;crumble(c,k=>V[b+(k+1)*F],k=>V[b+(k+1)*F+1],.2,sp[c])}}
   const damp=Math.exp(-4.5*dt);for(let i=0;i<fn;i++){const f=FR[i],dx=hx-f.x,dy=hy-f.y,d=Math.hypot(dx,dy)||1;f.age+=dt;f.sp+=dt*R*2.1*f.q*Math.min(9,Math.pow(R/Math.max(d,eh*.6),1.25));f.an+=f.av*dt;const s=f.sp*dt;
-   if(s>=d-eh*.45){fn--;FR[i]=FR[fn];FR[fn]=f;i--;continue}f.x+=dx/d*s+f.kx*dt;f.y+=dy/d*s+f.ky*dt;f.kx*=damp;f.ky*=damp;f.life+=dt;
+   if(s>=d-eh*.45){food+=f.wt;fn--;FR[i]=FR[fn];FR[fn]=f;i--;continue}f.x+=dx/d*s+f.kx*dt;f.y+=dy/d*s+f.ky*dt;f.kx*=damp;f.ky*=damp;f.life+=dt;
    // the longer it flies and the deeper it gets, the likelier it cracks; so do its halves, until only grit is left
    if(f.big&&f.age>.06&&Math.random()<dt*(.4+3*f.life+5*Math.max(0,1-d/R)))crack.push(f)}
   while(crack.length)split(crack.pop())}
@@ -105,7 +112,7 @@ function start(o){
  function split(f){if(fn>=FMAX*.95)return;const at=FR.indexOf(f);if(at<0||at>=fn)return;shape(f);const n=f.n,i=Math.random()*n|0,h=n>>1,P=[],Q=[],c=[];for(let k=0;k<n;k++){P.push(FP[k*2+2],FP[k*2+3]);Q.push(f.t[k*2+2]*W,f.t[k*2+3]*H)}
   for(const e of[i,(i+h)%n]){const m=(e+1)%n,t=.3+Math.random()*.4,mix=A=>[A[e*2]+(A[m*2]-A[e*2])*t,A[e*2+1]+(A[m*2+1]-A[e*2+1])*t];c.push([mix(P),mix(Q)])}
   const side=(from,cnt,a,b)=>{const p=[...a[0]],q=[...a[1]];for(let k=0;k<cnt;k++){const g=(from+k)%n;p.push(P[g*2],P[g*2+1]);q.push(Q[g*2],Q[g*2+1])}p.push(...b[0]);q.push(...b[1]);return[p,q,cnt+2]},two=[side(i+1,h,c[0],c[1]),side(i+h+1,n-h,c[1],c[0])];
-  const{sp,life,fd,kx,ky}=f,ang=Math.atan2(c[1][0][1]-c[0][0][1],c[1][0][0]-c[0][0][0])+1.571,k=R*(.12+Math.random()*.2);fn--;FR[at]=FR[fn];FR[fn]=f;
+  den=f.den;const{sp,life,fd,kx,ky}=f,ang=Math.atan2(c[1][0][1]-c[0][0][1],c[1][0][0]-c[0][0][0])+1.571,k=R*(.12+Math.random()*.2);fn--;FR[at]=FR[fn];FR[fn]=f;
   two.forEach(([p,q,m],j)=>{let x=0,y=0;for(let g=0;g<m;g++){x+=p[g*2]/m;y+=p[g*2+1]/m}const out=(x-c[0][0][0])*Math.cos(ang)+(y-c[0][0][1])*Math.sin(ang)<0?ang+3.1416:ang,b=frag(p,q,m,sp*(.85+Math.random()*.3),k,out);if(b){b.life=life;b.fd=fd;b.kx+=kx;b.ky+=ky}})}
  // when the hole is let go, every loose bit fades at its own pace (r: its own random number); 1 = solid
  const solid=r=>{if(rel<0)return 1;const t=(rel-r*.45)/.75;return t<=0?1:t>=1?0:1-t*t*(3-2*t)};
@@ -149,7 +156,8 @@ function start(o){
   ctx.setTransform(1,0,0,1,0,0)}
  let back=0,b0=0,r0=0;
  return{canvas:cv,gl:!ctx,
-  tick(dt,x,y,ramp){hx=x;hy=y;rr=R*Math.min(1,ramp*1.25);back=Math.min(1,ramp*1.6);move(dt,ramp);draw(back,true,true)},
+  tick(dt,x,y,ramp,size){hx=x;hy=y;if(size){R=size;eh=Math.max(4,R*.15)}rr=R*Math.min(1,ramp*1.25);back=Math.min(1,ramp*1.6);move(dt,ramp);draw(back,true,true)},
+  ate(){const f=food;food=0;return f},
   // what is left when the finger lifts: only the pieces that never broke off
   finish(c){draw(0,false,true);c.drawImage(cv,0,0)},
   // they keep drifting in while they fade; the dark behind them goes last

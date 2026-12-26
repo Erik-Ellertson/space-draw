@@ -764,20 +764,27 @@ over.addEventListener('pointerleave',()=>{if(act===null)oclear()});
  the swirled square. The swirl's per-pixel geometry is worked out once per hole size (WM). */
 let H=null,WM=null;
 const holeR=()=>Math.min(S.hsize*DPR,420);
+/* it grows while you hold on: what it eats is added to its area (part of it, HUNGER), slowly. Bare paper is no food. Let go and the next one starts small.
+ It stops at a bit under half the short side of the paper, the swirl kind earlier (every pixel in its ring is worked out by hand), and when the device can't keep up. */
+const HUNGER=.6;
+// ink on the whole paper. The swirl can't eat more than that: stars it has stirred out of place look like ink too
+function inkIn(img){const D=img.data,W=img.width,h=img.height,bp=bgPx,bn=bgN;let n=0;for(let y=0,i=0;y<h;y++){const row=(y%bn)*bn;for(let x=0;x<W;x++,i+=4){const t=(row+x%bn)*4;if(Math.abs(D[i]-bp[t])+Math.abs(D[i+1]-bp[t+1])+Math.abs(D[i+2]-bp[t+2])>30)n++}}return n}
+function holeGrow(dt,food){H.ate=Math.min(H.most,H.ate+food);H.slow+=(dt-H.slow)*.06;const r0=holeR(),s=Math.min(base.width,base.height)*.45,top=Math.max(r0,H.eat?s:Math.min(s,r0*3,420)),want=Math.min(top,Math.sqrt(r0*r0+HUNGER*H.ate/Math.PI));
+ if(want>H.R&&H.slow<.045)H.R+=(want-H.R)*(1-Math.exp(-dt/1.1))}
 function warpMap(R){
  const eh=Math.max(5*DPR,R*.15),Ri=Math.ceil(R),key=R+'|'+DPR;if(WM&&WM.key===key)return WM;
  const N=2*Ri,K=new Float32Array(N*N),A=new Float32Array(N*N);
  for(let my=0;my<N;my++){const dy=my-Ri+.5;for(let mx=0;mx<N;mx++){const dx=mx-Ri+.5,d=Math.sqrt(dx*dx+dy*dy),m=my*N+mx;
   if(d>=R){A[m]=-2;continue}if(d<eh){A[m]=-1;continue}
   const f=1-d/R,f2=f*f;K[m]=.085*f2+.9*DPR*f/d;A[m]=.09*f2*(1+eh/d)}}
- return WM={key,Ri,N,K,A,scr:new Uint8ClampedArray(N*N*4)}}
+ return WM={key,eh,Ri,N,K,A,scr:new Uint8ClampedArray(N*N*4)}}
 function holeStart(p){
  let img=null;try{img=bctx.getImageData(0,0,base.width,base.height)}catch(e){}
- H={x:p.x,y:p.y,t0:performance.now(),tl:performance.now(),spin:0,img,od:null};SFX.voidStart();if(S.hmode==='eat'&&img)eatStart();H.raf=requestAnimationFrame(holeTick)}
-function holeStop(){if(!H)return;cancelAnimationFrame(H.raf);const e=H.eat,x=H.x,y=H.y,spin=H.spin;H=null;SFX.voidStop();if(e){e.finish(ctx);eatFall(e,x,y,spin)}}
+ H={x:p.x,y:p.y,t0:performance.now(),tl:performance.now(),spin:0,img,od:null,R:holeR(),ate:0,slow:0,most:img&&S.hmode!=='eat'?inkIn(img):1e9};SFX.voidStart();if(S.hmode==='eat'&&img)eatStart();H.raf=requestAnimationFrame(holeTick)}
+function holeStop(){if(!H)return;cancelAnimationFrame(H.raf);const e=H.eat,x=H.x,y=H.y,spin=H.spin,R=H.R;H=null;SFX.voidStop();if(e){e.finish(ctx);eatFall(e,x,y,spin,R)}}
 function holeTick(now){if(!H)return;const dt=Math.min(.05,(now-H.tl)/1000);H.tl=now;
- const ramp=Math.min(1,(now-H.t0)/700),R=holeR();H.spin+=dt*(2+4*ramp);
- if(H.eat)H.eat.tick(dt,H.x,H.y,ramp);else{if(H.img)warp(H.x,H.y,R,ramp*dt*60);grow(H.x,H.y,R+2)}dirty=true;holeDraw(H.x,H.y,ramp);H.raf=requestAnimationFrame(holeTick)}
+ const ramp=Math.min(1,(now-H.t0)/700),R=H.R;H.spin+=dt*(2+4*ramp);let food=0;
+ if(H.eat){H.eat.tick(dt,H.x,H.y,ramp,R);food=H.eat.ate()}else{if(H.img)food=warp(H.x,H.y,R-(R-holeR())%4,ramp*dt*60);grow(H.x,H.y,R+2)}dirty=true;holeGrow(dt,food);holeDraw(H.x,H.y,ramp);H.raf=requestAnimationFrame(holeTick)}
 /* the hungry kind (devour.js): the picture is lifted off the paper onto a canvas of its own, where it breaks up and falls in.
  When the finger lifts, what is left goes back on the paper at once, and the loose pieces finish their fall as decoration. */
 let eatCv=null,eatR=0,eatCore=false; // eatCore: the glowing middle is fading out too (until a moving mouse brings back the preview)
@@ -785,18 +792,18 @@ function eatStart(){const e=SD_DEVOUR.start({w:base.width,h:base.height,img:H.im
  eatCv=e.canvas;eatCv.className='eat';eatCv.style.width=base.width/DPR+'px';eatCv.style.height=base.height/DPR+'px';paper.after(eatCv);
  e.tick(0,H.x,H.y,0);paintBg(ctx,0,0,paper.width,paper.height);growAll();SFX.shatter()}
 function eatStop(){if(eatR){cancelAnimationFrame(eatR);eatR=0}if(eatCv){eatCv.remove();eatCv=null}if(eatCore){eatCore=false;gh.style.opacity=1;oclear()}}
-function eatFall(e,x,y,spin){let t=performance.now(),age=0;const go=now=>{eatR=0;const dt=Math.min(.05,Math.max(0,(now-t)/1000));t=now;
-  if(age===0&&!gOn&&S.tool==='hole')eatCore=true;age+=dt;if(eatCore&&S.tool!=='hole')eatCore=false;if(eatCore){holeDraw(x,y,1,spin+=dt*4);gh.style.opacity=Math.max(0,1-age/.9)}
+function eatFall(e,x,y,spin,R){let t=performance.now(),age=0;const go=now=>{eatR=0;const dt=Math.min(.05,Math.max(0,(now-t)/1000));t=now;
+  if(age===0&&!gOn&&S.tool==='hole')eatCore=true;age+=dt;if(eatCore&&S.tool!=='hole')eatCore=false;if(eatCore){holeDraw(x,y,1,spin+=dt*4,R);gh.style.opacity=Math.max(0,1-age/.9)}
   if(e.fall(dt))eatR=requestAnimationFrame(go);else eatStop()};e.fall(0);eatR=requestAnimationFrame(go)}
 function warp(cx,cy,R,s){
  const img=H.img,W=img.width,Hh=img.height,D=img.data,M=warpMap(R),Ri=M.Ri,N=M.N,K=M.K,A=M.A,src=M.scr,
   ci=Math.round(cx),cj=Math.round(cy),x0=Math.max(0,ci-Ri),y0=Math.max(0,cj-Ri),x1=Math.min(W,ci+Ri),y1=Math.min(Hh,cj+Ri),w=x1-x0,h=y1-y0;
- if(w<2||h<2||s<=0)return;
+ if(w<2||h<2||s<=0)return 0;
  for(let y=0;y<h;y++)src.set(D.subarray(((y0+y)*W+x0)*4,((y0+y)*W+x1)*4),y*w*4); // this frame's starting pixels
- const mx0=x0-(ci-Ri),bp=bgPx,bn=bgN,xm=w-1.001,ym=h-1.001,w4=w*4;
+ let food=0;const mx0=x0-(ci-Ri),bp=bgPx,bn=bgN,xm=w-1.001,ym=h-1.001,w4=w*4;
  for(let y=0;y<h;y++){const py=y0+y,dy=py+.5-cj,row=(y+y0-(cj-Ri))*N+mx0;let i=(py*W+x0)*4;
   for(let x=0;x<w;x++,i+=4){const m=row+x,a0=A[m];if(a0<-1.5)continue;const px=x0+x;
-   if(a0<0){const t=((py%bn)*bn+px%bn)*4;D[i]=bp[t];D[i+1]=bp[t+1];D[i+2]=bp[t+2];D[i+3]=255;continue} // gone! the background shows
+   if(a0<0){const t=((py%bn)*bn+px%bn)*4,q=Math.abs(D[i]-bp[t])+Math.abs(D[i+1]-bp[t+1])+Math.abs(D[i+2]-bp[t+2]);if(q>7)food+=q<90?q/90:1;D[i]=bp[t];D[i+1]=bp[t+1];D[i+2]=bp[t+2];D[i+3]=255;continue} // gone! the background shows
    const dx=px+.5-ci,a=s*a0,a2=a*a,ca=1-a2*(.5-a2*.041666667),sa=a*(1-a2*(.16666667-a2*.008333333)),k=1+s*K[m];
    let sx=(dx*ca-dy*sa)*k+ci-x0-.5,sy=(dx*sa+dy*ca)*k+cj-y0-.5;
    sx=sx<0?0:sx>xm?xm:sx;sy=sy<0?0:sy>ym?ym:sy;
@@ -805,8 +812,12 @@ function warp(cx,cy,R,s){
    t0=src[j+1]+(src[j+5]-src[j+1])*fx;b0=src[j2+1]+(src[j2+5]-src[j2+1])*fx;D[i+1]=t0+(b0-t0)*fy;
    t0=src[j+2]+(src[j+6]-src[j+2])*fx;b0=src[j2+2]+(src[j2+6]-src[j2+2])*fx;D[i+2]=t0+(b0-t0)*fy;
    D[i+3]=255}}
- ctx.putImageData(img,0,0,x0,y0,w,h)}
-function holeDraw(x,y,ramp,turn){const R=holeR(),eh=Math.max(5*DPR,R*.15),sp=H?H.spin:turn||0;gh.style.opacity=1;const octx=gplace(x,y,Math.max(R+2*DPR,eh*3.2)+2);octx.save();
+ ctx.putImageData(img,0,0,x0,y0,w,h);
+ // what slips over the edge of the middle is never written anywhere, so it is worked out: how fast it flows there, times how much of the edge is ink
+ const e=M.eh+1.5,f=1-e/R;let on=0;for(let k=0;k<64;k++){const x=Math.floor(cx+Math.cos(k*.0982)*e),y=Math.floor(cy+Math.sin(k*.0982)*e);if(x<0||y<0||x>=W||y>=Hh)continue;
+  const i=(y*W+x)*4,t=((y%bn)*bn+x%bn)*4;if(Math.abs(D[i]-bp[t])+Math.abs(D[i+1]-bp[t+1])+Math.abs(D[i+2]-bp[t+2])>30)on++}
+ return food+on/64*6.283*e*e*s*(.085*f*f+.9*DPR*f/e)}
+function holeDraw(x,y,ramp,turn,size){const R=H?H.R:size||holeR(),eh=Math.max(5*DPR,R*.15),sp=H?H.spin:turn||0;gh.style.opacity=1;const E=Math.max(R+2*DPR,eh*3.2)+2,octx=gplace(x,y,E,E>420?.6:1);octx.save();
  // reach: a faint dashed ring that spins
  octx.translate(gE,gE);octx.rotate(sp*.3);octx.setLineDash([6*DPR,7*DPR]);octx.lineWidth=1.5*DPR;octx.strokeStyle=S.hmode==='eat'?`rgba(255,140,90,${.5+.4*ramp})`:`rgba(150,130,230,${.4+.3*ramp})`;octx.beginPath();octx.arc(0,0,R,0,7);octx.stroke();octx.setLineDash([]);
  // glow + spinning accretion swirl

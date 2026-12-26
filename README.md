@@ -22,6 +22,7 @@ The app is tuned to stay smooth on slow phones, tablets and old PCs:
 - Menu thumbnails are cached and drawn a few per frame; the gallery shows small thumbnails instead of full-size pictures.
 - Settings has a graphics detail level. On "Auto" the app times a bit of drawing once and picks Low, Medium or High.
 - The hungry black hole runs on the graphics chip: the picture is uploaded once, then only the corners of its pieces move.
+- Both black holes grow while you hold on, by the amount of ink they swallow. Bare paper does not count, and the next one starts small again.
 - Blinking faces are drawn on a small canvas floating over the paper, one at a time, and only for the latest stamps.
 - The paper resolution is capped (2 paper pixels per screen pixel, about 3.5 million pixels for the whole screen).
 
