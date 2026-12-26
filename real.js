@@ -184,11 +184,23 @@ function flare(c,x,y,r,at,w,hgt,T,seed){
  c.restore()}
 
 /* ---------- rings: many thin bands of ice and dust instead of one ribbon ---------- */
-function ring(c,x,y,rx,ry,rot,front,w,col,saturn){
+function ring(c,x,y,rx,ry,rot,front,w,col){
  const n=level===0?14:Math.max(8,Math.min(46,Math.round(pix(c,w)*.7))),q=rgb(col),k=ry/rx;c.save();c.translate(x,y);c.rotate(rot);c.scale(1,k);c.lineCap='butt';
- for(let i=0;i<n;i++){const t=(i+.5)/n,R=rx-w*.62+w*1.24*t;let a=.35+.65*vn(t*17+3,rx/w*3.1,1.5),l=.62+.5*vn(t*23+9,2.5,.5);
-  if(saturn){a=t<.22?.18+t*.9:t<.66?.8+.2*vn(t*40,1,1):t<.715?.06:t<.93?.62+.2*vn(t*40,2,1):t<.945?.12:.5;l*=t<.22?.7:t<.66?1.12:.95}
+ for(let i=0;i<n;i++){const t=(i+.5)/n,R=rx-w*.62+w*1.24*t;const a=.35+.65*vn(t*17+3,rx/w*3.1,1.5),l=.62+.5*vn(t*23+9,2.5,.5);
   c.globalAlpha=Math.min(1,a);c.strokeStyle=`rgb(${Math.min(255,q[0]*l)|0},${Math.min(255,q[1]*l)|0},${Math.min(255,q[2]*l)|0})`;c.lineWidth=w*1.24/n*1.12;c.beginPath();c.arc(0,0,R,front?0:P,front?P:2*P);c.stroke()}
+ c.restore()}
+
+// Saturn's rings at their real distances: C (see-through), B (bright, nearly solid), Cassini gap, A with the Encke gap, and the thread of the F ring. k: how far they are tipped
+function saturn(c,x,y,r,rot,k,front){
+ const R0=1.2,R1=2.34,n=level===0?36:Math.max(24,Math.min(120,Math.round(pix(c,r)*1.1))),dR=(R1-R0)/n;c.save();c.translate(x,y);c.rotate(rot);c.scale(1,k);c.lineCap='butt';c.lineWidth=r*dR*1.4;
+ for(let i=0;i<n;i++){const R=R0+(i+.5)*dR,f=vn(R*46,1.5,.5),g=vn(R*17+5,2.5,.5);let a,l,q;
+  if(R<1.53){a=.1+.32*sm(1.2,1.53,R)*(.6+.8*f);l=.62+.2*g;q=[205,184,150]}
+  else if(R<1.95){const t=sm(1.53,1.72,R);a=.82+.17*t;l=.86+.2*t+.16*f+.12*(g-.5);q=[238,216,172]}
+  else if(R<2.03){a=.1+.12*f;l=.55;q=[190,172,146]}
+  else if(R<2.275){a=R>2.205&&R<2.22+dR*.5?.1:.74+.14*g;l=.84+.14*f;q=[224,205,168]}
+  else{a=R>2.31&&R<2.31+Math.max(dR,.014)?.3:0;l=.85;q=[224,210,184]}
+  if(a<=0)continue;l=Math.min(l,1.06);c.globalAlpha=a;const arc=(A,B,m)=>{c.strokeStyle=`rgb(${Math.min(255,q[0]*l*m)|0},${Math.min(255,q[1]*l*m)|0},${Math.min(255,q[2]*l*m)|0})`;c.beginPath();c.arc(0,0,r*R,A,B);c.stroke()};
+  if(front)arc(0,P,1);else{const w=Math.asin(1/R),A=2*P-.95-w,B=Math.min(2*P,2*P-.95+w);arc(P-.004,A,1);arc(A,B,.16);if(B<2*P)arc(B,2*P+.004,1)}} // the planet's shadow lies across the back
  c.restore()}
 
 /* clouds of glowing gas and dust: see-through wisps, thicker near the middle, or in a ring (hole > 0) */
@@ -202,7 +214,7 @@ function cloud(c,x,y,r,cols,seed,al,hole,sx,sy){
   x2.putImageData(img,0,0);h={cv,E:B,B};CACHE.set(key,h)}
  c.save();c.globalAlpha=al||1;c.translate(x,y);c.scale(sx||1,sy||1);put(c,h,0,0,r);c.restore()}
 
-window.SD_REAL={has,ready,load,body,star,flare,ring,cloud,W,
+window.SD_REAL={has,ready,load,body,star,flare,ring,saturn,cloud,W,
  // how dark the middle of a globe is: dark worlds get light face lines
  dark(id){const w=W[id];if(!w)return false;const q=w.col||w.sea||(w.cols&&w.cols[0]);if(!q)return false;const[r,g,b]=rgb(q);return r*.3+g*.59+b*.11<82},
  // how fast this device is at exactly this kind of work, in ms (best of a few tries)

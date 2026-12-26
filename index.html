@@ -112,7 +112,7 @@ h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;fo
 .sizers{display:grid;gap:2px}
 .sizer{display:flex;align-items:center;gap:10px;padding:0 4px}
 #fsizer.off{opacity:.35}
-#fsizer input{height:36px}
+#fsizer input,#spdr input{height:36px}
 /* two or three choices side by side */
 .seg{display:flex;gap:4px;padding:3px;background:var(--pan);border-radius:16px}
 .seg button{flex:1;background:none;border-radius:13px;min-height:42px;padding:0 8px;line-height:1.1}
@@ -268,7 +268,8 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
    <div class="seg rs" role="group" aria-label="Sound" data-g="sps"><button data-v="can"><svg viewBox="0 0 24 24"><path d="M4 10.500h8V20a1.500 1.500 0 01-1.500 1.500h-5A1.500 1.500 0 014 20zM6 7h4v3.500H6z"/><path d="M14 7.500h.01M17.500 5h.01M17.500 9.500h.01M21 3h.01M21 7.500h.01M21 12h.01" stroke-width="2.600"/></svg>Spray can</button><button data-v="rasp"><svg viewBox="0 0 24 24"><path d="M3 8c3 2.500 15 2.500 18 0"/><path d="M8 9.700V15a4 4 0 008 0V9.700z" fill="#ff6f91"/><path d="M12 11v4"/></svg>Raspberry</button><button data-v="off">Quiet</button></div>
   </div>
   <div class="sizers"><div class="sizer"><span id="szl">Size</span><input type="range" id="sz" min="0" max="1000" value="500" aria-label="Size"><div id="dot"><i></i></div></div>
-  <div class="sizer" id="fsizer" hidden><span>Face</span><input type="range" id="fsz" min="0" max="1000" value="667" aria-label="Face size"></div></div>
+  <div class="sizer" id="fsizer" hidden><span>Face</span><input type="range" id="fsz" min="0" max="1000" value="667" aria-label="Face size"></div>
+  <div class="sizer" id="spdr" hidden><span>Speed</span><input type="range" id="spd" min="0" max="1000" value="500" aria-label="Spray speed"></div></div>
  </div>
 </section>
 
@@ -426,7 +427,7 @@ const lset=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return fal
 const S={tool:'brush',color:'#3557d6',bg:lget('spacedoodles.bg')||'stars',size:14,ssize:50,hsize:60,csize:46,psize:26,hmode:lget('spacedoodles.hole')==='eat'?'eat':'swirl',fscale:1,seed:1+(Math.random()*2e9|0),cat:'planets',stamp:'earth',face:'auto',style:'cartoon',fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
 /* ---------- settings (tap the title) ----------
  null = automatic. Kept in one little JSON note on the device. */
-const O=Object.assign({vol:80,real:true,voice:true,robot:null,ha:true,hee:false,ho:true,gasp:false,pitch:35,crunch:true,photo:true,spo:'sun',spy:'cartoon',spf:'none',sps:'can',gfx:'auto',blink:null},(()=>{try{return JSON.parse(lget('spacedoodles.opts')||'{}')}catch(e){return{}}})());
+const O=Object.assign({vol:80,real:true,voice:true,robot:null,ha:true,hee:false,ho:true,gasp:false,pitch:35,crunch:true,photo:true,spo:'sun',spy:'cartoon',spf:'none',sps:'can',spv:500,gfx:'auto',blink:null},(()=>{try{return JSON.parse(lget('spacedoodles.opts')||'{}')}catch(e){return{}}})());
 /* how much this device can take: 0 low, 1 medium, 2 high. Measured once with a bit of real planet drawing (a new PC needs about 2 ms, an old tablet 10 or more) */
 const autoLevel=(()=>{let v=lget('spacedoodles.auto2');if(v===null||!/^[012]$/.test(v)){const ms=RL.bench(),mem=navigator.deviceMemory||4,cores=navigator.hardwareConcurrency||4;v=ms>GFX_SLOW||mem<=2||cores<=2?0:ms>GFX_MID||mem<4||cores<=4?1:2;lset('spacedoodles.auto2',v)}return+v})();
 const LV=()=>O.gfx==='auto'?autoLevel:+O.gfx,calm=matchMedia('(prefers-reduced-motion:reduce)').matches,blinkOn=()=>O.blink===null?!calm:O.blink;
@@ -889,26 +890,35 @@ function chompDraw(x,y,open,tilt){
 
 /* ---------- spray: worlds pour out along the stroke, each with its moons (spray.js says which and where) ----------
  They come out as the finger moves, and also while it holds still; each family looks for a free spot near the finger, so holding on
- fills the paper outwards. Drawing is spread over the frames (at most SPRAY_MS each), what is left when the finger lifts lands at once. */
+ fills the paper around it. Drawing is spread over the frames (at most SPRAY_MS each), what is left when the finger lifts lands at once. */
 // "a different face on each" leaves out the ones that could scare a small child
 const SPF=FACES.filter(([k,l])=>!/scary/.test(l)&&!/^(auto|none|zombie|skull)$/.test(k)).map(f=>f[0]);
 const SPS={can:'can',rasp:'rasp'}; // the brush's sounds in sounds.js: ..Start and ..Stop
 let Y=null;const SPRAY_MS=7,SPRAY_AVG=350,SPRAY_WAIT=.32; // SPRAY_WAIT: seconds from one family to the next while holding still. SPRAY_AVG: the raspberry follows the finger's average speed over this many ms
-function sprayStart(p){Y={x:p.x,y:p.y,lx:p.x,ly:p.y,due:1,gap:1,tl:performance.now(),h:[],put:[],todo:[]};const snd=SPS[O.sps];if(snd)SFX[snd+'Start']();sprayMove(0);sprayDraw(SPRAY_MS);Y.raf=requestAnimationFrame(sprayTick)}
+// the speed slider: 1 in the middle, a bit under half of that at the slow end, three times at the fast end
+const sprayK=()=>O.spv<500?Math.pow(5,O.spv/1000-.5):Math.pow(3,O.spv/500-1);
+function sprayStart(p){Y={x:p.x,y:p.y,lx:p.x,ly:p.y,due:1,gap:1,tl:performance.now(),h:[],put:[],todo:[],vx:0,vy:0,dir:0,still:9};const snd=SPS[O.sps];if(snd)SFX[snd+'Start']();sprayMove(0);sprayDraw(SPRAY_MS);Y.raf=requestAnimationFrame(sprayTick)}
 function sprayTick(now){if(!Y)return;const dt=Math.min(.05,Math.max(0,(now-Y.tl)/1000));Y.tl=now;const d=sprayMove(dt);
  Y.h.push([now,d/DPR]);while(Y.h[0][0]<now-SPRAY_AVG)Y.h.shift();if(O.sps==='rasp')SFX.rasp(Y.h.reduce((t,q)=>t+q[1],0)/SPRAY_AVG);sprayDraw(SPRAY_MS);Y.raf=requestAnimationFrame(sprayTick)}
 // what came due since the last frame, spaced out over the way the finger went. Returns how far that was
-function sprayMove(dt){const x0=Y.lx,y0=Y.ly,d=Math.hypot(Y.x-x0,Y.y-y0),sum=Y.due+d/Y.gap+(Y.todo.length>24?0:dt/SPRAY_WAIT);Y.lx=Y.x;Y.ly=Y.y;let k=Y.due,all=sum;
+function sprayMove(dt){const x0=Y.lx,y0=Y.ly,d=Math.hypot(Y.x-x0,Y.y-y0),K=sprayK(),busy=Y.todo.length>24,k1=busy?Math.min(1,K):K;
+ let add=d/Y.gap*k1+(busy?0:dt/SPRAY_WAIT*K);if(K<1)add=Math.min(add,dt/SPRAY_WAIT*K/(1-K)); // slow stays slow, however fast the finger goes
+ if(dt>0){const e=1-Math.exp(-dt/.07);Y.vx+=((Y.x-x0)/dt-Y.vx)*e;Y.vy+=((Y.y-y0)/dt-Y.vy)*e;if(Math.hypot(Y.vx,Y.vy)>40*DPR){Y.dir=Math.atan2(-Y.vy,-Y.vx);Y.still=0}else Y.still+=dt} // comet tails stream out behind the way the finger goes
+ const sum=Y.due+add;Y.lx=Y.x;Y.ly=Y.y;let k=Y.due,all=sum;
  while(all>=1){const f=all>k?Math.min(1,Math.max(0,(1-k)/(all-k))):1;k-=1;all-=1;const g=SD_SPRAY.next(O.spo,S.psize*DPR);sprayPut(g,x0+(Y.x-x0)*f,y0+(Y.y-y0)*f);
   const gap=Math.max(8*DPR,g.F*1.7);all*=Y.gap/gap;k*=Y.gap/gap;Y.gap=gap}
  Y.due=all;return d}
-// a free spot for a family, further and further from the finger; the least crowded one when everything is full
+// a free spot for a family, further and further from the finger, but not far away: only when things would really cover each other there does it look further out. The least crowded one when all is full
+const SPRAY_REACH=3.4,SPRAY_ROOM=.76; // furthest from the finger, in brush sizes · how much of its room a family really gets (1 = never touching)
 function sprayPut(g,x,y){const r=orect(),W=Math.min(paper.width,r.width*DPR),Hh=Math.min(paper.height,r.height*DPR),m=g.list[0].r;let best=null,room=-1e9;
- for(let i=0;i<48&&room<0;i++){const R=i?S.psize*DPR*(.5+i*.14):0,a=Math.random()*6.283,X=Math.min(W-m,Math.max(m,x+Math.cos(a)*R)),Q=Math.min(Hh-m,Math.max(m,y+Math.sin(a)*R));
-  let c=1e9;for(const q of Y.put)c=Math.min(c,(Math.hypot(q[0]-X,q[1]-Q)-(q[2]+g.F)*.88)/g.F);if(c>room){room=c;best=[X,Q,g.F]}}
- Y.put.push(best);if(Y.put.length>60)Y.put.shift();for(const b of g.list)Y.todo.push([b.id,best[0]+b.x,best[1]+b.y,b.r]);sprayLoad(3)}
-function sprayDraw(ms){const t0=performance.now();while(Y.todo.length){const[id,x,y,r]=Y.todo.shift(),q=r/(ST[id].k||1),X=Math.round(x),Q=Math.round(y);
-  grow(X,Q,drawStyled(ctx,id,X,Q,q,O.spf==='mix'?SPF[Math.random()*SPF.length|0]:O.spf,O.spy==='real'&&SD.ready(id,0,'real')?'real':'cartoon',S.color,{s:1,v:1+(Math.random()*2e9|0)}));dirty=true; // a map that is not there yet: cartoon meanwhile
+ for(let i=0;i<80&&room<(i<48?0:-.3);i++){const R=i?S.psize*DPR*(i<48?.3+(SPRAY_REACH-.3)*i/47:SPRAY_REACH+(i-47)*.12):0,a=Math.random()*6.283,X=Math.min(W-m,Math.max(m,x+Math.cos(a)*R)),Q=Math.min(Hh-m,Math.max(m,y+Math.sin(a)*R));
+  let c=1e9;for(const q of Y.put)c=Math.min(c,(Math.hypot(q[0]-X,q[1]-Q)-(q[2]+g.F)*SPRAY_ROOM)/g.F);if(c>room){room=c;best=[X,Q,g.F]}}
+ Y.put.push(best);if(Y.put.length>60)Y.put.shift();
+ // holding still: tails point away from the finger, as if it were the Sun
+ let t,ox=0,oy=0;if(g.tail){const dx=best[0]-x,dy=best[1]-y;t=Y.still<.35?Y.dir:Math.hypot(dx,dy)>2?Math.atan2(dy,dx):Math.random()*6.283;t+=(Math.random()-.5)*.4;ox=-Math.cos(t)*g.tail;oy=-Math.sin(t)*g.tail}
+ for(const b of g.list)Y.todo.push([b.id,best[0]+b.x+ox,best[1]+b.y+oy,b.r,t]);sprayLoad(3)}
+function sprayDraw(ms){const t0=performance.now();while(Y.todo.length){const[id,x,y,r,t]=Y.todo.shift(),q=r/(ST[id].k||1),X=Math.round(x),Q=Math.round(y);
+  grow(X,Q,drawStyled(ctx,id,X,Q,q,O.spf==='mix'?SPF[Math.random()*SPF.length|0]:O.spf,O.spy==='real'&&SD.ready(id,0,'real')?'real':'cartoon',S.color,{s:1,v:1+(Math.random()*2e9|0),t}));dirty=true; // a map that is not there yet: cartoon meanwhile
   if(performance.now()-t0>ms)break}}
 function sprayStop(){if(!Y)return;cancelAnimationFrame(Y.raf);sprayMove(0);sprayDraw(1e9);Y=null;SFX.canStop();SFX.raspStop()}
 // realistic worlds need their maps: the next few first, then (n = all) one after another in the background
@@ -956,7 +966,8 @@ tools.onclick=e=>{const b=e.target.closest('.tool');if(b)setTool(b.dataset.t)};
 colors.innerHTML=COLORS.map(c=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="Color ${c}" aria-pressed="false"></button>`).join('')+'<button class="sw pick" id="pickb" aria-label="Pick any color" title="Pick any color" aria-pressed="false"><b>+</b><i></i></button>';
 colors.onclick=e=>{const b=e.target.closest('.sw[data-c]');if(b)setColor(b.dataset.c);else if(e.target.closest('#pickb'))openPicker()};
 cats.innerHTML=CATS.map(([k,l])=>`<button class="cat" data-k="${k}" aria-label="${l}" title="${l}" aria-pressed="false"><canvas></canvas></button>`).join('');
-cats.onclick=e=>{const b=e.target.closest('.cat');if(!b)return;S.cat=b.dataset.k;press(cats,'k',S.cat);const first=Object.values(ST).find(s=>s.cat===S.cat);if(ST[S.stamp].cat!==S.cat&&first)S.stamp=first.id;rows();buildStamps();thumbsF();thumbsY();dot()};
+const inCat=(s,k)=>s.cat===k||s.also===k; // the biggest asteroids are in two groups
+cats.onclick=e=>{const b=e.target.closest('.cat');if(!b)return;S.cat=b.dataset.k;press(cats,'k',S.cat);const first=Object.values(ST).find(s=>inCat(s,S.cat));if(!inCat(ST[S.stamp],S.cat)&&first)S.stamp=first.id;rows();buildStamps();thumbsF();thumbsY();dot()};
 faces.innerHTML=FACES.map(([k,l])=>`<button class="fc" data-f="${k}" aria-label="${l}" title="${l}" aria-pressed="false"><canvas></canvas></button>`).join('');
 // the spray brush uses the same row: "stamp's own" goes, "a different face on each" comes
 faces.firstChild.insertAdjacentHTML('afterend',`<button class="fc" data-f="mix" aria-label="A different face on each" title="A different face on each" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><rect x="3.500" y="3.500" width="17" height="17" rx="4" fill="#fff" stroke="#1b1f3b" stroke-width="1.500"/><path d="M8 8h.01M16 8h.01M8 16h.01M16 16h.01M12 12h.01" stroke="#1b1f3b" stroke-width="3.200"/></svg></button>`);
@@ -965,7 +976,7 @@ stamps.onclick=e=>{const b=e.target.closest('.stp');if(!b)return;S.stamp=b.datas
 faces.onclick=e=>{const b=e.target.closest('.fc');if(!b)return;if(S.tool==='spray'){O.spf=b.dataset.f;saveOpts();press(faces,'f',O.spf);dot();return}S.face=b.dataset.f;press(faces,'f',S.face);rows();thumbsS();thumbsY();dot()};
 styles.onclick=e=>{const b=e.target.closest('.sty');if(!b)return;S.style=b.dataset.y;press(styles,'y',S.style);rows();thumbsS();thumbsF();dot()};
 function press(root,key,val){for(const b of root.children)if(b.dataset[key]!==undefined)b.setAttribute('aria-pressed',b.dataset[key]===val)}
-function buildStamps(){stamps.innerHTML=Object.values(ST).filter(s=>s.cat===S.cat).map(s=>`<button class="stp" data-s="${s.id}" aria-label="${s.label}" title="${s.label}" aria-pressed="${s.id===S.stamp}"><canvas></canvas></button>`).join('');stamps.scrollLeft=stamps.scrollTop=0;thumbsS();edge(stamps)}
+function buildStamps(){stamps.innerHTML=Object.values(ST).filter(s=>inCat(s,S.cat)).map(s=>`<button class="stp" data-s="${s.id}" aria-label="${s.label}" title="${s.label}" aria-pressed="${s.id===S.stamp}"><canvas></canvas></button>`).join('');stamps.scrollLeft=stamps.scrollTop=0;thumbsS();edge(stamps)}
 /* Thumbnails are the heaviest part of the menus. Each one is drawn once per look and kept (TC);
    rows that are hidden wait until they show, and the rest are drawn a few per frame, visible ones first. */
 const TC=new Map(),TQ=new Map();let tqRaf=0,thumbsOK=false;
@@ -1002,7 +1013,7 @@ const SZ={brush:[.35,160,.535],stamp:[4,150,1],hole:[18,150,1],chomp:[20,105,1],
 const toSize=(t,[lo,hi,k])=>lo*Math.pow(hi/lo,Math.pow(t/1000,k)),
  fromSize=(v,[lo,hi,k])=>Math.round(1000*Math.pow(Math.min(1,Math.max(0,Math.log(v/lo)/Math.log(hi/lo))),1/k));
 // silhouettes show the colours instead of faces; parts have no face to change
-function rows(){const st=S.tool==='stamp',sp=S.tool==='spray';document.body.classList.toggle('st',st);cats.parentNode.hidden=stamps.parentNode.hidden=$('stylem').hidden=!st;$('mods').hidden=!st&&!sp;colors.hidden=(st&&S.style!=='shadow')||sp;$('spm').hidden=!sp;const nof=S.style==='shadow'||ST[S.stamp].cat==='parts';$('facem').hidden=nof&&!sp;for(const b of faces.children)if(b.dataset.f==='auto'||b.dataset.f==='mix')b.hidden=(b.dataset.f==='mix')!==sp;press(faces,'f',sp?O.spf:S.face);
+function rows(){const st=S.tool==='stamp',sp=S.tool==='spray';document.body.classList.toggle('st',st);cats.parentNode.hidden=stamps.parentNode.hidden=$('stylem').hidden=!st;$('mods').hidden=!st&&!sp;colors.hidden=(st&&S.style!=='shadow')||sp;$('spm').hidden=$('spdr').hidden=!sp;const nof=S.style==='shadow'||ST[S.stamp].cat==='parts';$('facem').hidden=nof&&!sp;for(const b of faces.children)if(b.dataset.f==='auto'||b.dataset.f==='mix')b.hidden=(b.dataset.f==='mix')!==sp;press(faces,'f',sp?O.spf:S.face);
  $('fsizer').hidden=!st||nof;$('fsizer').classList.toggle('off',S.face==='none'||(S.face==='auto'&&!ST[S.stamp].dflt));$('hmode').hidden=S.tool!=='hole';
  // Realistic is only offered where there is a realistic version; other stamps show as cartoon meanwhile
  const rl=SD.canReal(S.stamp);for(const b of styles.children)if(b.dataset.y==='real')b.hidden=!rl;press(styles,'y',S.style==='real'&&!rl?'cartoon':S.style);edges()}
@@ -1013,6 +1024,7 @@ $('spm').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(g==='sps'){if(!Y){SFX.canStop();SFX.raspStop();const snd=SPS[O.sps];clearTimeout(spT);if(snd){SFX[snd+'Start']();spT=setTimeout(()=>{if(!Y)SFX[snd+'Stop']()},600)}}} // a taste of it
  else{if(g==='spo')SD_SPRAY.restart();else{sprayLoad(99);thumbsF()}} // "In order" starts again at the Sun
  saveOpts();sprayUI();dot()};sprayUI();
+$('spd').value=O.spv;$('spd').addEventListener('input',e=>{O.spv=+e.target.value;saveOpts()});
 function hmodeUI(){press($('hmode'),'m',S.hmode)}
 $('hmode').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.hmode=b.dataset.m;lset('spacedoodles.hole',S.hmode);hmodeUI()};hmodeUI();
 // face size: a quarter of normal, normal two thirds along, and at the end big enough to poke over the edge

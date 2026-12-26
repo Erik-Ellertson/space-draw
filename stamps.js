@@ -2,7 +2,7 @@
 (function(){
 const OUT='#1b1f3b',P=Math.PI;
 // [key, label, icon: stamp id, face, art style, colour for the silhouette style]
-const CATS=[['planets','Planets','saturn','none','cartoon'],['moons','Moons','moon','none','cartoon'],['stars','Stars','betelgeuse','none','cartoon'],['space','Space','galaxy','none','cartoon'],['animals','Animals','cat','none','shadow','#f4a340'],['balls','Balls','beachball','none','cartoon'],['monsters','Monsters','horned','fangs','cartoon'],['faces','Faces','face','happy','cartoon'],['parts','Parts: eyes, craters, rings…','p_googly','none','cartoon']];
+const CATS=[['planets','Planets','saturn','none','cartoon'],['moons','Moons','moon','none','cartoon'],['stars','Stars','betelgeuse','none','cartoon'],['comets','Comets','halebopp','none','cartoon'],['asteroids','Asteroids','eros','none','cartoon'],['space','Space','galaxy','none','cartoon'],['animals','Animals','cat','none','shadow','#f4a340'],['balls','Balls','beachball','none','cartoon'],['monsters','Monsters','horned','fangs','cartoon'],['faces','Faces','face','happy','cartoon'],['parts','Parts: eyes, craters, rings…','p_googly','none','cartoon']];
 const FACES=[['auto',"Stamp's own face"],['none','No face'],['happy','Happy'],['silly','Silly'],['sleepy','Sleepy'],['wow','Wow'],['cool','Cool'],['love','Love'],['kawaii','Cute'],['wink','Wink'],['stars','Star eyes'],['derp','Goofy'],['dizzy','Dizzy'],['cry','Crying'],['grumpy','Grumpy'],['angry','Angry'],['robotf','Robot face'],['clown','Clown nose'],['mustache','Mustache'],['fangs','Fangs'],['cyclops','One eye'],['threeeye','Three eyes'],['zigzag','Zigzag teeth'],['zombie','Zombie'],['skull','Skull'],['void','Hollow eyes (scary)'],['creepy','Creepy grin (scary)'],['demon','Demon (scary)']];
 const STYLES=[['cartoon','Cartoon'],['real','Realistic'],['flat','Flat'],['sticker','Sticker'],['outline','Coloring page'],['crayon','Crayon'],['pixel','Pixel'],['shadow','Silhouette (uses your color)']];
 
@@ -32,7 +32,7 @@ function dots(c,x,y,r,seed,col,n,s1,s2){const R=rng(seed);c.fillStyle=col;for(le
 function bands(c,x,y,r,cols,seed,wav){const R=rng(seed),n=cols.length,h=2*r/n;for(let i=0;i<n;i++){const y0=y-r+h*i;c.beginPath();c.moveTo(x-r*1.4,y0+h+1);c.lineTo(x-r*1.4,y0);for(let t=0;t<=12;t++)c.lineTo(x-r*1.4+2.8*r*t/12,y0+Math.sin(t*1.1+R()*1.5)*r*wav);c.lineTo(x+r*1.4,y0+h+1);c.closePath();c.fillStyle=cols[i];c.fill()}}
 function blob(c,x,y,s,seed,col){const R=rng(seed);c.fillStyle=col;for(let i=0;i<7;i++){c.beginPath();c.arc(x+(R()-.5)*s,y+(R()-.5)*s*.8,s*(.28+R()*.32),0,7);c.fill()}}
 function cracks(c,x,y,r,seed,col,n){const R=rng(seed);c.strokeStyle=col;c.lineWidth=r*.035;for(let i=0;i<n;i++){let px=x+(R()-.5)*2*r,py=y+(R()-.5)*2*r,a=R()*6.28;c.beginPath();c.moveTo(px,py);for(let k=0;k<6;k++){a+=(R()-.5)*1.2;px+=Math.cos(a)*r*.22;py+=Math.sin(a)*r*.22;c.lineTo(px,py)}c.stroke()}}
-function ring(c,x,y,r,rx,ry,rot,front,w,a,b){if(REAL){RL.ring(c,x,y,rx,ry,rot,front,w,a,CUR==='saturn');return}c.save();c.beginPath();c.ellipse(x,y,rx,ry,rot,front?0:P,front?P:2*P);c.lineCap='butt';c.strokeStyle=OUT;c.lineWidth=w+Math.max(3,r*.09);c.stroke();c.strokeStyle=a;c.lineWidth=w;c.stroke();if(b){c.strokeStyle=b;c.lineWidth=w*.22;c.stroke()}c.restore()}
+function ring(c,x,y,r,rx,ry,rot,front,w,a,b){if(REAL){RL.ring(c,x,y,rx,ry,rot,front,w,a);return}c.save();c.beginPath();c.ellipse(x,y,rx,ry,rot,front?0:P,front?P:2*P);c.lineCap='butt';c.strokeStyle=OUT;c.lineWidth=w+Math.max(3,r*.09);c.stroke();c.strokeStyle=a;c.lineWidth=w;c.stroke();if(b){c.strokeStyle=b;c.lineWidth=w*.22;c.stroke()}c.restore()}
 function starPath(c,x,y,R,r2,n){c.beginPath();for(let i=0;i<n*2;i++){const a=-P/2+i*P/n,d=i%2?r2:R;c.lineTo(x+Math.cos(a)*d,y+Math.sin(a)*d)}c.closePath()}
 function heart(c,x,y,s){c.beginPath();c.moveTo(x,y+s*.55);c.bezierCurveTo(x-s*1.1,y-s*.1,x-s*.55,y-s*.95,x,y-s*.35);c.bezierCurveTo(x+s*.55,y-s*.95,x+s*1.1,y-s*.1,x,y+s*.55);c.closePath()}
 function rrect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
@@ -134,6 +134,8 @@ function face(c,x,y,r,f,ink,v){
 const ST={};
 function def(id,label,cat,draw,o){ST[id]=Object.assign({id,label,cat,draw,th:.38,ox:0,oy:0},o||{})}
 const F=(x,y,r,k)=>({f:[x,y,r*(k||.9)]});
+// which way comet tails point: TA the angle, TU along the tail, TV across it. drawStamp aims before it draws a stamp with tail:true; faces stay upright
+const AIM0=-.55;let TA,TU,TV;function aim(a){TA=a;TU=[Math.cos(a),Math.sin(a)];TV=[-TU[1],TU[0]]}aim(AIM0);
 
 /* Bodies helpers */
 const PL=(id,l,d,o)=>def(id,l,'planets',d,o),MO=(id,l,d,o)=>def(id,l,'moons',d,o),SR=(id,l,d,o)=>def(id,l,'stars',d,Object.assign({th:.3},o));
@@ -159,6 +161,12 @@ function sun(c,x,y,r,T,seed,o){o=o||{};const k=TK[T];
   c.globalAlpha=1},true);
 }
 
+// rings so thin and dusty that you can look right through them: [rx, ry, width, colour, strength, from, to (angles, for a piece of a ring)]
+function faint(c,x,y,r,rot,front,L){c.save();c.translate(x,y);c.rotate(rot);c.lineCap='butt';for(const[rx,ry,w,col,a,f,t]of L){if(f!==undefined&&!front)continue;c.globalAlpha=a;
+  if(w>.1){const o=1+w/rx/2,i=1-w/rx/2;c.save();c.beginPath();c.rect(-r*3,front?0:-r*3,r*6,r*3);c.clip();c.beginPath();c.ellipse(0,0,r*rx*o,r*ry*o,0,0,7);c.closePath();c.moveTo(r*rx*i,0);c.ellipse(0,0,r*rx*i,r*ry*i,0,0,7);c.closePath();c.fillStyle=col;c.fill('evenodd');c.restore();continue} // a wide band
+  c.strokeStyle=col;c.lineWidth=r*w;c.beginPath();c.ellipse(0,0,r*rx,r*ry,0,f!==undefined?f:front?0:P,t!==undefined?t:front?P:2*P);c.stroke()}c.restore()}
+const JRING=[[1.5,.13,.17,'#d99a7c',.17],[1.75,.16,.035,'#e0a080',.48],[2.05,.19,.2,'#d99a7c',.07]],
+ NRING=[[1.42,.35,.13,'#c9bcd8',.1],[1.72,.43,.028,'#cfc2dc',.38],[2.05,.51,.028,'#cfc2dc',.42],[2.05,.51,.045,'#f0e6f4',.55,.12,.3],[2.05,.51,.045,'#f0e6f4',.55,.4,.52],[2.05,.51,.045,'#f0e6f4',.5,.6,.67]]; // Neptune's outer ring has a few brighter clumps
 /* Planets, dwarf planets and candidates, then exoplanets with nicknames: nearest to the Sun first */
 def('mercury','Mercury','planets',(c,x,y,r)=>{globe(c,x,y,r,'#aaa5a1',()=>craters(c,x,y,r,11,'#8b8682',9));return F(x,y,r)});
 def('venus','Venus','planets',(c,x,y,r)=>{globe(c,x,y,r,'#e9c46a',()=>{const R=rng(21);c.strokeStyle='rgba(255,240,190,.7)';c.lineWidth=r*.12;for(let i=0;i<6;i++){c.beginPath();c.arc(x+(R()-.5)*r,y+(R()-.5)*r*1.6,r*(.5+R()*.6),R()*3,R()*3+1.6);c.stroke()}});return F(x,y,r)});
@@ -168,14 +176,27 @@ PL('vesta','Vesta · giant asteroid, almost a dwarf planet',(c,x,y,r)=>{shape(c,
 def('ceres','Ceres · dwarf planet','planets',(c,x,y,r)=>{globe(c,x,y,r,'#8f8a84',()=>{craters(c,x,y,r,121,'#77726c',8);dots(c,x+r*.25,y+r*.1,r*.15,3,'#fff',4,.03,.03)});return F(x,y,r)});
 PL('pallas','Pallas · dwarf planet candidate',(c,x,y,r)=>{shape(c,lumpy(c,x,y,r,r*.92,411,.07),x,y,r,'#9b9893',()=>craters(c,x,y,r,412,'#7f7c78',14,.1));return F(x,y,r,.8)});
 ballP('hygiea','Hygiea · dwarf planet candidate','#6f6a66','#5a5652',421,6);
-def('jupiter','Jupiter','planets',(c,x,y,r)=>{globe(c,x,y,r,'#e2b07a',()=>{bands(c,x,y,r,['#f3dcb8','#c98a52','#f0d0a0','#b8733f','#f3dcb8','#d09460','#f0d0a0','#c07a45'],51,.045);c.beginPath();c.ellipse(x+r*.38,y+r*.4,r*.24,r*.14,0,0,7);c.fillStyle='#c8432f';c.fill();c.lineWidth=r*.04;c.strokeStyle='#8e2c1f';c.stroke()});return F(x,y,r)});
-def('saturn','Saturn','planets',(c,x,y,r)=>{const rot=-.2;ring(c,x,y,r,r*1.85,r*.52,rot,false,r*.3,'#ecd59c','#b8955a');
+def('jupiter','Jupiter','planets',(c,x,y,r)=>{faint(c,x,y,r,-.06,false,JRING);globe(c,x,y,r,'#e2b07a',()=>{bands(c,x,y,r,['#f3dcb8','#c98a52','#f0d0a0','#b8733f','#f3dcb8','#d09460','#f0d0a0','#c07a45'],51,.045);c.beginPath();c.ellipse(x+r*.38,y+r*.4,r*.24,r*.14,0,0,7);c.fillStyle='#c8432f';c.fill();c.lineWidth=r*.04;c.strokeStyle='#8e2c1f';c.stroke()});faint(c,x,y,r,-.06,true,JRING);return F(x,y,r)},{th:.28});
+/* Saturn's rings in their real proportions [parts of the planet's radius]: the see-through C ring, the wide bright B ring, the dark Cassini gap, the A ring with
+ the hair-thin Encke gap. SK: how far they are tipped towards us. The planet's shadow falls across the back, on the right */
+const SK=.27,SRING=[[1.24,1.53,'#a8905f',.5],[1.53,1.66,'#d6b577',1],[1.66,1.8,'#f0d9a2',1],[1.8,1.95,'#fff0c8',1],[1.95,2.03,'#3a3350',.75],[2.03,2.2,'#d9bd86',1],[2.2,2.225,'#3a3350',.75],[2.225,2.29,'#c9ab74',1]];
+function saturnRings(c,x,y,r,rot,front){
+ if(REAL){RL.saturn(c,x,y,r,rot,SK,front);return}
+ c.save();c.translate(x,y);c.rotate(rot);c.beginPath();c.rect(-r*3,front?0:-r*3,r*6,front?r*3:r*3+.3);c.clip();
+ const el=(R,k)=>c.ellipse(0,0,r*R,r*R*SK,0,0,7,k);
+ for(const[a,b,col,al]of SRING){c.globalAlpha=al;c.fillStyle=col;c.beginPath();el(b===2.29?b:b+.008);c.closePath();c.moveTo(r*a,0);el(a);c.closePath();c.fill('evenodd');}
+ if(!front&&!FLAT){c.globalAlpha=.55;c.fillStyle='#1b1730';c.beginPath();const P2=(R,q)=>c.lineTo(Math.cos(q)*r*R,Math.sin(q)*r*R*SK);for(let j=0;j<=14;j++){const R=1.24+j*.075;P2(R,-.95-Math.asin(1/R))}for(let j=14;j>=0;j--){const R=1.24+j*.075;P2(R,Math.min(0,-.95+Math.asin(1/R)))}c.closePath();c.fill()}
+ c.globalAlpha=1;c.strokeStyle=OUT;c.lineWidth=LW(r)*.8;for(const R of[1.24,2.29]){c.beginPath();el(R);c.stroke()}
+ c.restore()}
+def('saturn','Saturn','planets',(c,x,y,r)=>{const rot=-.2;saturnRings(c,x,y,r,rot,false);
  globe(c,x,y,r,'#e8c983',()=>bands(c,x,y,r,['#f2dca5','#dcb56e','#f2dca5','#cfa35c','#f2dca5','#dcb56e'],61,.03));
- return{f:[x,y-r*.14,r*.82],a:()=>ring(c,x,y,r,r*1.85,r*.52,rot,true,r*.3,'#ecd59c','#b8955a')}},{th:.25});
+ // the shadow of the rings on the planet, just under them
+ c.save();c.beginPath();c.arc(x,y,r*.985,0,7);c.clip();c.translate(x,y);c.rotate(rot);c.strokeStyle='rgba(40,24,30,.32)';c.lineWidth=r*.15;c.beginPath();c.ellipse(0,r*.1,r*1.95,r*1.95*SK,0,0,P);c.stroke();c.restore();
+ return{f:[x-r*.03,y-r*.2,r*.74],a:()=>saturnRings(c,x,y,r,rot,true)}},{th:.213});
 def('uranus','Uranus','planets',(c,x,y,r)=>{const rot=1.3;ring(c,x,y,r,r*1.6,r*.28,rot,false,r*.1,'#d4f3f6','#9fd4da');
  globe(c,x,y,r,'#86dbe3',()=>bands(c,x,y,r,['#9be4ea','#86dbe3','#7acfd8','#86dbe3','#9be4ea'],71,.02));
  ring(c,x,y,r,r*1.6,r*.28,rot,true,r*.1,'#d4f3f6','#9fd4da');return F(x,y,r)},{th:.3});
-def('neptune','Neptune','planets',(c,x,y,r)=>{globe(c,x,y,r,'#3a5fe0',()=>{bands(c,x,y,r,['#4b70f0','#3a5fe0','#3456d0','#4065e6','#2f4fc4','#3a5fe0'],81,.03);c.beginPath();c.ellipse(x-r*.4,y+r*.45,r*.22,r*.12,-.2,0,7);c.fillStyle='#22389a';c.fill();c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=r*.07;c.beginPath();c.moveTo(x+r*.1,y+r*.7);c.lineTo(x+r*.55,y+r*.62);c.stroke()});return F(x,y,r)});
+def('neptune','Neptune','planets',(c,x,y,r)=>{faint(c,x,y,r,.4,false,NRING);globe(c,x,y,r,'#3a5fe0',()=>{bands(c,x,y,r,['#4b70f0','#3a5fe0','#3456d0','#4065e6','#2f4fc4','#3a5fe0'],81,.03);c.beginPath();c.ellipse(x-r*.4,y+r*.45,r*.22,r*.12,-.2,0,7);c.fillStyle='#22389a';c.fill();c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=r*.07;c.beginPath();c.moveTo(x+r*.1,y+r*.7);c.lineTo(x+r*.55,y+r*.62);c.stroke()});faint(c,x,y,r,.4,true,NRING);return F(x,y,r)},{th:.24});
 ballP('orcus','Orcus · dwarf planet candidate (the "anti-Pluto")','#b9b8bd','#9e9da3',431,5,(c,x,y,r)=>{blob(c,x+r*.3,y-r*.3,r*.5,432,'rgba(200,225,255,.45)')});
 def('pluto','Pluto · dwarf planet','planets',(c,x,y,r)=>{globe(c,x,y,r,'#c9a27e',()=>{craters(c,x,y,r,91,'#b08a68',5);heart(c,x+r*.42,y+r*.52,r*.36);c.fillStyle='#f3dfc6';c.fill()});return{f:[x,y-r*.14,r*.76]}});
 ballP('salacia','Salacia · dwarf planet candidate','#6d5f58','#5a4d47',441,5);
@@ -309,9 +330,9 @@ SR('r136a1','R136a1 · the most massive star known',(c,x,y,r)=>{glow(c,x,y,r*.3,
 
 /* Space things */
 def('star','Star','space',(c,x,y,r)=>{starPath(c,x,y,r*1.1,r*.55,5);const g=c.createRadialGradient(x-r*.3,y-r*.4,r*.1,x,y,r*1.1);g.addColorStop(0,'#fff3a6');g.addColorStop(1,'#ffb703');c.fillStyle=g;c.fill();c.lineWidth=LW(r);c.strokeStyle=OUT;c.stroke();return{f:[x,y+r*.1,r*.5]}},{th:.42});
-def('comet','Comet','space',(c,x,y,r)=>{const px=.52,py=.85,E=[x+r*2.7,y-r*1.65];c.beginPath();c.moveTo(x+px*r*.8,y+py*r*.8);c.lineTo(E[0],E[1]);c.lineTo(x-px*r*.8,y-py*r*.8);c.closePath();const g=c.createLinearGradient(x,y,E[0],E[1]);g.addColorStop(0,'rgba(140,220,255,.95)');g.addColorStop(1,'rgba(140,220,255,0)');c.fillStyle=g;c.fill();
- c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=r*.08;for(const o of[-.35,.35]){c.beginPath();c.moveTo(x+px*r*o,y+py*r*o);c.lineTo(E[0]-r*.6+px*r*o*2,E[1]+r*.35+py*r*o*2);c.stroke()}
- globe(c,x,y,r*.8,'#c4ecff',()=>craters(c,x,y,r*.8,101,'#9fd6ef',4));return F(x,y,r,.72)},{th:.24,ox:-.2,oy:.16});
+def('comet','Comet','space',(c,x,y,r)=>{const[px,py]=TV,E=[x+TU[0]*r*3.05,y+TU[1]*r*3.05];c.beginPath();c.moveTo(x+px*r*.8,y+py*r*.8);c.lineTo(E[0],E[1]);c.lineTo(x-px*r*.8,y-py*r*.8);c.closePath();const g=c.createLinearGradient(x,y,E[0],E[1]);g.addColorStop(0,'rgba(140,220,255,.95)');g.addColorStop(1,'rgba(140,220,255,0)');c.fillStyle=g;c.fill();
+ c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=r*.08;for(const o of[-.35,.35]){c.beginPath();c.moveTo(x+px*r*o,y+py*r*o);c.lineTo(E[0]-TU[0]*r*.69+px*r*o*.9,E[1]-TU[1]*r*.69+py*r*o*.9);c.stroke()}
+ globe(c,x,y,r*.8,'#c4ecff',()=>craters(c,x,y,r*.8,101,'#9fd6ef',4));return F(x,y,r,.72)},{th:.24,ox:-.2,oy:.16,tail:true});
 def('rocket','Rocket','space',(c,x,y,r,f)=>{const q=r*.65,lw=Math.max(1.5,q*.06);c.lineWidth=lw;c.strokeStyle=OUT;
  tri(c,[x-q*.32,y+q],[x,y+q*1.8],[x+q*.32,y+q]);c.fillStyle='#ff8c1a';c.fill();c.stroke();
  tri(c,[x-q*.16,y+q],[x,y+q*1.45],[x+q*.16,y+q]);c.fillStyle='#ffd23f';c.fill();
@@ -336,6 +357,107 @@ def('satellite','Satellite','space',(c,x,y,r)=>{c.lineWidth=LW(r);c.strokeStyle=
  for(const s of[-1,1]){c.beginPath();c.rect(x+s*r*.6-(s<0?r*.85:0),y-r*.35,r*.85,r*.7);c.fillStyle='#3557d6';c.fill();c.stroke();c.save();c.clip();c.strokeStyle='rgba(255,255,255,.45)';c.lineWidth=r*.03;for(let i=1;i<4;i++){const xx=x+s*r*.6-(s<0?r*.85:0)+i*r*.85/4;c.beginPath();c.moveTo(xx,y-r*.35);c.lineTo(xx,y+r*.35);c.stroke()}c.restore()}
  c.beginPath();c.moveTo(x,y-r*.45);c.lineTo(x+r*.25,y-r*.85);c.stroke();c.beginPath();c.arc(x+r*.28,y-r*.9,r*.12,0,7);fillStroke(c,'#e8452c',r);
  rrect(c,x-r*.48,y-r*.48,r*.96,r*.96,r*.14);fillStroke(c,'#f4c542',r);return{f:[x,y,r*.42]}},{th:.3});
+
+/* ---------- comets and asteroids ----------
+ au: distance from the Sun [Earth = 1], for the order of the spray brush. Comets: at their closest to the Sun, which is also when their tails look like this.
+ Their realistic look (real.js) is registered right here, so each one has its colours in one place. */
+const realRock=(id,col,seed,o)=>{if(RL)RL.W[id]=Object.assign({t:'rock',col,cr:18,seed:seed*1.37+3},o)};
+// an outline from K(angle), 1 = on the ellipse rx, ry
+function form(c,x,y,rx,ry,seed,K,rot){const cs=Math.cos(rot||0),sn=Math.sin(rot||0),f=()=>{c.beginPath();for(let i=0;i<=64;i++){const a=i/32*P,k=K(a),X=Math.cos(a)*rx*k,Y=Math.sin(a)*ry*k;c.lineTo(x+X*cs-Y*sn,y+X*sn+Y*cs)}c.closePath()};f.g={rx,ry,k:K,seed,rot:rot||0};return f}
+const dip=(a,at,w)=>{const d=Math.atan2(Math.sin(a-at),Math.cos(a-at))/w;return Math.exp(-d*d)};
+const bump=s=>a=>.03*Math.sin(a*3+s)+.025*Math.sin(a*5+s*2.3);
+const KTOP=p=>a=>Math.pow(Math.pow(Math.abs(Math.cos(a)),p)+Math.pow(Math.abs(Math.sin(a)),p),-1/p)+bump(p)(a)*.5; // spinning top: a ridge round the middle
+const KBONE=(q,w)=>a=>1-q*(dip(a,P/2,w)+dip(a,-P/2,w))+bump(q*9)(a);   // two ends and a waist
+const KBANANA=a=>1-.3*dip(a,-P/2,.5)+bump(2)(a);                       // a saddle on one side
+/* One tail, streaming away from the head in the direction of aim(). len, w0, w1 (width at the head and at the end), bend: parts of r.
+ Ion tails are straight and thin, dust tails wide and curved. stri: the stripes that some big dust tails have */
+function tail(c,x,y,r,col,a,len,w0,w1,bend,seed,stri){
+ const q=[1,3,5].map(i=>parseInt(col.slice(i,i+2),16)).join(','),pt=(t,s)=>{const o=(w0+(w1-w0)*t)*s+bend*t*t;return[x+r*(TU[0]*len*t+TV[0]*o),y+r*(TU[1]*len*t+TV[1]*o)]},E=pt(1,0);
+ const grad=k=>{const g=c.createLinearGradient(x,y,E[0],E[1]);g.addColorStop(0,`rgba(${q},${k})`);g.addColorStop(.5,`rgba(${q},${k*.8})`);g.addColorStop(1,`rgba(${q},0)`);return g};
+ c.save();c.beginPath();for(let i=0;i<=12;i++)c.lineTo(...pt(i/12,-1));for(let i=12;i>=0;i--)c.lineTo(...pt(i/12,1));c.closePath();c.fillStyle=grad(REAL?a*.45:a);c.fill();
+ const R=rng(seed+77);
+ if(REAL){ // many soft threads
+  const n=Math.max(12,Math.round(16+w1*16));c.strokeStyle=grad(a*.36);
+  for(let i=0;i<n;i++){const s=(R()+R())-1,e=.55+R()*.45,wv=(R()-.5)*.12,ph=R()*6;c.lineWidth=r*(w0+w1)*(.05+R()*.16);c.beginPath();for(let k=0;k<=9;k++){const t=k/9*e;c.lineTo(...pt(t,s+wv*Math.sin(t*7+ph)))}c.stroke()}
+ }else{c.strokeStyle='rgba(255,255,255,.5)';c.lineWidth=r*.05;for(const s of w1>.35?[-.55,0,.5]:[0]){c.beginPath();for(let k=1;k<=8;k++)c.lineTo(...pt(k/8*(.62+.12*s),s));c.stroke()}}
+ if(stri){c.lineWidth=r*(REAL?.05:.07);for(let i=0;i<7;i++){const t=.28+i*.085;c.strokeStyle=`rgba(${REAL?q:'255,255,255'},${(REAL?.5:.6)*a*(1.05-t)})`;c.beginPath();c.moveTo(...pt(t,-.75));c.lineTo(...pt(t+.1,.95));c.stroke()}}
+ c.restore()}
+const hexs=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(',');
+const NA='#ffa52e',ION='#4f9dff',C2='#6dffa8';
+/* o.n: the icy, dusty lump in the middle [colour, darker] · o.k: the glow around it (coma) [colour, size, strength]
+ o.dust [colour, strength, width, bend, stripes] · o.ion [colour, strength, width] · o.na: strength of the sodium tail · o.anti: a spike of dust that seems to point at the Sun
+ o.sh: 'duck', 'bone' for the ones spacecraft have seen · o.extra: drawn between the tails and the lump */
+function comet(id,label,au,o){
+ const seed=Object.keys(ST).length*13+5,[n,dk]=o.n;realRock(id,n,seed,{cr:14,big:.2,pale:o.pale});
+ def(id,label,'comets',(c,x,y,r)=>{const kq=hexs(o.k[0]);
+  if(o.dust)tail(c,x,y,r,o.dust[0],o.dust[1],2.35,.5,o.dust[2]*1.15,o.dust[3],seed,o.dust[4]);
+  if(o.na)tail(c,x,y,r,NA,o.na,2.9,.24,.17,.2,seed+1);
+  if(o.ion)tail(c,x,y,r,o.ion[0],o.ion[1],3,.36,o.ion[2]*1.25,-.12,seed+2);
+  if(o.anti){const g=c.createLinearGradient(x,y,x-TU[0]*r*1.9,y-TU[1]*r*1.9);g.addColorStop(0,`rgba(${hexs(o.anti)},.95)`);g.addColorStop(1,`rgba(${hexs(o.anti)},0)`);c.fillStyle=g;tri(c,[x+TV[0]*r*.3,y+TV[1]*r*.3],[x-TV[0]*r*.3,y-TV[1]*r*.3],[x-TU[0]*r*1.9,y-TU[1]*r*1.9]);c.fill()}
+  {const R=r*(.35+o.k[1]*.62),g=c.createRadialGradient(x,y,r*.3,x,y,R);g.addColorStop(0,`rgba(${kq},${o.k[2]})`);g.addColorStop(.4,`rgba(${kq},${o.k[2]*.5})`);g.addColorStop(1,`rgba(${kq},0)`);c.fillStyle=g;c.beginPath();c.arc(x,y,R,0,7);c.fill()}
+  if(o.extra)o.extra(c,x,y,r);
+  const q=r*.64,cr=(X,Y,R,s,m)=>()=>craters(c,X,Y,R,s,dk,m||5,.14);let f=[x,y,q*.88];
+  if(o.sh==='duck'){shape(c,lumpy(c,x+q*.5,y+q*.42,q*.82,q*.62,seed,.12),x+q*.5,y+q*.42,q*.75,n,cr(x+q*.5,y+q*.42,q*.7,seed));shape(c,lumpy(c,x-q*.35,y-q*.25,q*.72,q*.66,seed+1,.1),x-q*.35,y-q*.25,q*.7,n,cr(x-q*.35,y-q*.25,q*.65,seed+1));f=[x-q*.35,y-q*.25,q*.6]}
+  else if(o.sh==='bone'){shape(c,form(c,x,y,q*1.3,q*.74,seed,KBONE(.2,.5),.45),x,y,q,n,cr(x,y,q,seed,6));f=[x-q*.12,y-q*.04,q*.6]}
+  else shape(c,lumpy(c,x,y,q,q*.93,seed,.07),x,y,q,n,cr(x,y,q,seed));
+  const g=c.createRadialGradient(x,y,q*.3,x,y,q*1.6);g.addColorStop(0,`rgba(${kq},0)`);g.addColorStop(.5,`rgba(${kq},${o.sh?.16:.3})`);g.addColorStop(1,`rgba(${kq},0)`);c.fillStyle=g;c.beginPath();c.arc(x,y,q*1.6,0,7);c.fill(); // the glow in front of it
+  return{f}},{th:.24,ox:-.2,oy:.16,au,tail:true})}
+const ICE=['#cfe0ea','#a9c0cf'],DUSTY=['#d8c4a0','#b59f7c'],COAL=['#8d8078','#6f645d'],GREENY=['#bfe6cf','#93c4a8'];
+comet('ikeyaseki','Comet Ikeya-Seki (1965) · grazed the Sun so closely that its metal boiled',.0078,{n:['#e8b878','#c08c50'],k:['#ffd060',1.6,.9],dust:['#ffd98c',.8,.42,.45],na:.95});
+comet('g3atlas','Comet ATLAS G3 (2025) · glowed orange with sodium, then fell apart',.094,{n:['#dca070','#b0764c'],k:['#ffb04a',1.6,.85],dust:['#ffc888',.85,.55,.75,1],na:.9});
+comet('mcnaught','Comet McNaught (2007) · a giant striped fan of golden dust',.171,{n:DUSTY,k:['#ffe9b8',1.6,.9],dust:['#ffdf9e',.9,.8,.75,1],na:.4});
+comet('westcomet','Comet West (1976) · white striped dust and a blue gas tail',.197,{n:['#d9d6cf','#b3afa6'],k:['#fff6e2',1.6,.9],dust:['#fff4e0',.9,.72,.7,1],ion:[ION,.8,.18]});
+comet('hyakutake','Comet Hyakutake (1996) · blue-green, with the longest tail ever measured',.23,{n:GREENY,k:['#6ff5cf',1.8,.9],dust:['#e8f0e4',.35,.3,.4],ion:['#58b4ff',.95,.26]});
+comet('neowise','Comet NEOWISE (2020) · golden dust, blue gas and a sodium tail',.295,{n:DUSTY,k:['#ffe2a6',1.5,.9],dust:['#ffd992',.9,.62,.75,1],na:.65,ion:[ION,.8,.2]});
+comet('encke','Comet Encke · comes back every 3 years, mostly gas',.336,{n:['#9fae9f','#7c8c7e'],k:['#8affb4',1.8,.75],ion:['#7ab8ff',.5,.18]});
+comet('tsuchinshan','Comet Tsuchinshan-ATLAS (2024) · lots of dust, and a spike pointing at the Sun',.391,{n:DUSTY,k:['#fff0cc',1.5,.9],dust:['#ffeac0',.95,.5,.4],na:.4,anti:'#fff0cc'});
+comet('swan','Comet SWAN R2 (2025) · green head, blue tail',.504,{n:GREENY,k:[C2,1.7,.85],dust:['#f4ecd0',.45,.35,.5],ion:[ION,.8,.18]});
+comet('lemmon','Comet Lemmon (2025) · lime-green head and a kinked gas tail',.53,{n:GREENY,k:['#9dff8a',1.8,.9],dust:['#fff0cf',.4,.35,.5],ion:[ION,.9,.24]});
+comet('donati','Comet Donati (1858) · a curved tail like a feather',.578,{n:DUSTY,k:['#fff0c0',1.5,.9],dust:['#ffeeb8',.9,.45,1.05],ion:['#8fc0ff',.45,.1]});
+comet('halley',"Halley's Comet · visits every 76 years, next in 2061",.586,{n:COAL,sh:'bone',k:['#c8f0e0',1.6,.85],dust:['#f6d8a8',.8,.5,.65],ion:[ION,.9,.2]});
+comet('ponsbrooks','Comet Pons-Brooks · the green "devil comet" with horns',.781,{n:GREENY,k:[C2,1.6,.9],dust:['#f2ecd4',.35,.3,.45],ion:[ION,.8,.2],extra(c,x,y,r){for(const s of[-1,1]){const a=TA+P+s*.62,g=c.createLinearGradient(x+Math.cos(a)*r*.5,y+Math.sin(a)*r*.5,x+Math.cos(a)*r*1.6,y+Math.sin(a)*r*1.6);g.addColorStop(0,'rgba(109,255,168,.95)');g.addColorStop(1,'rgba(109,255,168,.05)');c.fillStyle=g;c.beginPath();c.moveTo(x+Math.cos(a-.42)*r*.5,y+Math.sin(a-.42)*r*.5);c.quadraticCurveTo(x+Math.cos(a-.1*s)*r*1.2,y+Math.sin(a-.1*s)*r*1.2,x+Math.cos(a-s*.2)*r*1.65,y+Math.sin(a-s*.2)*r*1.65);c.quadraticCurveTo(x+Math.cos(a+.1*s)*r*1.1,y+Math.sin(a+.1*s)*r*1.1,x+Math.cos(a+.42)*r*.5,y+Math.sin(a+.42)*r*.5);c.closePath();c.fill()}}});
+comet('halebopp','Comet Hale-Bopp (1997) · a white tail and a blue tail',.914,{n:ICE,k:['#fff8e6',1.7,.95],dust:['#fff3dc',.95,.62,.95],na:.3,ion:['#3f8bff',.95,.24]});
+comet('giacobini','Comet Giacobini-Zinner · low on carbon, so it hardly glows green',1.01,{n:['#c4ad8e','#9f8a6e'],k:['#ffe8c0',1.5,.8],dust:['#ffdcaa',.75,.4,.5],ion:['#8fc0ff',.4,.14]});
+comet('wirtanen','Comet Wirtanen · a big green ball with hardly any tail',1.055,{n:GREENY,k:[C2,2.3,.85],ion:['#8fd0ff',.28,.16]});
+comet('hartley','Comet Hartley 2 · a peanut that spits dry ice',1.06,{n:['#b5aa9c','#918678'],sh:'bone',k:['#9dffc4',1.8,.75],dust:['#e6f2ee',.45,.3,.4]});
+comet('cg67p','Comet 67P · the "rubber duck" where Rosetta and Philae landed',1.243,{n:['#7d7067','#5e534c'],sh:'duck',k:['#f2dfc4',1.6,.65],dust:['#e8c8a0',.7,.42,.5],ion:['#8fc0ff',.3,.12]});
+comet('lovejoy','Comet Lovejoy (2015) · bright green, and full of alcohol',1.29,{n:GREENY,k:['#5dffa0',2,.95],ion:['#5aa8ff',.9,.26]});
+comet('atlas3i','Comet 3I/ATLAS · a visitor from another star, full of dry ice',1.356,{n:['#a8b8b4','#84958f'],k:['#7ff0e0',1.7,.85],dust:['#e6d0c0',.4,.3,.35],ion:['#66c4ff',.7,.2],anti:'#d8f4ee'});
+comet('tempel','Comet Tempel 1 · a space probe crashed into it on purpose',1.54,{n:COAL,k:['#ffeccc',1.6,.7],dust:['#f4dcb4',.7,.42,.5]});
+comet('wild','Comet Wild 2 · a probe brought its dust back to Earth',1.6,{n:['#9a8f86','#6a605a'],k:['#f6f0dc',1.5,.7],dust:['#f6e6c8',.7,.4,.45],ion:['#8fc0ff',.3,.12]});
+comet('borisov','Comet Borisov · the first comet seen from another star',2.007,{n:['#b89c8c','#94796a'],k:['#ffd9c0',1.5,.8],dust:['#f2b894',.8,.42,.45],ion:['#5f9cff',.45,.14]});
+comet('holmes','Comet Holmes · blew up into a yellow bubble bigger than the Sun',2.053,{n:DUSTY,k:['#ffe07a',2.5,.85],extra(c,x,y,r){const g=c.createRadialGradient(x,y,r*1.05,x,y,r*1.95);g.addColorStop(0,'rgba(255,224,122,0)');g.addColorStop(.7,'rgba(255,232,150,.6)');g.addColorStop(1,'rgba(255,224,122,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,r*1.95,0,7);c.fill()}});
+comet('panstarrs','Comet PanSTARRS R2 (2018) · the really blue one, full of frozen carbon monoxide',2.6,{n:['#a9c8f0','#7fa4d6'],k:['#58a0ff',1.7,.95],ion:['#2f7bff',1,.42]});
+comet('sl9','Comet Shoemaker-Levy 9 · a string of pearls that crashed into Jupiter',5.2,{n:DUSTY,k:['#ffeccc',1.4,.8],dust:['#f6e2c0',.45,.3,.1],extra(c,x,y,r){for(let i=4;i>0;i--)for(const s of[-1,1]){const q=r*(.36-i*.045),X=x+s*TV[0]*r*(.55+i*.42),Y=y+s*TV[1]*r*(.55+i*.42);tail(c,X,Y,q*1.5,'#f6e2c0',.6,2.3,.4,.3,.1,i+9);glow(c,X,Y,q*.4,q*1.7,'255,236,204',.7);globe(c,X,Y,q,'#d8c4a0')}}});
+comet('sw29','Comet Schwassmann-Wachmann 1 · ice volcanoes blow spirals of gas',5.77,{n:['#b49a8e','#8f766b'],k:['#dfe8ff',1.7,.75],extra(c,x,y,r){for(let k=0;k<2;k++)for(let t=0;t<1;t+=.02){const a=k*P+t*4.4,d=r*(.5+t*1.25);c.fillStyle=`rgba(190,214,255,${.3*(1-t)})`;c.beginPath();c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,r*(.2-.08*t),0,7);c.fill()}}});
+comet('bernardinelli','Comet Bernardinelli-Bernstein · the biggest comet we know, 130 km wide',10.95,{n:['#8c7468','#6c574d'],k:['#a8ccff',1.7,.7],ion:['#6fa8ff',.4,.24],dust:['#f0d8c0',.35,.35,.3]});
+
+/* Asteroids. Dark grey, blackish: carbon-rich (C, B) · tan, golden: stony (S) · grey with a shine: metal-rich (M) · nearly white: E · dark red: far out, covered in tar-like stuff (D and beyond) */
+function asteroid(id,label,au,col,dk,draw,real,o){const seed=Object.keys(ST).length*17+9;realRock(id,col,seed,real);
+ def(id,label,'asteroids',(c,x,y,r)=>draw(c,x,y,r,(path,X,Y,q,n,big,more)=>shape(c,path,X,Y,REAL?q:Math.max(q,path.g.rx*.85),col,()=>{const m=n===undefined?6:n;craters(c,X,Y,q,seed,dk,m,big);if(path.g.rx>q*1.2)for(const s of[-1,1])craters(c,X+s*q*.75,Y,q*.6,seed+s+3,dk,Math.ceil(m/2),big);if(more)more()}),seed),Object.assign({au},o))}
+const TWO={th:.27};
+asteroid('phaethon','Phaethon · blue asteroid with a sodium tail, makes the Geminid shooting stars',.14,'#6d86a8','#53698a',(c,x,y,r,b,s)=>{tail(c,x,y,r,NA,.85,2.6,.42,.3,.1,s);glow(c,x,y,r*.5,r*1.3,hexs(NA),.45);b(form(c,x,y,r*.84,r*.76,s,KTOP(1.6)),x,y,r*.8);return F(x,y,r,.62)},{cr:16},{th:.24,ox:-.2,oy:.16,tail:true});
+asteroid('oumuamua','ʻOumuamua · long, red and from another star',.255,'#9a5a44','#7c4533',(c,x,y,r,b,s)=>{b(form(c,x,y,r*1.65,r*.46,s,a=>1+bump(4)(a),-.35),x,y,r*.6,4);return F(x,y,r,.42)},{cr:10,big:.14},TWO);
+asteroid('apophis','Apophis · flies very close past Earth in 2029 (it will miss)',.92,'#b59a7c','#947b60',(c,x,y,r,b,s)=>{b(form(c,x,y,r*1.3,r*.78,s,KBONE(.12,.5),-.25),x,y,r);return F(x-r*.1,y,r,.66)},{cr:16});
+asteroid('bennu','Bennu · dark blue-grey pile of rocks; a probe brought a scoop home',1.126,'#50565f','#3e434b',(c,x,y,r,b,s)=>{b(form(c,x,y,r*1.04,r*.96,s,KTOP(1.45)),x,y,r,3,.08,()=>{dots(c,x,y,r,s,'#6d747e',16,.03,.05);dots(c,x,y,r,s+4,'#3a3f47',12,.03,.05)});return{f:[x,y,r*.78],ink:'#fff'}},{cr:44,big:.1});
+asteroid('ryugu','Ryugu · black spinning top; Hayabusa2 brought back crumbs',1.19,'#4b4541','#393431',(c,x,y,r,b,s)=>{b(form(c,x,y,r*1.08,r*.94,s,KTOP(1.3)),x,y,r,4,.1,()=>{dots(c,x,y,r,s,'#68605a',14,.03,.05);c.beginPath();c.ellipse(x+r*.1,y+r*.72,r*.2,r*.11,.2,0,7);c.fillStyle='#6d655f';c.fill()});return{f:[x,y,r*.76],ink:'#fff'}},{cr:40,big:.12});
+asteroid('itokawa','Itokawa · looks like a sea otter; the first asteroid we took dust from',1.324,'#b3a08a','#917f6b',(c,x,y,r,b,s)=>{b(lumpy(c,x+r*.42,y+r*.12,r*1,r*.68,s,.09),x+r*.42,y+r*.12,r*.85,3,.07,()=>dots(c,x+r*.5,y+r*.2,r*.8,s,'#cdbca6',14,.03,.05));b(lumpy(c,x-r*.72,y-r*.18,r*.6,r*.52,s+1,.08),x-r*.72,y-r*.18,r*.56,3,.07);return F(x+r*.42,y+r*.12,r,.6)},{cr:40,big:.1},TWO);
+asteroid('eros','Eros · butterscotch-coloured banana; the first asteroid we landed on',1.458,'#cb9c62','#a87d48',(c,x,y,r,b,s)=>{b(form(c,x,y,r*1.5,r*.8,s,KBANANA,-.15),x,y,r,6);return F(x,y+r*.12,r,.6)},{cr:30,big:.3},TWO);
+asteroid('didymos','Didymos and Dimorphos · NASA hit the little one to push it',1.643,'#ab967e','#8b7861',(c,x,y,r,b,s)=>{b(form(c,x-r*.2,y+r*.1,r*.92,r*.8,s,KTOP(1.4)),x-r*.2,y+r*.1,r*.88,4,.09,()=>dots(c,x-r*.2,y+r*.1,r*.8,s,'#c4b29a',10,.03,.04));b(lumpy(c,x+r*1.1,y-r*.72,r*.27,r*.23,s+1,.07),x+r*1.1,y-r*.72,r*.25,2);return F(x-r*.2,y+r*.1,r,.66)},{cr:26,big:.12},TWO);
+asteroid('dinkinesh','Dinkinesh and Selam · its little moon is two balls stuck together',2.19,'#b69c7c','#947c5f',(c,x,y,r,b,s)=>{b(form(c,x-r*.25,y+r*.1,r*.9,r*.8,s,KTOP(1.45)),x-r*.25,y+r*.1,r*.86,5);b(lumpy(c,x+r*1.32,y-r*.66,r*.25,r*.24,s+2,.05),x+r*1.32,y-r*.66,r*.24,1);b(lumpy(c,x+r*.98,y-r*.4,r*.26,r*.25,s+1,.05),x+r*.98,y-r*.4,r*.25,1);return F(x-r*.25,y+r*.1,r,.66)},{cr:20},TWO);
+asteroid('gaspra','Gaspra · the first asteroid a spacecraft flew past',2.21,'#ab9a84','#8a7a66',(c,x,y,r,b,s)=>{b(lumpy(c,x,y,r*1.28,r*.82,s,.2),x,y,r,9,.09);return F(x,y,r,.68)},{cr:44,big:.14});
+asteroid('steins','Steins · pale diamond in the sky',2.364,'#dcd6c8','#b9b2a2',(c,x,y,r,b,s)=>{b(form(c,x,y,r*1.08,r*.98,s,a=>KTOP(1.2)(a)*(.98+.04*Math.sin(a))),x,y,r,5,.09,()=>{c.beginPath();c.ellipse(x+r*.05,y-r*.72,r*.32,r*.15,0,0,7);c.fillStyle='#b9b2a2';c.fill()});return F(x,y+r*.05,r,.68)},{cr:20});
+asteroid('donaldjohanson','Donaldjohanson · peanut made of dark clay, named after the finder of Lucy',2.383,'#6f655c','#574e47',(c,x,y,r,b,s)=>{b(form(c,x,y,r*1.5,r*.76,s,KBONE(.3,.42),-.3),x,y,r,6);return{f:[x-r*.62,y+r*.2,r*.52],ink:'#fff'}},{cr:26},TWO);
+asteroid('lutetia','Lutetia · heavy, grey and full of grooves',2.435,'#9a958d','#7b766f',(c,x,y,r,b,s)=>{b(lumpy(c,x,y,r*1.12,r*.9,s,.13),x,y,r,8,.16,()=>{c.strokeStyle='#7b766f';c.lineWidth=r*.035;for(let i=0;i<5;i++){c.beginPath();c.moveTo(x-r*.9,y-r*.45+i*r*.1);c.quadraticCurveTo(x-r*.4,y-r*.62+i*r*.1,x+r*.1,y-r*.9+i*r*.1);c.stroke()}});return F(x,y,r,.72)},{cr:34,big:.34,groove:.5});
+asteroid('toutatis','Toutatis · a tumbling ginger root',2.54,'#b38d68','#91704f',(c,x,y,r,b,s)=>{b(lumpy(c,x+r*.35,y+r*.25,r*.95,r*.68,s,.1),x+r*.35,y+r*.25,r*.82,5);b(lumpy(c,x-r*.72,y-r*.42,r*.52,r*.46,s+1,.1),x-r*.72,y-r*.42,r*.5,3);return F(x+r*.35,y+r*.25,r,.6)},{cr:20},TWO);
+asteroid('mathilde','Mathilde · blacker than coal, with giant craters',2.648,'#494541','#33302d',(c,x,y,r,b,s)=>{b(lumpy(c,x,y,r*1.05,r*.92,s,.14),x,y,r,6,.34);return{f:[x,y,r*.76],ink:'#fff'}},{cr:16,big:.6});
+asteroid('kleopatra','Kleopatra · giant metal dog bone with two moons',2.794,'#b3aca3','#8f8880',(c,x,y,r,b,s)=>{b(form(c,x,y,r*1.5,r*.72,s,KBONE(.42,.55),-.2),x,y,r,3,.1,()=>dots(c,x,y,r*1.4,s,'rgba(255,255,255,.65)',9,.02,.03));for(const[X,Y,q]of[[.75,-.98,.13],[-.55,.95,.12]])b(lumpy(c,x+X*r,y+Y*r,r*q,r*q,s+1,.04),x+X*r,y+Y*r,r*q,1);return F(x-r*.88,y+r*.18,r,.46)},{cr:14,v:.3},TWO);
+asteroid('ida','Ida and Dactyl · the first asteroid found with its own moon',2.862,'#ae967a','#8c765c',(c,x,y,r,b,s)=>{b(form(c,x-r*.1,y+r*.1,r*1.5,r*.68,s,a=>KBANANA(a)*.98,-.2),x-r*.1,y+r*.1,r,9,.12);b(lumpy(c,x+r*1.35,y-r*1,r*.15,r*.13,s+1,.05),x+r*1.35,y-r*1,r*.14,1);return F(x-r*.1,y+r*.2,r,.52)},{cr:44},TWO);
+asteroid('psyche','Psyche · metal-rich asteroid; a spacecraft is on its way',2.924,'#a8917c','#87725f',(c,x,y,r,b,s)=>{b(lumpy(c,x,y,r*1.12,r*.9,s,.08),x,y,r,5,.2,()=>{blob(c,x+r*.5,y-r*.45,r*.3,s,'rgba(232,222,208,.75)');blob(c,x-r*.6,y+r*.5,r*.26,s+2,'rgba(232,222,208,.6)');dots(c,x,y,r,s,'rgba(255,255,255,.8)',10,.015,.025)});return F(x,y,r,.74)},{cr:18,big:.4,pale:'#d8cbb8'});
+asteroid('hektor','Hektor · dark red double Trojan that shares the path of Jupiter',5.25,'#7d4f3b','#623c2c',(c,x,y,r,b,s)=>{b(lumpy(c,x+r*.72,y-r*.2,r*.72,r*.55,s+1,.08),x+r*.72,y-r*.2,r*.64,4);b(lumpy(c,x-r*.5,y+r*.15,r*.9,r*.66,s,.08),x-r*.5,y+r*.15,r*.78,5);b(lumpy(c,x+r*.2,y-r*1.1,r*.12,r*.11,s+2,.04),x+r*.2,y-r*1.1,r*.12,1);return F(x-r*.5,y+r*.15,r,.58)},{cr:18},TWO);
+asteroid('chariklo','Chariklo · tiny world with its own two rings',15.8,'#7f7a75','#64605c',(c,x,y,r,b,s)=>{const q=r*.86,R=f=>{ring(c,x,y,q,r*1.62,r*.42,-.25,f,r*.07,'#e6eef4');ring(c,x,y,q,r*1.85,r*.49,-.25,f,r*.03,'#c8d4de')};R(false);b(lumpy(c,x,y,q*1.06,q*.92,s,.06),x,y,q,6);return{f:[x,y-r*.1,r*.62],a:()=>R(true)}},{cr:20},{th:.25});
+asteroid('arrokoth','Arrokoth · red snowman, the farthest thing a spacecraft has visited',44.6,'#a8503a','#8a3e2c',(c,x,y,r,b,s)=>{b(lumpy(c,x+r*.74,y-r*.42,r*.62,r*.56,s+1,.04),x+r*.74,y-r*.42,r*.6,3);b(lumpy(c,x-r*.36,y+r*.2,r*.92,r*.8,s,.04),x-r*.36,y+r*.2,r*.86,4,.1);c.strokeStyle='rgba(255,214,190,.45)';c.lineWidth=r*.05;c.beginPath();c.moveTo(x+r*.27,y-r*.42);c.quadraticCurveTo(x+r*.42,y-r*.14,x+r*.5,y+r*.08);c.stroke();return F(x-r*.36,y+r*.2,r,.68)},{cr:10,v:.3},TWO);
+for(const k of['vesta','ceres','pallas','hygiea'])ST[k].also='asteroids'; // the four biggest ones live with the planets, and show up here too
 
 /* Animals: they always get a face */
 const head=(c,x,y,r,col,detail)=>globe(c,x,y,r,col,detail,true);
@@ -470,6 +592,7 @@ function drawStamp(c,id,x,y,r,f,look,part){
  const s=ST[id];if(!s)return{faces:[]};look=look||{};
  c.save();c.lineJoin='round';c.lineCap='round';
  const fc=!f||f==='auto'?(s.dflt||'none'):f; // 'auto' = the stamp's own face, 'none' = really no face
+ if(s.tail)aim(look.t!==undefined?look.t:look.v?look.v*.6180339887%1*2*P:AIM0); // look.t: this way; else a random way that belongs to the seed; menus: upper right
  CUR=id;BODIES=[];const o=s.draw(c,x,y,r,fc)||{},bodies=BODIES;BODIES=null;
  const faces=o.f&&fc!=='none'?faceList(o,bodies,r,fc,look,REAL&&RL.dark(id)):[];
  if(part!=='body')for(const q of faces)face(c,q.x,q.y,q.r,q.f,q.ink,{s:q.v});
@@ -485,7 +608,7 @@ function faceList(o,bodies,r,fc,look,dark){
  more.forEach((b,i)=>{if(k>=1.15+.7*i/n)out.push({x:b[0],y:b[1],r:b[2]*.9*Math.min(k,1.3),f:fc,ink,v:v?v+i*7717+91:0})});
  return out}
 /* ---------- art styles: draw the stamp once, then restyle its pixels ---------- */
-const ext=r=>Math.ceil(r*2.8+8); // generous half-size that every stamp fits inside
+const ext=(r,s)=>Math.ceil(r*(s&&s.tail?3.2:2.8)+8); // generous half-size that every stamp fits inside; tails reach further, any way they point
 function hash(a,b){let h=(a*374761393+b*668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
 const FX={
  outline(cv,c,r){ // coloring page: dark lines on white, ready to fill in
@@ -529,7 +652,7 @@ const FX={
   c.save();c.shadowColor='rgba(0,0,40,.35)';c.shadowBlur=k*.9;c.shadowOffsetY=k*.35;c.drawImage(t,0,0);c.restore();c.drawImage(o,0,0)}
 };
 function render(id,f,r,style,col,look){
- const E=ext(r),cv=document.createElement('canvas');cv.width=cv.height=E*2;const c=cv.getContext('2d',{willReadFrequently:true});
+ const E=ext(r,ST[id]),cv=document.createElement('canvas');cv.width=cv.height=E*2;const c=cv.getContext('2d',{willReadFrequently:true});
  let body=null;FLAT=style!=='cartoon'&&style!=='sticker';
  try{drawStamp(c,id,E,E,r,f,look);
   if(style==='pixel'&&f!=='none'){body=document.createElement('canvas');body.width=body.height=E*2;drawStamp(body.getContext('2d'),id,E,E,r,'none')}}
@@ -540,12 +663,12 @@ const CACHE=new Map();
 // only planets, moons and stars have a realistic version; everything else falls back to the cartoon
 const canReal=id=>!!RL&&RL.has(id);
 function plain(c,id,x,y,r,f,style,look,part){REAL=style==='real'&&canReal(id);try{return drawStamp(c,id,x,y,r,f,look,part)}finally{REAL=false}}
-const isPlain=s=>!s||s==='cartoon'||s==='real',cap=(r,style)=>Math.min(r,isPlain(style)?2000:700),lk=l=>l?(l.s||1)+','+(l.v||0):'';
+const isPlain=s=>!s||s==='cartoon'||s==='real',cap=(r,style)=>Math.min(r,isPlain(style)?2000:700),lk=l=>l?(l.s||1)+','+(l.v||0)+','+(l.t===undefined?'':l.t):'';
 /* Draws a stamp in an art style and returns the half-size of the area it may cover. */
 function drawStyled(c,id,x,y,r,f,style,col,look){
  const s=ST[id];if(s&&s.k)r*=s.k; // giant stars land giant
  r=cap(r,style); // restyled stamps are drawn offscreen first: keep that canvas a sane size
- const E=ext(r);
+ const E=ext(r,s);
  if(isPlain(style)){plain(c,id,x,y,r,f,style,look);return E}
  const key=[id,f,r,style,style==='shadow'?col:'',lk(look)].join('|');let cv=CACHE.get(key);
  if(cv)CACHE.delete(key);else{cv=render(id,f,r,style,col,look);if(CACHE.size>=4)CACHE.delete(CACHE.keys().next().value)}
@@ -555,7 +678,7 @@ function drawStyled(c,id,x,y,r,f,style,col,look){
    Returns null when the stamp would need a canvas too big to be worth it. */
 function sprite(id,r,f,style,col,look){
  const s=ST[id];if(s&&s.k)r*=s.k;r=cap(r,style);
- const E=ext(r);if(E>1100)return null;
+ const E=ext(r,s);if(E>1100)return null;
  if(!isPlain(style)){const k=[id,f,r,style,style==='shadow'?col:'',lk(look)].join('|');let cv=CACHE.get(k);if(!cv){cv=render(id,f,r,style,col,look);if(CACHE.size>=4)CACHE.delete(CACHE.keys().next().value);CACHE.set(k,cv)}return{cv,E}}
  const cv=document.createElement('canvas');cv.width=cv.height=E*2;plain(cv.getContext('2d'),id,E,E,r,f,style,look);return{cv,E};
 }
@@ -571,13 +694,13 @@ function live(id,x,y,r,f,style,look,maxPx){
  let a=1e9,b=1e9,d=-1e9,e=-1e9;for(const q of info.faces){const m=q.r*.82+2;a=Math.min(a,q.x-m);b=Math.min(b,q.y-m);d=Math.max(d,q.x+m);e=Math.max(e,q.y+m)}
  a=Math.floor(a);b=Math.floor(b);const w=Math.ceil(d)-a,h=Math.ceil(e)-b;if(w*h>maxPx)return null;
  const under=mk(w,h),uc=under.getContext('2d');uc.translate(-a,-b);
- if(style==='sticker'){uc.drawImage(render(id,'none',r,style),x-ext(r),y-ext(r))}else go(uc,'body');
+ if(style==='sticker'){uc.drawImage(render(id,'none',r,style,undefined,look),x-ext(r,s),y-ext(r,s))}else go(uc,'body');
  let over=null;if(info.a){over=mk(w,h);const oc=over.getContext('2d');oc.translate(-a,-b);const z=go(oc,'body');oc.save();oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,w,h);oc.restore();
   oc.save();oc.lineJoin=oc.lineCap='round';REAL=style==='real'&&canReal(id);CUR=id;FLAT=style==='flat';try{z.a()}finally{REAL=FLAT=false}oc.restore()}
  return{x:a,y:b,w,h,under,over,faces:info.faces}}
 const BLINKS=new Set(['happy','silly','wow','grumpy','fangs','cyclops','threeeye','zigzag','clown','angry','cry','wink','kawaii','mustache']);
 // half-size of the area a stamp may cover at this size and style
-function stampExt(id,r,style){const s=ST[id];if(s&&s.k)r*=s.k;return ext(cap(r,style))}
+function stampExt(id,r,style){const s=ST[id];if(s&&s.k)r*=s.k;return ext(cap(r,style),s)}
 // thumbnails: 2x on sharp screens, 1x on plain ones (a quarter of the drawing work)
 const TD=Math.min(2,Math.max(1,Math.round(window.devicePixelRatio||1)));
 function drawThumb(cv,id,f,px,style,col,look){
@@ -585,7 +708,7 @@ function drawThumb(cv,id,f,px,style,col,look){
  if(!s)return;const W=px*D,r=W*s.th,x=W/2+W*s.ox,y=W/2+W*s.oy;
  if(s.disk){c.beginPath();c.arc(W/2,W/2,W*.44,0,7);c.fillStyle=s.disk===true?'#fff':s.disk;c.fill()}
  if(isPlain(style))plain(c,id,x,y,r,f,style,look);
- else{const E=ext(r);c.drawImage(render(id,f,r,style,col,look),x-E,y-E)}
+ else{const E=ext(r,s);c.drawImage(render(id,f,r,style,col,look),x-E,y-E)}
 }
 // the realistic style needs its map loaded first: real size in, true when it can be drawn now
 const realSize=(id,r)=>{const s=ST[id];return cap(r*(s&&s.k||1),'real')};

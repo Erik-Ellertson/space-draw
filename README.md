@@ -57,9 +57,27 @@ Then open the site in Chrome on the phone and tap **Install app** (in Settings: 
 - To publish an update, bump `V` in `sw.js` so phones pick up the new files.
 - Testing on your computer: run `python3 -m http.server` in this folder and open http://localhost:8000.
 
+## Comets and asteroids
+
+28 comets and 21 asteroids, plus Vesta, Ceres, Pallas and Hygiea, which are also with the planets. They are coloured by what they are made of.
+
+Comets look the way they would at their closest to the Sun:
+
+- **blue, straight tail:** gas, mostly charged carbon monoxide (strongest in PanSTARRS R2)
+- **yellow-orange, thin tail:** sodium, for comets that come very close to the Sun (Ikeya-Seki, ATLAS G3, McNaught, NEOWISE)
+- **white, golden or reddish, curved tail:** dust in sunlight; stripes where they were really seen (McNaught, West)
+- Tails point a random way on stamps. From the Spray brush they stream out behind the way your finger moves, or away from your finger while you hold still. Faces always stay upright.
+- **green glow around the head:** carbon gas (C2). It breaks up in sunlight before it can reach the tail, so green tails do not exist. Comets that are low on carbon hardly glow green (Giacobini-Zinner, Tsuchinshan-ATLAS)
+
+Asteroids: nearly black = rich in carbon (Mathilde, Ryugu; Bennu and Phaethon are a bit blue), tan and golden = stony (Eros, Itokawa, Ida), grey with a shine = metal-rich (Psyche, Kleopatra), nearly white = Steins, dark red = far from the Sun (Hektor, Arrokoth). Their shapes follow spacecraft pictures and radar.
+
+Colours are stronger and lighter than in real life, because real comet nuclei are as dark as coal. Where nobody has measured a colour, it is a best guess from similar comets and asteroids: the strength of most tails, the lumps inside comets no spacecraft has visited, and everything about Bernardinelli-Bernstein, which only gets closest to the Sun in 2031.
+
+Saturn's rings have their real proportions, gaps included. Jupiter and Neptune have their faint rings too: Jupiter's is reddish dust, Neptune's outer one has a few brighter clumps. They are drawn see-through, but still much easier to see than the real ones.
+
 ## The Spray brush
 
-Draw with it and worlds pour out: the Sun, the planets and dwarf planets, then exoplanets and stars, nearest to the Sun first or mixed up. Moons come out small, around their own planet. It keeps going while you hold still, and the next stroke carries on where the last one stopped; a new picture (or tapping "In order") starts again at the Sun. Pick a face for all of them, or a different one on each. It hisses softly like a spray can; next to it you can swap that for a raspberry (its pitch follows how fast you draw) or no sound at all.
+Draw with it and worlds pour out: the Sun, the planets, dwarf planets, comets and asteroids, then exoplanets and stars, nearest to the Sun first (comets count from their closest point to the Sun) or mixed up. Moons come out small, around their own planet. It keeps going while you hold still, and the next stroke carries on where the last one stopped; a new picture (or tapping "In order") starts again at the Sun. The Speed slider goes from two or three worlds a second at most, even when the finger races, to a flood. Pick a face for all of them, or a different one on each. It hisses softly like a spray can; next to it you can swap that for a raspberry (its pitch follows how fast you draw) or no sound at all.
 
 The raspberry is made up, or recorded: `node dev/raspberry.mjs recording.wav` cuts a recording of one long raspberry into a start, a slow and uneven loop, and three ends (the longer you hold, the longer the end) in `private/` (never in git, see The Chomper).
 
