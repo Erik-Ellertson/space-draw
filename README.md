@@ -1,10 +1,10 @@
-# Space Doodles
+# Scribble Space
 
 A drawing app for kids. It runs fully on the phone, works offline, and keeps drawings on the device (in IndexedDB storage).
 
 There are two ways to run it, built from the same files:
 
-- **Android app** (recommended): an APK of about 4 MB with everything inside it. It has no internet permission at all. See [android/README.md](android/README.md).
+- **Android app** (recommended): an APK of about 7 MB with everything inside it. It has no internet permission at all. See [android/README.md](android/README.md).
 - **Web app**: served from GitHub Pages and installable from Chrome. Details below.
 
 Undo has no step limit. Each step stores only the area it changed, compressed. The history is kept with the current picture, so undo still works after the app is closed and opened again. "New picture" is a step too, so undo brings the old picture back. As a safety net for phone storage, the oldest steps are dropped once the history passes about 200 MB.
@@ -33,7 +33,7 @@ The app has to be served over HTTPS once so Android can install it. Any static h
 - **Cloudflare Pages:** Workers & Pages → Create → Pages → "Upload assets", then drop this folder in.
 - **GitHub Pages:** push these files to a repo, then Settings → Pages → deploy from the main branch.
 
-Then open the site in Chrome on the phone and tap **Install app** (in Settings: tap the Space Doodles logo) or Chrome's menu → **Add to Home screen**. After that it opens like a normal app, with no browser bar, and works with no internet.
+Then open the site in Chrome on the phone and tap **Install app** (in Settings: tap the Scribble Space logo) or Chrome's menu → **Add to Home screen**. After that it opens like a normal app, with no browser bar, and works with no internet.
 
 ## Files
 
@@ -43,6 +43,7 @@ Then open the site in Chrome on the phone and tap **Install app** (in Settings: 
 - `shapes.js` – simple shapes and everyday things
 - `photos.js` – the realistic pictures of animals, balls, shapes and things (from `photos/`)
 - `coloring.js` – finds the lines for coloring pages, for single stamps and for whole drawings
+- `movers.js` – picks a stamp up again: what belongs to it, what lies under it and on it, and the line around it
 - `real.js` – the Realistic look: planets, moons and stars shaded pixel by pixel
 - `space/` – see-through pictures for the realistic rockets, spacecraft, galaxies and nebulae (see Credits)
 - `photos/` – see-through pictures for the realistic animals, balls, shapes and things (see Credits)
@@ -52,6 +53,8 @@ Then open the site in Chrome on the phone and tap **Install app** (in Settings: 
 - `spray.js` – the Spray brush: the order of the worlds, their sizes, and where the moons go
 - `sounds.js` – all sound effects, made with Web Audio (no sound files, apart from the Chomper's optional private ones)
 - `chomper.js` – the Chomper's puppet face, drawn in code (see below)
+- `dev/check/` – automatic checks, see [dev/CHECKS.md](dev/CHECKS.md)
+- `.claude/skills/` – instructions for Claude Code: regression testing, what counts as finished, and a quiz about building apps like this
 - `dev/lab.html` – test page for stamps and sounds (not part of the app; see below)
 - `sw.js` – offline support (web version only)
 - `fonts/` – the Baloo 2 font (SIL Open Font License), bundled so nothing loads from the internet
@@ -62,6 +65,7 @@ Then open the site in Chrome on the phone and tap **Install app** (in Settings: 
 
 - Drawings stay on this device. Uninstalling the app or clearing Chrome's site data removes them, so use **Download picture** for keepers.
 - To publish an update, bump `V` in `sw.js` so phones pick up the new files.
+- Checking everything: `node dev/check/run.mjs`.
 - Testing on your computer: run `python3 -m http.server` in this folder and open http://localhost:8000.
 
 ## Stamp groups
@@ -76,13 +80,21 @@ Animals, balls, shapes and things have a Realistic style too (`photos.js`). Mons
 
 **Faces:** stamps start with no face, except animals and monsters, which start with one that suits them (`dflt` in `stamps.js`). A face picked for animals or monsters stays with that group; everything else shares one choice. Realistic animals start without a drawn face. Pick one and it lands on the animal's own eyes and mouth (`HEAD` in `photos.js` says where they are). An animal seen from the side gets its second eye floating beside its head, the way a cubist would paint it.
 
-**Turning:** keep holding while you place a stamp and move: it turns until you let go. After that a dotted ring sits around the newest stamp; drag on or near it to turn that stamp again. A tap always places a new one, and so does a drag that starts far away. Where there is room, the dial next to the size sliders turns all stamps placed from then on.
+**Breeds:** a realistic animal has 4 to 9 pictures (`MORE` in `photos.js`, files like `photos/cat-2.webp`). Each stamp lands the next one: Bengal, tortoiseshell, a black cat, an orange tabby and so on. The dial (or the small preview) shows which is up. Tap the stamp or Realistic once more to skip ahead. The button keeps its picture.
+
+**Placing:** a stamp lands where you let go, so press, slide and look before you release. The dial next to the size sliders turns the stamps placed from then on.
+
+**Move and Turn:** two tools of their own, so drawing and stamping never touch what is there. With Move, a thin light blue dashed line, slowly fading in and out, shows every stamp that can be picked up: drag it to a new place. With Turn, each one gets a ring like that: drag around it. The stamp under the pointer gets bright yellow dashes that run around it, the picked one pink ones. With either tool a tap picks a stamp, and the panel then changes its size, face, style and angle. What was painted on a stamp moves along. Each change is one undo step, and stamps stay movable after closing the app (the latest 12, 24 or 40, by graphics level). A stamp that is mostly erased or painted over is only paint from then on.
 
 ## Coloring pages
 
-**Save** has a switch that turns the drawing into black lines on white paper: starry paper becomes white with small black stars. The coloring page is saved as a copy, so the drawing stays as it was. "Color it now" puts the lines on the paper instead and picks the Fill tool (one undo step). The Coloring page style of the stamps uses the same line finder, on the flat version of the stamp.
+**Save** has a switch that turns the drawing into a page to color in. It is only black and white, and every stamp has a clear outline of its own: the undo history knows which stamp each pixel belongs to. Bright colors become white, black things stay black, and lines, eyes and digits that are already there are kept as they are. New lines come only where two colors meet without one, and around things that have no outline.
 
-The lines are thin pencil strokes, not pixels: `coloring.js` wears every line down to its middle, follows it from end to end and draws it as a smooth curve. A stamp is looked at once and the same strokes are used at every size, so the button shows what will land on the paper. Every area of one color gets a closed border, so Fill stays inside it.
+Photos are drawn with a pen: `pen()` in `coloring.js` is the published method "Coherent Line Drawing" (Kang, Lee and Chui, 2007). A spot is a line where it is darker than what surrounds it, and lines follow the direction of the fur. It works at the size of the stamp and not of its pixels, which keeps it simple: wide stripes become two lines with room to color, thin ones a single stroke, and crumbs go. The idea to work that small came from trying the learned model of "Informative Drawings" (Chan, Durand and Isola, 2022), which is much better on a small picture than on a big one; merging small islands is what open paint-by-number generators do. Neither one's code or model is in the app.
+
+Starry paper becomes white with small black stars. The coloring page is saved as a copy, so the drawing stays as it was. "Color it now" puts the lines on the paper instead and picks the Fill tool (one undo step). 
+
+The Coloring page style of the stamps is made another way, from the flat version of the stamp, and only has lines. They are thin pencil strokes, not pixels: `coloring.js` wears every line down to its middle, follows it from end to end and draws it as a smooth curve. A stamp is looked at once and the same strokes are used at every size, so the button shows what will land on the paper. Every area of one color gets a closed border, so Fill stays inside it.
 
 Eraser, black hole and Chomper share one button, **Erasers**, which remembers the last one used.
 
@@ -128,9 +140,10 @@ The Android app can use a photo instead. Put two pictures, both 520 x 740 with a
   - [Andromeda Galaxy](https://commons.wikimedia.org/wiki/File:Andromeda_Galaxy_(with_h-alpha).jpg): Adam Evans, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
   - Pinwheel (ESA & NASA, STScI-PRC2006-10a) and Horsehead (NASA / ESA / Hubble Heritage Team): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
   - M87* and Sagittarius A*: Event Horizon Telescope Collaboration, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-- Animals and plants (`photos/`), all public domain or CC0, cut out of their background:
-  - [iNaturalist](https://www.inaturalist.org) observations (CC0): cat 24766035, bunny 147698249, lion 95286309, penguin 161220293, clownfish 344338622, octopus 184933472, chick 325281639, pumpkin 289068724, oak tree 290855825
-  - Wikimedia Commons: koala (Sklmsta, CC0), red-eyed tree frog (Carey James Balboa), sea turtle (Randall Ruiz, CC0), sunflower (George Chernilevsky)
+- Animals and plants (`photos/`), all CC0, public domain or CC BY, cut out of their background:
+  - **The full table of photographers, licences and links is in [CREDITS.md](CREDITS.md).** Three pictures (`dog-4`, `panda-5`, `lion`) have hidden body parts filled in by AI. These are the ones not in the table:
+  - [iNaturalist](https://www.inaturalist.org) observations (CC0): cat 24766035, bunny 147698249, penguin 161220293, clownfish 344338622, pumpkin 289068724, oak tree 290855825
+  - Wikimedia Commons: red-eyed tree frog (Carey James Balboa), sunflower (George Chernilevsky)
   - US government: grizzly bear (National Park Service), owl (US Fish and Wildlife Service), piglet (USDA)
   - rawpixel (CC0): puppy, mouse, monkey. StockSnap (CC0): panda
 - Balls, wooden blocks, rainbow, house, boat, crown, present and the other things in `photos/`: 3D models made for this app.
