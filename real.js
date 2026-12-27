@@ -57,10 +57,18 @@ function fetchMap(n){return loading[n]||(loading[n]=new Promise(res=>{const i=ne
   const cut=level===0?512:i.width;o.big=pixels(i,Math.min(i.width,cut),Math.min(i.width,cut)/2);hot=hot.filter(k=>k!==n);hot.push(n);while(hot.length>4)MAPS[hot.shift()].big=null}
   catch(e){MAPS[n]={bad:true}}delete loading[n];res()};i.onerror=()=>{MAPS[n]={bad:true};delete loading[n];res()};i.src=BASE+'maps/'+n+'.webp'}))}
 let BASE='';
-const has=id=>!!W[id];
+const has=id=>!!W[id]||!!PH[id];
+/* ---------- pictures: real galaxies, nebulae, rockets and spacecraft, cut out of photos or drawn from 3D models (space/, credits: README) ----------
+ e: half of the longest side, in stamp radii. A picture that is missing or still loading falls back to the cartoon. */
+const PH={},PI={};
+function addPhoto(id,o){PH[id]=o}
+function fetchPhoto(id){return PI[id]?PI[id].p:(PI[id]={ok:false,done:false},PI[id].p=new Promise(res=>{const o=PI[id],i=o.img=new Image(),end=ok=>{o.ok=ok;o.done=true;res()};i.onload=()=>end(true);i.onerror=()=>end(false);i.src=BASE+(PH[id].dir||'space/')+id+'.webp'}))}
+// pictures with fit fill a thumbnail by themselves; the others have their size in the stamp's own th
+const fit=id=>PH[id]&&PH[id].fit&&PI[id]&&PI[id].ok?.47/PH[id].e:0;
+function photo(c,id,x,y,r){const o=PI[id];if(!o||!o.ok)return false;const i=o.img,k=PH[id].e*2*r/Math.max(i.naturalWidth,i.naturalHeight),w=i.naturalWidth*k,h=i.naturalHeight*k;c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(i,x-w/2,y-h/2,w,h);return true}
 // is everything there to draw this stamp at radius r? (small drawings only need the small copy of the map)
-function ready(id,r){const w=W[id];if(!w||!w.m)return true;const o=MAPS[w.m];return!!(o&&(o.bad||(r<=72?o.small:o.big)))}
-const load=id=>W[id]&&W[id].m?fetchMap(W[id].m):Promise.resolve();
+function ready(id,r){if(PH[id])return!!(PI[id]&&PI[id].done);const w=W[id];if(!w||!w.m)return true;const o=MAPS[w.m];return!!(o&&(o.bad||(r<=72?o.small:o.big)))}
+const load=id=>PH[id]?fetchPhoto(id):W[id]&&W[id].m?fetchMap(W[id].m):Promise.resolve();
 
 /* ---------- one globe, pixel by pixel ----------
  g: outline {rx, ry, k(angle)} as parts of the radius. Returns a canvas with the globe in the middle; E = its half-size. */
@@ -183,6 +191,17 @@ function flare(c,x,y,r,at,w,hgt,T,seed){
   c.beginPath();c.moveTo(x+Math.cos(a0)*r*.985,y+Math.sin(a0)*r*.985);const m=1+h;c.bezierCurveTo(x+Math.cos(a0)*r*m,y+Math.sin(a0)*r*m,x+Math.cos(a1+w*.12)*r*m,y+Math.sin(a1+w*.12)*r*m,x+Math.cos(a1)*r*.985,y+Math.sin(a1)*r*.985);c.stroke()}
  c.restore()}
 
+// an eruption: a wide sheet of glowing gas tearing loose from the edge and leaning over, with blobs thrown clear. hgt: how far it reaches
+function burst(c,x,y,r,at,hgt,T,seed){
+ const C=TC[T].map(rgb);let s=seed*173+11;const R=()=>(s=(s*16807)%2147483647)/2147483647,col=(q,a)=>`rgba(${q.join(',')},${a})`,warm=[255,150,50];c.save();c.globalCompositeOperation='lighter';c.lineCap='round';c.translate(x,y);c.rotate(at);
+ // threads side by side: rooted along the edge (u = -1..1), drawn together above it, then fanning out and bending sideways
+ const pt=(u,t)=>{const w=.15*(1-t)*(1-t)+.05+.2*t*t;return[r*(Math.sqrt(1-Math.pow(u*.15,2))-.015+hgt*t*(1-.12*u*u)),r*(u*w+hgt*.75*Math.pow(t,1.8))]};
+ for(let i=0;i<46;i++){const hot=i>30,u=(R()*2-1)*(hot?.55:1),end=.5+R()*.5,ph=R()*6.283,wob=.012+R()*.016;c.beginPath();
+  for(let k=0;k<=20;k++){const t=k/20*end,[a,b]=pt(u,t),q=r*wob*Math.sin(ph+t*7)*t*2;k?c.lineTo(a,b+q):c.moveTo(a,b+q)}
+  const[ex,ey]=pt(u,end),[sx,sy]=pt(u,0),g=c.createLinearGradient(sx,sy,ex,ey);g.addColorStop(0,col(hot?C[2]:C[1],hot?.42:.3));g.addColorStop(.5,col(hot?C[1]:warm,.24));g.addColorStop(1,col(warm,0));c.strokeStyle=g;c.lineWidth=r*(hot?.012:.03)*(.6+R()*.8);c.stroke()}
+ for(let i=0;i<11;i++){const t=.9+R()*.4,[a,b]=pt(R()*2-1,t),z=r*(.008+R()*.014);c.fillStyle=col(warm,.75*(1.45-t));c.beginPath();c.arc(a,b,z,0,7);c.fill()}
+ c.restore()}
+
 /* ---------- rings: many thin bands of ice and dust instead of one ribbon ---------- */
 function ring(c,x,y,rx,ry,rot,front,w,col){
  const n=level===0?14:Math.max(8,Math.min(46,Math.round(pix(c,w)*.7))),q=rgb(col),k=ry/rx;c.save();c.translate(x,y);c.rotate(rot);c.scale(1,k);c.lineCap='butt';
@@ -214,9 +233,9 @@ function cloud(c,x,y,r,cols,seed,al,hole,sx,sy){
   x2.putImageData(img,0,0);h={cv,E:B,B};CACHE.set(key,h)}
  c.save();c.globalAlpha=al||1;c.translate(x,y);c.scale(sx||1,sy||1);put(c,h,0,0,r);c.restore()}
 
-window.SD_REAL={has,ready,load,body,star,flare,ring,saturn,cloud,W,
+window.SD_REAL={addPhoto,photo,fit,burst,has,ready,load,body,star,flare,ring,saturn,cloud,W,
  // how dark the middle of a globe is: dark worlds get light face lines
- dark(id){const w=W[id];if(!w)return false;const q=w.col||w.sea||(w.cols&&w.cols[0]);if(!q)return false;const[r,g,b]=rgb(q);return r*.3+g*.59+b*.11<82},
+ dark(id){if(PH[id])return!!PH[id].dark;const w=W[id];if(!w)return false;const q=w.col||w.sea||(w.cols&&w.cols[0]);if(!q)return false;const[r,g,b]=rgb(q);return r*.3+g*.59+b*.11<82},
  // how fast this device is at exactly this kind of work, in ms (best of a few tries)
  bench(){let best=1e9,s=0;for(let k=0;k<5;k++){const t=performance.now();for(let i=0;i<9000;i++)s+=fbm(i*.013,i*.007,k,5);best=Math.min(best,performance.now()-t)}return best+(s<0?1:0)},
  setLevel(n){if(n===level)return;level=n;CACHE.clear()},set base(b){BASE=b}};
