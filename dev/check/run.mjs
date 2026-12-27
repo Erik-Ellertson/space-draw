@@ -11,7 +11,7 @@ const A=process.argv.slice(2),has=f=>A.includes('--'+f),names=A.filter(a=>!a.sta
 const load=()=>{try{return JSON.parse(readFileSync(STATE,'utf8'))}catch(e){return{}}},save=s=>{writeFileSync(STATE+'.new',JSON.stringify(s,null,1));renameSync(STATE+'.new',STATE)};
 const git=(...a)=>execFileSync('git',a,{cwd:ROOT,encoding:'utf8',maxBuffer:1e8});
 // the app's own files, each with a fingerprint
-const APP=/^[^/]+\.(js|html|webmanifest|png)$|^(photos|space|maps|fonts)\/|^android\/app\/(src|build\.gradle)|^dev\/check\/(checks|lib|run)\.mjs$/;
+const APP=/^[^/]+\.(js|html|webmanifest|png)$|^(photos|space|maps|fonts|voice)\/|^android\/app\/(src|build\.gradle)|^dev\/check\/(checks|lib|run)\.mjs$/;
 const files=()=>{const l=[...new Set(git('ls-files','-co','--exclude-standard').split('\n'))].filter(f=>APP.test(f)&&existsSync(join(ROOT,f))).sort(),h={};for(const f of l)h[f]=createHash('sha1').update(readFileSync(join(ROOT,f))).digest('hex').slice(0,12);return h};
 const print=h=>createHash('sha1').update(JSON.stringify(h)).digest('hex').slice(0,16),only=(h,re)=>print(Object.entries(h).filter(([f])=>re.test(f)));
 const F=files(),NOW=print(F);
