@@ -1,7 +1,7 @@
 /* Space Doodles spray brush: which world comes out next, how big it is, and where its moons go. The brush itself is in index.html; the worlds are the
    stamps from stamps.js, so load this after it.
-   const g=SD_SPRAY.next(order,r): the next world, order 'sun' (nearest to the Sun first, then out to the stars) or 'mix' (shuffled; every world once before any
-   comes back), at brush size r. g = {F, list:[{id,r,x,y}, ..]}: the world and then its moons, placed around 0,0; F = how much room the whole family takes.
+   const g=SD_SPRAY.next(order,r): the next world, order 'sun' (nearest to the Sun first, then out to the stars), 'mix' (shuffled; every world once before any
+   comes back) or 'rocks' (only comets and asteroids, shuffled, in all sizes), at brush size r. g = {F, list:[{id,r,x,y}, ..]}: the world and then its moons, placed around 0,0; F = how much room the whole family takes.
    Comets also have tail: whoever places them picks a direction for it and moves the head that far the other way. */
 (function(){
 const ST=window.SD_STAMPS.ST;
@@ -21,12 +21,13 @@ for(const s of Object.values(ST))if(s.cat==='moons'){const p=s.id==='moon'?'eart
 // distance from the Sun [Earth = 1]; comets and asteroids bring their own (stamps.js)
 const AU={mercury:.387,venus:.723,earth:1,mars:1.524,vesta:2.362,ceres:2.766,pallas:2.77,hygiea:3.14,jupiter:5.203,saturn:9.54,uranus:19.2,neptune:30.1,orcus:39.3,pluto:39.5,salacia:42.2,haumea:43.1,quaoar:43.7,makemake:45.5,gonggong:67,eris:68,sedna:506};
 const auOf=s=>s.au||AU[s.id]||1e4,near=Object.values(ST).filter(s=>/^(planets|comets|asteroids)$/.test(s.cat)&&!FAR[s.id]).sort((a,b)=>auOf(a)-auOf(b)).map(s=>s.id),ORDER=['sun',...near,...Object.keys(FAR).sort((a,b)=>FAR[a]-FAR[b])].filter(id=>ST[id]);
+const ROCKS=ORDER.filter(id=>[ST[id].cat,ST[id].also].some(c=>c==='comets'||c==='asteroids'));
 const sizeOf=id=>SIZE[id]||(ST[id].cat==='comets'?.42:ST[id].cat==='asteroids'?.36:ST[id].cat==='stars'?Math.min(1.9,Math.max(.9,1.05+.25*((ST[id].k||1)-1))):1.15);
 
 let at=0,bag=[],lastId='';
 function pick(order){
- if(order!=='mix'){const id=ORDER[at];at=(at+1)%ORDER.length;return id}
- if(!bag.length){bag=ORDER.slice();for(let i=bag.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[bag[i],bag[j]]=[bag[j],bag[i]]}if(bag[bag.length-1]===lastId)bag.reverse()}
+ if(order==='sun'){const id=ORDER[at];at=(at+1)%ORDER.length;return id}
+ if(!bag.length){bag=(order==='rocks'?ROCKS:ORDER).slice();for(let i=bag.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[bag[i],bag[j]]=[bag[j],bag[i]]}if(bag[bag.length-1]===lastId)bag.reverse()}
  return bag.pop()}
 function family(id,r){
  const R=r*sizeOf(id),m=MOONS[id]||[],n=m.length,list=[{id,r:R,x:0,y:0}],a0=Math.random()*6.283,in0=(RING[id]||1.15)*R;let F=RING[id]?in0:R*(ST[id].cat==='stars'?1.55:1.1),d=in0;
@@ -37,9 +38,9 @@ function family(id,r){
  m.forEach((k,i)=>{const q=Math.max((MOON[k]||.3)*R,r*.13),a=a0+i*turn+(Math.random()-.5)*.35;if(i===0)d+=q*1.7+r*.05;else d+=Math.max(R*.09,q*(n>4?.45:1));
   list.push({id:k,r:q,x:Math.cos(a)*d,y:Math.sin(a)*d});F=Math.max(F,d+q)});
  return{F,list}}
-window.SD_SPRAY={ORDER,MOONS,
- next(order,r){const id=pick(order);lastId=id;return family(id,r)},
+window.SD_SPRAY={ORDER,ROCKS,MOONS,
+ next(order,r){const id=pick(order);lastId=id;return family(id,order==='rocks'?r*(1.2+Math.random()*.9):r)} /* without big worlds next to them they can be bigger */,
  family,restart(){at=0;bag=[]},
  // the next few worlds (ids), so that their maps can be loaded ahead of time
- ahead:(order,n)=>order==='mix'?bag.slice(-n).reverse():Array.from({length:n},(_,i)=>ORDER[(at+i)%ORDER.length])};
+ ahead:(order,n)=>order!=='sun'?bag.slice(-n).reverse():Array.from({length:n},(_,i)=>ORDER[(at+i)%ORDER.length])};
 })();
