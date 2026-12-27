@@ -1,0 +1,61 @@
+# Questions
+
+Letter = topic. **Q** question, **A** what a right answer has to contain, **Here** where it shows in this app.
+
+## A. One app on many devices
+**A1** Q: You ship an update of your website app, but people keep seeing the old one, even after reloading. What is the usual cause, and the remedy? A: The service worker answers from its old cache. Give the cache a new name with each release, delete the old ones when activating, and do not let the browser's own cache feed the new one. Here: `sw.js`, `V` and `cache:'reload'`.
+**A2** Q: Why may you never change an Android app's application ID after people have installed it? A: To Android it is a different app: no update arrives, both sit side by side, and the old one's data stays behind. The signing key must stay the same too. Here: the app is now called Scribble Space, the ID still says spacedoodles.
+**A3** Q: What must grow with every APK you release, and what happens if it does not? A: versionCode. A lower one is refused as a downgrade, and stores refuse one that was already used. versionName is only for people.
+**A4** Q: `100vh` looks right on the desktop, but on a phone the bottom buttons are cut off. Why, and what helps? A: On phones 100vh is the height with the browser bars hidden. Use dvh or svh, or measure innerHeight, and mind the safe areas around notches and gesture bars.
+**A5** Q: A screen says it is 412 pixels wide but has 1236 real ones. Which number do you use for layout, which for a canvas, and what goes wrong if you mix them? A: Layout in CSS pixels, canvas size in CSS pixels times devicePixelRatio. Otherwise it is blurry, or touches land in the wrong place. Here: `DPR` factors all over index.html.
+**A6** Q: Mouse, finger and pen: what do pointer events give you that separate mouse and touch events do not? A: One set of events for all, with pointerType, pointerId and pressure, and setPointerCapture so a drag is not lost at the edge. `touch-action:none` stops the browser from scrolling instead.
+**A7** Q: Hover shows an outline around the object you are about to grab. What is missing on a tablet? A: Fingers do not hover. Everything hover explains needs another way to be seen. Here: Move outlines all stamps, breathing, instead of only the one under the pointer.
+**A8** Q: Your app saves to localStorage. Name two reasons to move drawings to IndexedDB. A: localStorage holds only about 5 MB of text and blocks the main thread; IndexedDB takes large binary data and works in the background. Browsers can still clear either when space runs out, so ask for persistent storage and offer export.
+**A9** Q: Android can close your app at any moment in the background. When do you save? A: When it becomes hidden (visibilitychange) and regularly while working. unload and beforeunload are not reliable on phones. Here: `stash()`.
+**A10** Q: The app works on your phone but on an old tablet nothing appears at all. First suspicion for a WebView app? A: An old WebView or Chrome that does not know newer syntax: one unknown piece of syntax stops the whole script. Check the oldest version you support and the console over USB.
+
+## B. Drawing programs for children
+**B1** Q: Why no "Are you sure?" before deleting for a four-year-old, and what do you do instead? A: They cannot read it and tap whatever shines. Make everything undoable, and put a thing that cannot be undone behind a barrier for adults. Here: New picture is an undo step.
+**B2** Q: How big should a button be for small fingers, compared with the usual 44 to 48 px? A: Bigger, about 60 px or more for young children (roughly 1 to 2 cm), with space between. Accuracy matters more than fitting everything in. Where the screen is too small, show fewer things.
+**B3** Q: A child leans a hand on the tablet while drawing. What goes wrong and how do you guard against it? A: The palm draws or starts a second gesture. Follow only the first pointer, ignore others while drawing, prefer the pen if there is one, ignore very large contact areas.
+**B4** Q: Why was turning the last stamp while the Stamps tool is active a bad idea? A: Two meanings for the same gesture (a mode error): a child who wants to place the next stamp turns the previous one. Separate tools make the gesture mean one thing. Here: Move and Turn became their own tools.
+**B5** Q: Which should come first in a child's app: choosing a tool or seeing something happen? A: Something happens. A ready tool, a color and paper, so the first touch draws. Choices come after success.
+**B6** Q: The child colors in a line drawing and the color floods the whole page. What are two ways to prevent it? A: Close the gaps in the lines when the page is made, and let the fill bridge small gaps or stop at narrow passages. Test each piece by pouring. Here: `coloring.js`, check "coloring".
+**B7** Q: Sounds: what makes one unbearable by the tenth time, and which guards help? A: High, sharp, loud or always the same. Keep it low and short, limit the peaks, vary it slightly, give a volume and an off switch. Here: check "sounds".
+**B8** Q: Name three things that must not be in an app for small children, and why. A: Ads, links out or purchases without a parent gate, and tracking or accounts. Stores have special rules for children's apps, and laws such as COPPA and GDPR limit collecting their data. No internet permission solves most of it.
+**B9** Q: Labels or pictures for pre-readers? A: Pictures that show the result, with a label for the adult helping. A picture must also show what will be stamped and nothing else. Here: "Just a face" lost its white circle, because it looked like part of the stamp.
+**B10** Q: Endless undo sounds perfect. What does it cost, and what is a sensible limit? A: Memory and storage. Store only the changed area, compress it, and drop the oldest steps by total size, not by count.
+
+## C. Rendering and speed
+**C1** Q: At 60 pictures a second, how long may one frame take, and how much of it is yours? A: 16.7 ms, about 10 ms of it for your code. At 120 Hz it is half. Work over 50 ms is felt as a stutter.
+**C2** Q: Why can one `getImageData` on a big canvas ruin drawing speed? A: The picture lives on the graphics chip. Reading it back makes the processor wait for everything queued, and repeated reads can move the canvas to slow software drawing. Keep a second copy in normal memory with willReadFrequently. Here: `paper` and `base`.
+**C3** Q: Undo for a 2000 x 1500 picture: how much memory does one full copy take, and what is better? A: 12 MB (4 bytes per pixel). Store only the rectangle that changed, before and after.
+**C4** Q: A preview follows the finger. Redraw it on the big canvas each time, or how? A: Draw it once on a small canvas above and only move that with a CSS transform. Moving a layer costs the chip almost nothing. Here: `gh`, `gmove`.
+**C5** Q: Blinking faces on a drawing that is just paint. How, without spoiling the drawing? A: On a small canvas exactly over the face, with the picture under the face remembered. The paper is never touched. Before each move, check whether somebody painted over it.
+**C6** Q: Moving a stamp out of a flat picture leaves a thin rim. Why? A: Soft edges are mixed with what lay under them. You must know what was underneath and mix again, and draw in exactly the same way: chip and processor smooth edges differently. Here: `movers.js`, `forget`.
+**C7** Q: 400 thumbnails when a menu opens. Three ways to stop the freeze? A: Draw only the visible ones, a few per frame, keep the finished ones, prepare the rest when idle, use smaller pictures.
+**C8** Q: Animating `left` and `top` or `transform`: what is the difference? A: left and top trigger layout and painting for each picture; transform and opacity are done by the compositor, often without the main thread.
+**C9** Q: Why did loading full-size photos for stamps shown at 100 px look worse, not better? A: Shrinking by a lot in one step skips pixels: jagged edges. Prepare a suitable size, use high smoothing quality or halve in steps. It also wastes memory: a decoded picture takes width x height x 4 bytes, however small the file is.
+**C10** Q: How do you test speed for old tablets on a fast PC, and what does that not tell you? A: Slow the processor down in Chrome's tools (6 times). It says nothing about a weak graphics chip, little memory or heat, so try a real device too.
+**C11** Q: A canvas filled with a color looks fine, but a fill tool leaves light dots along lines. Why? A: The soft edge pixels are neither line nor paper. Allow a tolerance, and grow the filled area by about a pixel under the line.
+
+## D. How it feels to use
+**D1** Q: How soon after a tap must something visible happen so that it feels direct? A: Within about 100 ms. Up to 1 second the thought is not interrupted, beyond that show that something is going on.
+**D2** Q: What does Fitts's law say, and what follows for a toolbar? A: Reaching takes longer the farther and smaller the target is. Big targets, near the hand. Screen edges are easy to hit with a mouse, but not with a finger.
+**D3** Q: What is a mode error, and two ways to avoid it? A: The same action does something else than expected, because of a state you did not notice. Show the state clearly (tool lit up, pointer changes), and give each gesture one meaning.
+**D4** Q: Forty things can be moved. Why should only the one under the pointer have a running outline? A: Movement at the edge of sight attracts strongly: if all forty move, nothing stands out. Thin and slowly fading, all together, for what is possible; bright and running for what counts. Never flash more than three times a second, and respect prefers-reduced-motion.
+**D5** Q: Yellow outline on a yellow star: how do you make a mark visible on every background? A: Two colors, light with a dark edge. Do not rely on color alone. Here: `.od` and `.id` in index.html.
+**D6** Q: A slider for size from 5 to 500 px feels wrong: everything happens at the left end. Why? A: We notice ratios, not differences. Use an exponential scale. Here: `toSize`.
+**D7** Q: How do you recognize a tap against a drag, and what goes wrong with a limit of zero? A: By the distance (some 7 to 10 px) and perhaps time. Fingers always wobble, so with zero every tap would be a drag. Here: `mvMove`.
+**D8** Q: While dragging, where should the object be in relation to the finger? A: Where it was grabbed: keep the offset, do not jump to its middle. The finger covers it, so an outline that sticks out helps.
+**D9** Q: You have 25 settings. How do you show them? A: Good defaults first, the rest out of the way, grouped by what people want to do. Every setting is a decision you did not make. For children: behind an unobtrusive button.
+**D10** Q: What contrast do text and icons need at least? A: 4.5 to 1 for normal text, 3 to 1 for large text and icons (WCAG AA). More for a tablet in the sun.
+
+## E. Testing and releasing
+**E1** Q: What is a regression, and what is the best moment to write a test for it? A: Something that used to work is broken by a change. When the bug is found: first a test that fails, then the fix.
+**E2** Q: Your new test passes at once. Why is that not yet good news? A: Perhaps it cannot fail at all. Break the program on purpose and see whether it notices.
+**E3** Q: A test fails one time in ten. What do you do first, and what never? A: Look for chance: random numbers, waiting times, animations, order. Fix those. Never just repeat until it is green.
+**E4** Q: Which things do you leave to a person, and why? A: Looks, sound, feel, understanding, children. Machines measure whether something changed, not whether it is good.
+**E5** Q: The update works on a fresh install. Which test is still missing? A: Installing over the old version with real data: old saved formats must still open.
+**E6** Q: Your repository is public. What must never get in, and why does deleting it later not help? A: Keys, passwords, private photos, names, voices. History keeps everything and others may have copied it. Keep it out from the start, and replace a leaked key.
+**E7** Q: You use photos from the web in the app. What do you have to check and write down? A: The licence of each picture (CC0, public domain, CC BY with naming, NC and ND limit), its author and source. "Found online" is not a licence.

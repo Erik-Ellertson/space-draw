@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs all checks before anything is pushed. Turn on once per copy: git config core.hooksPath dev/hooks     Skip in an emergency: git push --no-verify
+exec node "$(git rev-parse --show-toplevel)/dev/check/run.mjs" --push </dev/null

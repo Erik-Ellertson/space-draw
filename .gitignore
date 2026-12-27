@@ -1,2 +1,7 @@
 # Family photos and voice recordings stay out of this public repo. See README, "The chomper".
 /private/
+
+# What the checks remember, and pictures of what went wrong
+/dev/check/state.json*
+/dev/check/out/
+/.claude/skills/quiz/progress.json
