@@ -42,6 +42,7 @@ Then open the site in Chrome on the phone and tap **Install app** (in Settings: 
 - `real.js` – the Realistic look: planets, moons and stars shaded pixel by pixel
 - `maps/` – surface maps for the real planets and moons (see Credits)
 - `devour.js` – the black hole's "Swallow" mode (WebGL, with a plain canvas fallback)
+- `fly.js` – the Spray brush's animation: the can, the flight, the dust and the shake
 - `spray.js` – the Spray brush: the order of the worlds, their sizes, and where the moons go
 - `sounds.js` – all sound effects, made with Web Audio (no sound files, apart from the Chomper's optional private ones)
 - `chomper.js` – the Chomper's puppet face, drawn in code (see below)
@@ -77,7 +78,7 @@ Saturn's rings have their real proportions, gaps included. Jupiter and Neptune h
 
 ## The Spray brush
 
-Draw with it and worlds pour out: the Sun, the planets, dwarf planets, comets and asteroids, then exoplanets and stars, nearest to the Sun first (comets count from their closest point to the Sun) or mixed up. "Comets & asteroids" sprays only those, shuffled, in all sizes and each with a random face. Moons come out small, around their own planet. It keeps going while you hold still, and the next stroke carries on where the last one stopped; a new picture (or tapping "In order") starts again at the Sun. The Speed slider goes from two or three worlds a second at most, even when the finger races, to a flood. Pick a face for all of them, or a different one on each. It hisses softly like a spray can; next to it you can swap that for a raspberry (its pitch follows how fast you draw) or no sound at all.
+Draw with it and worlds pour out: the Sun, the planets, dwarf planets, comets and asteroids, then exoplanets and stars, nearest to the Sun first (comets count from their closest point to the Sun) or mixed up. "Comets & asteroids" sprays only those, shuffled, in all sizes and without faces. A little spray can shoots each world onto the paper, where it lands with a puff of dust and a small shake ("Spray shoots and shakes" in Settings turns that off). Moons come out small, around their own planet. It keeps going while you hold still, and the next stroke carries on where the last one stopped; a new picture (or tapping "In order") starts again at the Sun. The Speed slider goes from two or three worlds a second at most, even when the finger races, to a flood. Pick a face for all of them, or a different one on each. It hisses softly like a spray can; next to it you can swap that for a raspberry (its pitch follows how fast you draw) or no sound at all.
 
 The raspberry is made up, or recorded: `node dev/raspberry.mjs recording.wav` cuts a recording of one long raspberry into a start, a slow and uneven loop, and three ends (the longer you hold, the longer the end) in `private/` (never in git, see The Chomper).
 
