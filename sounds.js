@@ -1,4 +1,4 @@
-/* Scribble Space sounds: all made with Web Audio, no sound files. The one exception is private: see useVoice. */
+/* Scribble Space sounds: all made with Web Audio, no sound files. The exceptions: the sentence before printing (voice/), and private recordings, see useVoice. */
 (function(){
 const SND={enabled:()=>true}; // the app swaps this for its Sounds on/off switch
 let AC=null;
@@ -137,6 +137,10 @@ const SFX={
   if(!OPT.crunch)return;
   const hit=(at,f,q,v,d)=>{const n=a.createBufferSource(),b=a.createBiquadFilter(),h=a.createGain();n.buffer=noiseBuf(a,'white');b.type='bandpass';b.frequency.value=f;b.Q.value=q;h.gain.setValueAtTime(v,at);h.gain.exponentialRampToValueAtTime(.0001,at+d);n.connect(b).connect(h).connect(bus(a));n.start(at,Math.random()*1.5);n.stop(at+d+.01)};
   if(!say)hit(t,2200,3,.26,.03);if(ate)for(let i=0;i<4;i++)hit(t+.02+i*.026+Math.random()*.014,800+Math.random()*1500,1.6,.3-i*.05,.045)},
+ /* a spoken sentence. done: true when it has been said to the end (or after the same time, if there is no sound), false when it was stopped */
+ say(url,least=3.6){let s=null,off=false,res;const done=new Promise(r=>res=r),end=ok=>{if(off)return;off=true;res(ok)},later=t=>setTimeout(()=>end(true),t*1000);
+  (async()=>{const a=ac();if(!a)return later(least);try{const b=await a.decodeAudioData(await(await fetch(url)).arrayBuffer());if(off)return;s=a.createBufferSource();s.buffer=b;s.connect(bus(a));s.onended=()=>end(true);s.start();later(b.duration+2)}catch(e){later(least)}})();
+  return{done,stop(){end(false);if(s)try{s.stop()}catch(e){}}}},
  /* spray brush, the calm one: a quiet, steady hiss, like a real spray can. Air through a small nozzle, rounded off at the top so it never gets sharp */
  sc:null,
  canStart(){const a=ac();if(!a)return;if(this.sc)this.canStop();const t=a.currentTime,n=a.createBufferSource(),hp=a.createBiquadFilter(),bp=a.createBiquadFilter(),lp=a.createBiquadFilter(),g=a.createGain();

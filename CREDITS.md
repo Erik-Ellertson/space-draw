@@ -103,3 +103,7 @@ Three pictures had body parts hidden behind something, which were filled in by A
 | `turtle-4.webp` | – | CC0 | [source](https://www.inaturalist.org/observations/88196529) | cut out |
 | `turtle-5.webp` | – | CC0 | [source](https://www.inaturalist.org/observations/73968070) | cut out |
 | `turtle-6.webp` | – | CC0 | [source](https://www.inaturalist.org/observations/55066542) | cut out |
+
+## Voice
+
+`voice/print.mp3` is a computer voice, not a real person: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), voice `af_heart`.
