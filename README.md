@@ -94,6 +94,10 @@ Photos are drawn with a pen: `pen()` in `coloring.js` is the published method "C
 
 Starry paper becomes white with small black stars. The coloring page is saved as a copy, so the drawing stays as it was. "Color it now" puts the lines on the paper instead and picks the Fill tool (one undo step). 
 
+**Print coloring page** appears once the page is ready. A voice says that it will print on real paper and asks if you are sure; the big Cancel button leads back to the drawing the whole time, and "Yes, print!" only comes when the voice has finished (with the sound off: after the same time). Then the browser or Android shows its own print window. The app does not listen to the microphone. Only the part with the drawing on it is printed, turned and enlarged to fill a Letter page as well as its shape allows.
+
+An Android app built with a file `private/printer.txt` (one printer address per line, for example `192.168.1.20`) sends the page straight to that printer instead, black and white on Letter paper, with at least 45 seconds between two pages. Any AirPrint or Mopria printer should do. Only such a copy has the internet permission, because Android needs it for the home network too, so don't hand it out: `./gradlew assembleRelease -Pprinter=none` builds the normal one.
+
 The Coloring page style of the stamps is made another way, from the flat version of the stamp, and only has lines. They are thin pencil strokes, not pixels: `coloring.js` wears every line down to its middle, follows it from end to end and draws it as a smooth curve. A stamp is looked at once and the same strokes are used at every size, so the button shows what will land on the paper. Every area of one color gets a closed border, so Fill stays inside it.
 
 Eraser, black hole and Chomper share one button, **Erasers**, which remembers the last one used.

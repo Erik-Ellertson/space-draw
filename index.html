@@ -417,6 +417,31 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 #pgview i{width:54px;height:54px;border-radius:50%;border:6px solid #ffffff55;border-top-color:#ffd23f;animation:spin .9s linear infinite}
 #pgview:not(.wait) i{display:none}
 @keyframes spin{to{transform:rotate(1turn)}}
+#prb{display:flex;align-items:center;justify-content:center;gap:8px}
+#prb[hidden]{display:none}
+#prb svg{width:24px;height:24px;flex:none}
+/* are you sure? Cancel is there the whole time; Yes comes when the voice has finished, in a spot that was kept free, so nothing moves under a finger */
+#prov{z-index:7;place-items:center;background:#080f2bf2}
+#prov .sheet{border-radius:22px;text-align:center;padding:18px}
+#prov h2{font-size:clamp(24px,5.500vmin,38px);margin:10px 0 0}
+#prov p{margin:2px 0 14px;font-size:clamp(17px,3.600vmin,24px)}
+#prpic{position:relative;width:min(230px,34dvh);margin:0 auto;aspect-ratio:1/.92;overflow:hidden}
+#prpic svg{position:absolute;inset:0;width:100%;height:100%}
+#prpic div{position:absolute;left:24%;top:51%;width:52%;bottom:0;overflow:hidden}
+#prcv{display:block;width:100%;background:#fff;border-radius:0 0 4px 4px;animation:feed 3.400s ease-out both}
+@keyframes feed{from{transform:translateY(-100%)}}
+#prbar{display:grid;grid-template-columns:1.500fr 1fr;gap:12px}
+#prbar button{min-height:clamp(64px,15dvh,104px);border-radius:20px;font-size:clamp(20px,4.600vmin,32px);font-weight:800;display:flex;align-items:center;justify-content:center;gap:12px}
+#prbar svg{width:1.500em;height:1.500em;flex:none}
+#prno{background:var(--acc);color:var(--out)}
+#pryes{background:#3ddc7a;color:#06250f;visibility:hidden}
+#pryes.on{visibility:visible;animation:pop .35s cubic-bezier(.3,1.700,.5,1)}
+@keyframes pop{from{transform:scale(.3)}}
+@media(max-width:420px){#prbar{grid-template-columns:1fr}}
+/* on paper: only the coloring page */
+#prt{display:none}
+/* pinned to the sheet: sized in vh, Waterfox and Firefox add an empty second page */
+@media print{html,body{background:#fff!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important;display:block!important;overflow:visible!important}body>*{display:none!important}body>#prt{display:block!important;position:fixed;inset:0}#prt img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}}
 #svst,#gnote{color:var(--mut);font-size:14px;min-height:20px;margin:8px 0 0}
 /* settings: one line each */
 #stl h3{margin:16px 0 2px;font-size:15px;font-weight:800;color:var(--acc);letter-spacing:.02em}
@@ -489,6 +514,7 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
       <button id="sv" class="pri">Save</button>
       <button id="svnew" class="ghost" hidden>Save as new</button>
       <button id="pghere" class="ghost" hidden>Color it now</button>
+      <button id="prb" class="ghost" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8.500V3h10v5.500M7 17.500H4.500A1.500 1.500 0 0 1 3 16v-6a1.500 1.500 0 0 1 1.500-1.500h15A1.500 1.500 0 0 1 21 10v6a1.500 1.500 0 0 1-1.500 1.500H17M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>Print coloring page</button>
       <button id="dlb" class="ghost">Download picture</button>
       <button id="shb" class="ghost" hidden>Share</button>
       <button id="svx" class="ghost">Cancel</button>
@@ -496,6 +522,18 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
     <p id="svst" aria-live="polite"></p>
   </div>
 </div>
+<div class="ov" id="prov" hidden>
+  <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="prh" aria-describedby="prq">
+    <div id="prpic" aria-hidden="true"><svg viewBox="0 0 100 92"><path d="M27 34V8q0-3 3-3h40q3 0 3 3v26z" fill="#dfe6ff"/><rect x="8" y="28" width="84" height="40" rx="8" fill="#93a5d8"/><rect x="8" y="28" width="84" height="13" rx="6.500" fill="#b9c6ee"/><circle cx="81" cy="35" r="3" fill="#3ddc7a"/><rect x="19" y="44" width="62" height="6" rx="3" fill="#1b1f3b"/></svg><div><canvas id="prcv"></canvas></div></div>
+    <h2 id="prh">This will print on real paper!</h2>
+    <p id="prq">Are you sure you want to do that?</p>
+    <div id="prbar">
+      <button id="prno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"/></svg>Cancel</button>
+      <button id="pryes" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8.500V3h10v5.500M7 17.500H4.500A1.500 1.500 0 0 1 3 16v-6a1.500 1.500 0 0 1 1.500-1.500h15A1.500 1.500 0 0 1 21 10v6a1.500 1.500 0 0 1-1.500 1.500H17M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>Yes, print!</button>
+    </div>
+  </div>
+</div>
+<div id="prt" aria-hidden="true"></div>
 <div class="ov" id="gov" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="gh">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><h2 id="gh" style="margin:0 auto 0 0">My drawings</h2><button id="gx" class="ghost">Close</button></div>
@@ -1583,7 +1621,7 @@ async function delItem(it,btn){
  }catch(e){btn.disabled=false;toast("Couldn't delete that one")}
 }
 /* ---------- coloring page: the drawing as clean lines (coloring.js) ---------- */
-let PG=null,pgOn=false; // PG: {rev, cv, blob} of the last one made
+let PG=null,pgOn=false; // PG: {rev, cv, blob, sheet} of the last one made
 const pgFresh=()=>!!PG&&PG.rev===rev&&PG.cv.width===base.width&&PG.cv.height===base.height; // turning the device changes the paper too
 const SVB=['sv','svnew','dlb','shb','pghere'];
 // the undo history knows which stamp every pixel belongs to: that is how each one gets its own outline. Newest steps first, and it stops after a few seconds
@@ -1597,16 +1635,35 @@ async function pgMake(){
  if(pgFresh())return PG;const w=base.width,h=base.height,at=rev;
  const px=bctx.getImageData(0,0,w,h).data,im=await SD_COLORING.make(px,w,h,{bg:bgPx,n:bgN,stars:bgT.stars||[],s:DPR,own:await whoDrew(px,w,h),size:hist.slice(0,pos).map(e=>Math.max(e.w,e.h))});
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').putImageData(im,0,0);
- return PG={rev:at,cv,blob:await new Promise(r=>cv.toBlob(r,'image/png'))}}
-function saveUI(){$('pgsw').setAttribute('aria-checked',pgOn);$('pgview').hidden=!pgOn;$('pghere').hidden=!pgOn;$('svnew').hidden=!S.cur||pgOn;$('sv').textContent=pgOn?'Save coloring page':S.cur?'Update this drawing':'Save'}
+ return PG={rev:at,cv,sheet:im.sheet,blob:await new Promise(r=>cv.toBlob(r,'image/png'))}}
+function saveUI(){$('pgsw').setAttribute('aria-checked',pgOn);$('pgview').hidden=!pgOn;$('pghere').hidden=!pgOn;$('prb').hidden=!(pgOn&&pgFresh()&&canPrint());$('svnew').hidden=!S.cur||pgOn;$('sv').textContent=pgOn?'Save coloring page':S.cur?'Update this drawing':'Save'}
 $('pgsw').onclick=async()=>{pgOn=!pgOn;saveUI();const st=$('svst');st.textContent='';if(!pgOn)return;
  for(const b of SVB)$(b).disabled=true;$('pgview').classList.add('wait');st.textContent='Drawing the lines…';$('pgcv').width=paper.width;$('pgcv').height=paper.height; // empty, in the shape of the drawing
- try{const c=await pgMake(),v=$('pgcv');v.width=c.cv.width;v.height=c.cv.height;v.getContext('2d').drawImage(c.cv,0,0);st.textContent=''}
+ try{const c=await pgMake(),v=$('pgcv');v.width=c.cv.width;v.height=c.cv.height;v.getContext('2d').drawImage(c.cv,0,0);st.textContent='';saveUI()}
  catch(e){pgOn=false;saveUI();st.textContent="Couldn't make the coloring page."}
  $('pgview').classList.remove('wait');for(const b of SVB)$(b).disabled=false};
 // put the coloring page on the paper, as one step that Undo takes back
 $('pghere').onclick=()=>{if(!PG||act!==null||busy)return;const gb=S.bg;begin();setBg('#ffffff');paintBg(ctx,0,0,paper.width,paper.height);ctx.drawImage(PG.cv,0,0);growAll();commit({gb,ga:S.bg});S.cur=null;$('svov').hidden=true;
  setTool('fill');if(rgb(S.color).every(v=>v>235))setColor('#3557d6');toast('Tap to fill it in! Undo brings your drawing back')};
+/* ---------- printing a coloring page ----------
+ A voice says that this is real paper. Only when it has finished does the Yes button come; Cancel works the whole time and leads back to the drawing.
+ A browser or phone then shows its own print window. Only an Android app built with private/printer.txt sends the page straight to that printer. */
+const canPrint=()=>AND?!!AND.printPage:!inClaude&&typeof window.print==='function',direct=()=>{try{return!!AND&&AND.printsDirect()}catch(e){return false}};
+let prSay=null,prAt=-1e9,prCv=null,prPng=null;
+function prClose(){if(prSay)prSay.stop();prSay=null;$('prov').hidden=true;$('svov').hidden=true;prCv=prPng=null}
+$('prb').onclick=async()=>{if(!PG||prSay)return;
+ if(performance.now()-prAt<45000){toast('Already printing! Go look at the printer');return} // straight to the printer: not ten times in a row
+ const c=$('prcv'),y=$('pryes'),k=prCv=PG.sheet(2448,3198);prPng=new Promise(r=>k.toBlob(r,'image/png')); // Letter paper without its margins, 300 dots per inch
+ c.width=360;c.height=Math.round(360*k.height/k.width);c.getContext('2d').drawImage(k,0,0,c.width,c.height);y.disabled=true;y.classList.remove('on');$('prov').hidden=false;$('prno').focus({preventScroll:true});
+ const s=prSay=SFX.say('voice/print.mp3');if(await s.done&&prSay===s){y.disabled=false;y.classList.add('on')}};
+$('prno').onclick=prClose;
+$('pryes').onclick=async()=>{if(!PG||$('pryes').disabled)return;$('pryes').disabled=true;const p=prCv,png=prPng,n=fname();
+ if(AND){const d=direct();if(d){prAt=performance.now();toast('Printing! Go look at the printer')}prClose();try{AND.printPage(await b64(await png),n)}catch(e){prAt=-1e9;toast("Couldn't print")}return}
+ prClose();const box=$('prt'),im=new Image(),st=document.createElement('style'),t=document.title,u=URL.createObjectURL(await png);st.textContent='@page{size:'+(p.width>p.height?'landscape':'portrait')+';margin:5mm}';im.src=u;try{await im.decode()}catch(e){}
+ box.replaceChildren(st,im);document.title=n;addEventListener('afterprint',()=>{document.title=t;box.replaceChildren();URL.revokeObjectURL(u)},{once:true});window.print()};
+// the Android app says how it went
+window.sdPrinted=ok=>{if(!ok){prAt=-1e9;toast("The printer didn't answer")}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&prSay)prClose()});
 // what the Save sheet hands out: the drawing, or its coloring page
 const outBlob=()=>pgOn&&PG?Promise.resolve(PG.blob):toBlob();
 const canShare=()=>!!AND||!inClaude&&navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/png'})],'a.png',{type:'image/png'})]});
@@ -1655,8 +1712,9 @@ $('gal').onclick=()=>{$('gov').hidden=false};
 $('gx').onclick=()=>$('gov').hidden=true;
 $('stov').addEventListener('click',e=>{if(e.target.id==='stov')setClose()});
 for(const o of['svov','gov','cpov','nwov'])$(o).addEventListener('click',e=>{if(e.target.id===o)$(o).hidden=true});
+$('prov').addEventListener('click',e=>{if(e.target.id==='prov')prClose()});
 // Android back button: close an open sheet first; returning false lets the app go to the background
-window.sdBack=()=>{if(!$('stov').hidden){setClose();return true}for(const o of['cpov','nwov','svov','gov'])if(!$(o).hidden){$(o).hidden=true;return true}return false};
+window.sdBack=()=>{if(!$('prov').hidden){prClose();return true}if(!$('stov').hidden){setClose();return true}for(const o of['cpov','nwov','svov','gov'])if(!$(o).hidden){$(o).hidden=true;return true}return false};
 // the Android app calls this when it goes to the background, so nothing is lost if Android closes it
 window.sdStash=()=>{stash()};
 
