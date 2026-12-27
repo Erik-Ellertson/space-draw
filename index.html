@@ -40,7 +40,7 @@ h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;fo
   <h1><button id="set" aria-label="Scribble Space: settings"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="17" rx="15" ry="5" fill="none" stroke="#ffd23f" stroke-width="2.5" transform="rotate(-18 16 17)"/><circle cx="16" cy="16" r="8.5" fill="#ff8c5a" stroke="#1b1f3b" stroke-width="1.5"/><circle cx="13" cy="15" r="1.4" fill="#1b1f3b"/><circle cx="19" cy="15" r="1.4" fill="#1b1f3b"/><path d="M13 18.5q3 2.5 6 0" fill="none" stroke="#1b1f3b" stroke-width="1.5" stroke-linecap="round"/></svg><span>Scribble Space</span><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></h1>
   <button id="new" aria-label="New picture"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10v7M8.5 13.5h7"/></svg></button>
   <button id="gal" aria-label="My drawings"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg></button>
-  <button id="save"><svg viewBox="0 0 24 24"><path d="M12 3v11M7.5 9.5L12 14l4.5-4.5"/><path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></svg>Save</button>
+  <button id="save"><svg viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M5 3h11.500L21 7.500V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="none"/><path d="M7.500 3v5h7.500V3" fill="none"/><path d="M7 21v-7.500h10V21" fill="none"/></svg>Save</button>
 </header>
 
 <style>
@@ -409,17 +409,30 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 .ghost{background:var(--pan2)}
 #nm{width:100%;font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid #34449a;background:#0f1846;color:var(--ink);-webkit-user-select:text;user-select:text}
 #pgrow{margin-top:8px;border:0}
-#pgview{height:min(34dvh,300px);display:grid;place-items:center;margin:4px 0 2px}
-#pgview[hidden]{display:none}
-#pgview canvas{max-width:100%;max-height:min(34dvh,300px);border-radius:10px;background:#fff}
+#pgrow[hidden],.svc[hidden],#ogview{display:none}
+/* two pictures side by side, each with its own buttons; .two is set by saveUI. Small screens: one at a time, with the switch */
+#svtwo{display:grid;gap:12px;margin:10px 0}
+.svc{min-width:0;display:flex;flex-direction:column;gap:8px}
+.svp,.two #ogview{height:min(34dvh,300px);display:grid;place-items:center}
+.svp canvas{max-width:100%;max-height:min(34dvh,300px);border-radius:10px;box-shadow:0 0 0 2px #ffffff30}
+#pgview canvas{background:#fff}
+.two .sheet{width:min(100%,820px)}
+.two #svtwo{grid-template-columns:1fr 1fr}
+.two .svc{background:#0f1945;border-radius:18px;padding:12px}
+.svb{min-height:56px;font-size:21px;font-weight:800;gap:10px;background:var(--acc);color:var(--out)}
+.svb.bw{background:#fff;color:#111}
+.svb svg{width:32px;height:32px}
+.svr{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.svr button{flex-direction:column;gap:3px;min-height:64px;padding:6px 2px;font-size:14px;line-height:1.1;background:var(--pan2)}
+.svr button[hidden]{display:none}
+.svr svg{width:30px;height:30px}
+#svx{width:100%;min-height:50px;font-size:18px;background:hsl(230 30% 29%)} /* quieter than the others */
+@media(max-height:700px){.svp,.two #ogview{height:27dvh}.svp canvas{max-height:27dvh}.svr button{min-height:58px}#svtwo{margin:6px 0 8px}#svov .sheet{padding-bottom:12px}#svst:empty{display:none}}
 #pgview>*{grid-area:1/1}
 #pgview.wait canvas{opacity:.35}
 #pgview i{width:54px;height:54px;border-radius:50%;border:6px solid #ffffff55;border-top-color:#ffd23f;animation:spin .9s linear infinite}
 #pgview:not(.wait) i{display:none}
 @keyframes spin{to{transform:rotate(1turn)}}
-#prb{display:flex;align-items:center;justify-content:center;gap:8px}
-#prb[hidden]{display:none}
-#prb svg{width:24px;height:24px;flex:none}
 /* are you sure? Cancel is there the whole time; Yes comes when the voice has finished, in a spot that was kept free, so nothing moves under a finger */
 #prov{z-index:7;place-items:center;background:#080f2bf2}
 #prov .sheet{border-radius:22px;text-align:center;padding:18px}
@@ -492,6 +505,17 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 @media(orientation:landscape) and (max-height:600px){
  .ov{place-items:center}
  .sheet{border-radius:22px;max-height:96dvh;padding:12px 14px 14px}
+ /* Save: the picture next to its buttons */
+ #svov .sheet h2{font-size:20px;margin-bottom:6px}
+ #svov .op{padding:4px 0;margin-top:2px}
+ #svtwo{margin:6px 0 8px}
+ #svov:not(.two) .svc:not([hidden]){display:grid;grid-template:1fr auto/auto minmax(0,1fr);gap:8px 14px;align-items:center}
+ #svov:not(.two) .svp{grid-row:1/3;height:auto}
+ #svov:not(.two) .svp canvas{max-height:min(34dvh,200px);max-width:36vw}
+ #svov:not(.two) #svca:not([hidden]){grid-template:auto/1fr 1fr}
+ .svr button{min-height:58px}
+ #svx{min-height:44px}
+ #svst:empty{display:none}
  /* colour picker: wheel on the left, the rest on the right */
  .cpk{width:min(100% - 16px,760px);height:96dvh;display:grid;grid-template:auto auto auto minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1fr);gap:4px 16px}
  #cpwrap{grid-area:1/1/6/2;min-height:0}
@@ -509,16 +533,15 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
     <h2 id="svh">Save this drawing</h2>
     <input id="nm" maxlength="60" aria-label="Drawing name" autocomplete="off">
     <div class="op" id="pgrow"><svg class="pgi" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="2" fill="#fff"/><g fill="none" stroke="#14162a" stroke-width="1.5" stroke-linecap="round"><path d="M8 13.300a4.500 4.500 0 1 1 7.800 1.400M9.700 15.900a4.500 4.500 0 0 0 4.300.200"/><path d="M8.100 10.700C5.900 12.400 4.500 14.200 5 15.100c.8 1.400 4.600.4 8.600-1.900s6.600-5.100 5.800-6.500c-.5-.9-2.500-.7-5 .2"/></g></svg><span>Make it a coloring page<small>White paper, black lines. Your drawing stays as it is.</small></span><button class="sw2" id="pgsw" role="switch" aria-checked="false" aria-label="Make it a coloring page"><i></i></button></div>
-    <div id="pgview" hidden><canvas id="pgcv" role="img" aria-label="How the coloring page will look"></canvas><i aria-hidden="true"></i></div>
-    <div class="bar">
-      <button id="sv" class="pri">Save</button>
-      <button id="svnew" class="ghost" hidden>Save as new</button>
-      <button id="pghere" class="ghost" hidden>Color it now</button>
-      <button id="prb" class="ghost" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8.500V3h10v5.500M7 17.500H4.500A1.500 1.500 0 0 1 3 16v-6a1.500 1.500 0 0 1 1.500-1.500h15A1.500 1.500 0 0 1 21 10v6a1.500 1.500 0 0 1-1.500 1.500H17M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>Print coloring page</button>
-      <button id="dlb" class="ghost">Download picture</button>
-      <button id="shb" class="ghost" hidden>Share</button>
-      <button id="svx" class="ghost">Cancel</button>
+    <div id="svtwo">
+      <div class="svc" id="svca"><div class="svp" id="ogview"><canvas id="ogcv" role="img" aria-label="Your drawing"></canvas></div>
+        <button id="sv" class="svb" aria-label="Save the drawing"><svg viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.8;stroke:#1b1f3b"><path d="M5 3h11.500L21 7.500V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="#4f7bff"/><path d="M7.500 3v5h7.500V3" fill="#e8edff"/><path d="M7 21v-7.500h10V21" fill="#fff"/></svg>Save</button>
+        <div class="svr"><button id="svnew" hidden aria-label="Save as a new drawing"><svg viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.8"><path d="M20 10V7.500L15.500 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M7.500 3v5H14V3M7 21v-7.500h4"/><path d="M17.500 13.500v8M13.500 17.500h8" style="stroke-width:2.600"/></svg>Save new</button><button id="dlb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.5 9.5L12 14l4.5-4.5"/><path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></svg>Download</button><button id="shb" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.300 10.800l7.400-4.300M8.300 13.200l7.400 4.300"/><circle cx="6" cy="12" r="2.700"/><circle cx="18" cy="5.200" r="2.700"/><circle cx="18" cy="18.800" r="2.700"/></svg>Share</button></div></div>
+      <div class="svc" id="svcb"><div class="svp" id="pgview"><canvas id="pgcv" role="img" aria-label="Your drawing as a coloring page"></canvas><i aria-hidden="true"></i></div>
+        <button id="pgsv" class="svb bw" aria-label="Save the coloring page"><svg viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.8;stroke:#111"><path d="M5 3h11.500L21 7.500V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="#fff"/><path d="M7.500 3v5h7.500V3" fill="#fff"/><path d="M7 21v-7.500h10V21" fill="#fff"/></svg>Save</button>
+        <div class="svr"><button id="pghere" aria-label="Color it now"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="cig" gradientUnits="userSpaceOnUse" x1="2" y1="0" x2="17" y2="0"><stop offset="0" stop-color="#6d7288"/><stop offset=".22" stop-color="#c3c7d6"/><stop offset=".38" stop-color="#ff5a5a"/><stop offset=".52" stop-color="#ffa62e"/><stop offset=".65" stop-color="#ffe14d"/><stop offset=".78" stop-color="#4fd06a"/><stop offset=".9" stop-color="#3aa0ff"/><stop offset="1" stop-color="#b06cff"/></linearGradient></defs><path d="M2.500 15.500c1.200-4 3.600-4 4.300 0s2.900 5.500 4.200 1.500 2.800-4.500 4.600-1.800" stroke="url(#cig)" style="stroke:url(#cig);stroke-width:3.800"/><path d="M21.700 2.300l-3 5.600" style="stroke:#d9a066;stroke-width:2.800"/><path d="M16.800 7.600l3.300 1.800c.2 2.700-1.500 5-4.500 6 .1-2.400-.3-5.300 1.200-7.800z" style="fill:#b06cff;stroke:#fff;stroke-width:1.100"/></svg>Color it</button><button id="prb" aria-label="Print the coloring page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8.500V3h10v5.500M7 17.500H4.500A1.500 1.500 0 0 1 3 16v-6a1.500 1.500 0 0 1 1.500-1.500h15A1.500 1.500 0 0 1 21 10v6a1.500 1.500 0 0 1-1.500 1.500H17M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>Print</button><button id="pgdl" aria-label="Download the coloring page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.5 9.5L12 14l4.5-4.5"/><path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></svg>Download</button><button id="pgsh" hidden aria-label="Share the coloring page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.300 10.800l7.400-4.300M8.300 13.200l7.400 4.300"/><circle cx="6" cy="12" r="2.700"/><circle cx="18" cy="5.200" r="2.700"/><circle cx="18" cy="18.800" r="2.700"/></svg>Share</button></div></div>
     </div>
+    <button id="svx" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>Cancel</button>
     <p id="svst" aria-live="polite"></p>
   </div>
 </div>
@@ -528,7 +551,7 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
     <h2 id="prh">This will print on real paper!</h2>
     <p id="prq">Are you sure you want to do that?</p>
     <div id="prbar">
-      <button id="prno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"/></svg>Cancel</button>
+      <button id="prno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>Cancel</button>
       <button id="pryes" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8.500V3h10v5.500M7 17.500H4.500A1.500 1.500 0 0 1 3 16v-6a1.500 1.500 0 0 1 1.500-1.500h15A1.500 1.500 0 0 1 21 10v6a1.500 1.500 0 0 1-1.500 1.500H17M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>Yes, print!</button>
     </div>
   </div>
@@ -1623,25 +1646,33 @@ async function delItem(it,btn){
 /* ---------- coloring page: the drawing as clean lines (coloring.js) ---------- */
 let PG=null,pgOn=false; // PG: {rev, cv, blob, sheet} of the last one made
 const pgFresh=()=>!!PG&&PG.rev===rev&&PG.cv.width===base.width&&PG.cv.height===base.height; // turning the device changes the paper too
-const SVB=['sv','svnew','dlb','shb','pghere'];
+const SVA=['sv','svnew','dlb','shb'],SVP=['pgsv','pghere','prb','pgdl','pgsh']; // the buttons of the drawing, and of its coloring page
+let svTwo=false,svW=0,svBusy=false,pgRun=null,pgBad=-1;const pgStop=new Error('closed'); // svTwo: room for both pictures. pgBad: the rev whose page could not be made
 // the undo history knows which stamp every pixel belongs to: that is how each one gets its own outline. Newest steps first, and it stops after a few seconds
 async function whoDrew(px,w,h){
- const O=SD_COLORING.owners(px,w,h,isDark(S.bg)),c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true}),t=performance.now();
- try{for(let i=pos-1;i>=0&&performance.now()-t<4000;i--){const e=hist[i];let d=e.b.raw;
+ const at=rev;
+ const O=SD_COLORING.owners(px,w,h,isDark(S.bg)),STOP=()=>at!==rev||$('svov').hidden,c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true}),t=performance.now();let y=t;
+ try{for(let i=pos-1;i>=0&&performance.now()-t<4000&&!STOP();i--){const e=hist[i];let d=e.b.raw;
+  if(performance.now()-y>20){await wait(0);y=performance.now();if(STOP())break} // let a finger get through
   if(!d){const b=await createImageBitmap(e.b.blob);if(c.width<e.w)c.width=e.w;if(c.height<e.h)c.height=e.h;x.clearRect(0,0,e.w,e.h);x.drawImage(b,0,0);b.close&&b.close();d=x.getImageData(0,0,e.w,e.h)}
   O.add(i+1,e.x,e.y,e.w,e.h,d.data)}}catch(e){}
- return O.done()}
+ if(STOP())throw pgStop;return O.done()}
 async function pgMake(){
  if(pgFresh())return PG;const w=base.width,h=base.height,at=rev;
  const px=bctx.getImageData(0,0,w,h).data,im=await SD_COLORING.make(px,w,h,{bg:bgPx,n:bgN,stars:bgT.stars||[],s:DPR,own:await whoDrew(px,w,h),size:hist.slice(0,pos).map(e=>Math.max(e.w,e.h))});
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').putImageData(im,0,0);
  return PG={rev:at,cv,sheet:im.sheet,blob:await new Promise(r=>cv.toBlob(r,'image/png'))}}
-function saveUI(){$('pgsw').setAttribute('aria-checked',pgOn);$('pgview').hidden=!pgOn;$('pghere').hidden=!pgOn;$('prb').hidden=!(pgOn&&pgFresh()&&canPrint());$('svnew').hidden=!S.cur||pgOn;$('sv').textContent=pgOn?'Save coloring page':S.cur?'Update this drawing':'Save'}
-$('pgsw').onclick=async()=>{pgOn=!pgOn;saveUI();const st=$('svst');st.textContent='';if(!pgOn)return;
- for(const b of SVB)$(b).disabled=true;$('pgview').classList.add('wait');st.textContent='Drawing the lines…';$('pgcv').width=paper.width;$('pgcv').height=paper.height; // empty, in the shape of the drawing
- try{const c=await pgMake(),v=$('pgcv');v.width=c.cv.width;v.height=c.cv.height;v.getContext('2d').drawImage(c.cv,0,0);st.textContent='';saveUI()}
- catch(e){pgOn=false;saveUI();st.textContent="Couldn't make the coloring page."}
- $('pgview').classList.remove('wait');for(const b of SVB)$(b).disabled=false};
+function saveUI(){
+ const ok=pgFresh();$('svov').classList.toggle('two',svTwo);$('pgrow').hidden=svTwo;$('pgsw').setAttribute('aria-checked',pgOn);$('svca').hidden=!svTwo&&pgOn;$('svcb').hidden=!svTwo&&!pgOn;
+ $('svnew').hidden=!S.cur;$('prb').hidden=!canPrint();for(const b of SVA)$(b).disabled=svBusy;for(const b of SVP)$(b).disabled=svBusy||!ok;$('pgview').classList.toggle('wait',!ok&&pgBad!==rev)}
+// both pictures; the coloring page takes a moment and comes when it is ready, the drawing can be saved meanwhile
+function svDraw(){
+ if(svW!==innerWidth){svW=innerWidth;svTwo=innerWidth>=640&&innerHeight>=480} // not when only the height changes: that is the keyboard
+ const v=$('ogcv'),k=Math.min(1,800/Math.max(paper.width,paper.height));if(svTwo){v.width=Math.round(paper.width*k);v.height=Math.round(paper.height*k);const c=v.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(paper,0,0,v.width,v.height)}
+ const p=$('pgcv');if(!pgFresh()||p.width!==paper.width||p.height!==paper.height){p.width=paper.width;p.height=paper.height}if(pgFresh())p.getContext('2d').drawImage(PG.cv,0,0);
+ saveUI();if((svTwo||pgOn)&&!pgFresh()&&pgBad!==rev&&!pgRun)pgRun=wait(60).then(pgMake).catch(e=>{if(e===pgStop)return;pgBad=rev;$('svst').textContent="Couldn't make the coloring page."}).then(()=>{pgRun=null;if(!$('svov').hidden)svDraw()})}
+$('pgsw').onclick=()=>{pgOn=!pgOn;$('svst').textContent='';if(pgOn)pgBad=-1;svDraw()};
+{let t;addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(()=>{if(!$('svov').hidden)svDraw()},700)})}
 // put the coloring page on the paper, as one step that Undo takes back
 $('pghere').onclick=()=>{if(!PG||act!==null||busy)return;const gb=S.bg;begin();setBg('#ffffff');paintBg(ctx,0,0,paper.width,paper.height);ctx.drawImage(PG.cv,0,0);growAll();commit({gb,ga:S.bg});S.cur=null;$('svov').hidden=true;
  setTool('fill');if(rgb(S.color).every(v=>v>235))setColor('#3557d6');toast('Tap to fill it in! Undo brings your drawing back')};
@@ -1657,7 +1688,7 @@ $('prb').onclick=async()=>{if(!PG||prSay)return;
  c.width=360;c.height=Math.round(360*k.height/k.width);c.getContext('2d').drawImage(k,0,0,c.width,c.height);y.disabled=true;y.classList.remove('on');$('prov').hidden=false;$('prno').focus({preventScroll:true});
  const s=prSay=SFX.say('voice/print.mp3');if(await s.done&&prSay===s){y.disabled=false;y.classList.add('on')}};
 $('prno').onclick=prClose;
-$('pryes').onclick=async()=>{if(!PG||$('pryes').disabled)return;$('pryes').disabled=true;const p=prCv,png=prPng,n=fname();
+$('pryes').onclick=async()=>{if(!PG||$('pryes').disabled)return;$('pryes').disabled=true;const p=prCv,png=prPng,n=fname(true);
  if(AND){const d=direct();if(d){prAt=performance.now();toast('Printing! Go look at the printer')}prClose();try{AND.printPage(await b64(await png),n)}catch(e){prAt=-1e9;toast("Couldn't print")}return}
  prClose();const box=$('prt'),im=new Image(),st=document.createElement('style'),t=document.title,u=URL.createObjectURL(await png);st.textContent='@page{size:'+(p.width>p.height?'landscape':'portrait')+';margin:5mm}';im.src=u;try{await im.decode()}catch(e){}
  box.replaceChildren(st,im);document.title=n;addEventListener('afterprint',()=>{document.title=t;box.replaceChildren();URL.revokeObjectURL(u)},{once:true});window.print()};
@@ -1665,24 +1696,25 @@ $('pryes').onclick=async()=>{if(!PG||$('pryes').disabled)return;$('pryes').disab
 window.sdPrinted=ok=>{if(!ok){prAt=-1e9;toast("The printer didn't answer")}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&prSay)prClose()});
 // what the Save sheet hands out: the drawing, or its coloring page
-const outBlob=()=>pgOn&&PG?Promise.resolve(PG.blob):toBlob();
+const outBlob=cp=>cp?Promise.resolve(PG.blob):toBlob();
 const canShare=()=>!!AND||!inClaude&&navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/png'})],'a.png',{type:'image/png'})]});
 function openSave(){
  $('nm').value=S.cur?S.cur.name:'Drawing '+new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'});
- pgOn=false;saveUI();$('svst').textContent='';
- $('dlb').hidden=inClaude&&!DL;if(AND)$('dlb').textContent='Save to Pictures';try{$('shb').hidden=!canShare()}catch(e){$('shb').hidden=true}
- for(const b of SVB)$(b).disabled=false;$('svov').hidden=false;
+ pgOn=svBusy=false;pgBad=-1;svW=0;$('svst').textContent='';
+ $('dlb').hidden=$('pgdl').hidden=inClaude&&!DL;let sh=false;try{sh=canShare()}catch(e){}$('shb').hidden=$('pgsh').hidden=!sh;
+ $('svov').hidden=false;svDraw();
 }
 $('save').onclick=openSave;
 $('svx').onclick=()=>$('svov').hidden=true;
 $('sv').onclick=()=>doSave(false);
+$('pgsv').onclick=()=>doSave(true,true);
 $('svnew').onclick=()=>doSave(true);
-async function doSave(asNew){
- const cp=pgOn&&PG,name=($('nm').value.trim()||'My drawing')+(cp?' (coloring page)':''),st=$('svst'),bg=cp?'#ffffff':S.bg,keep=S.cur;if(cp)asNew=true; // the drawing itself stays the one being worked on
- for(const b of SVB)$(b).disabled=true;st.textContent='Saving…';
+async function doSave(asNew,cp){
+ const name=($('nm').value.trim()||'My drawing')+(cp?' (coloring page)':''),st=$('svst'),bg=cp?'#ffffff':S.bg,keep=S.cur; // cp: its coloring page, always a new one. The drawing itself stays the one being worked on
+ svBusy=true;saveUI();st.textContent='Saving…';
  await Promise.race([ready,wait(8000)]);
  try{
-  const blob=await outBlob(),at=Date.now();
+  const blob=await outBlob(cp),at=Date.now();
   if(mode==='cloud'){
    const up=await AS.upload(blob,{type:'image/png'});
    if(S.cur&&!asNew&&S.cur.mode==='cloud'){const old=S.cur.img;await DB.doc('drawings/'+S.cur.id).set({name,img:up.id,at,bg:S.bg});S.cur={...S.cur,name,img:up.id};if(old&&old!==up.id)AS.delete(old).catch(()=>{})}
@@ -1697,17 +1729,19 @@ async function doSave(asNew){
  }catch(e){
   const c=e&&e.code;
   st.textContent=c==='quota_or_state'||(e&&e.name==='QuotaExceededError')?'Storage is full. Delete an old drawing and try again.':c==='rate_limited'?'Too fast! Wait a moment and try again.':"Couldn't save. Try again in a moment.";
-  for(const b of SVB)$(b).disabled=false;
+  svBusy=false;saveUI();
  }
 }
-const fname=()=>(($('nm').value.trim()||'drawing')+(pgOn?' coloring page':'')).replace(/[^\w\- ]+/g,'').trim()||'drawing';
-$('dlb').onclick=async()=>{
- const st=$('svst');const blob=await outBlob(),fn=fname()+'.png';
+const fname=cp=>(($('nm').value.trim()||'drawing')+(cp?' coloring page':'')).replace(/[^\w\- ]+/g,'').trim()||'drawing';
+async function download(cp){
+ const st=$('svst'),blob=await outBlob(cp),fn=fname(cp)+'.png';
  if(AND){try{st.textContent=AND.savePicture(await b64(blob),fn)?'Saved to your Pictures.':"Couldn't save the picture."}catch(e){st.textContent="Couldn't save the picture."}return}
  if(inClaude){if(!DL)return;try{await DL.save({filename:fn,data:blob});st.textContent='Downloaded.'}catch(e){const c=e&&e.code;if(c==='declined')return;st.textContent=c==='host_unavailable'?"This app can't save files. Open the page in a browser to download.":"Couldn't download the picture."}return}
  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},2000);st.textContent='Downloaded.';
-};
-$('shb').onclick=async()=>{try{const blob=await outBlob();if(AND){AND.sharePicture(await b64(blob),fname()+'.png');return}await navigator.share({files:[new File([blob],fname()+'.png',{type:'image/png'})],title:$('nm').value})}catch(e){}};
+}
+$('dlb').onclick=()=>download();$('pgdl').onclick=()=>download(true);
+async function share(cp){try{const blob=await outBlob(cp);if(AND){AND.sharePicture(await b64(blob),fname(cp)+'.png');return}await navigator.share({files:[new File([blob],fname(cp)+'.png',{type:'image/png'})],title:$('nm').value})}catch(e){}}
+$('shb').onclick=()=>share();$('pgsh').onclick=()=>share(true);
 $('gal').onclick=()=>{$('gov').hidden=false};
 $('gx').onclick=()=>$('gov').hidden=true;
 $('stov').addEventListener('click',e=>{if(e.target.id==='stov')setClose()});

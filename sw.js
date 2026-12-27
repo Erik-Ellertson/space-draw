@@ -1,5 +1,5 @@
 /* Scribble Space offline support: keeps the app working with no internet. */
-const V='spacedoodles-v23';
+const V='spacedoodles-v24';
 const SHELL=['./','index.html','real.js','stamps.js','shapes.js','space.js','photos.js','coloring.js','movers.js','sounds.js','chomper.js','devour.js','spray.js','fly.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','fonts/baloo2-latin.woff2','voice/print.mp3'];
 for(const m of'callisto ceres charon deimos dione earth enceladus europa ganymede iapetus io jupiter mars mercury mimas moon neptune phobos phoebe pluto rhea saturn tethys titan triton venus vesta'.split(' '))SHELL.push('maps/'+m+'.webp');
 for(const s of'andromeda ariane5 astronaut blackhole butterfly cassini catseye crabneb falcon9 gemini helix hoag horsehead hubble ingenuity iss juno jupiterc jwst lm m87 milkyway ngc1300 orionneb parker percy pillars pinwheel ringneb saturnv sgra shuttle skylab sls sombrero soyuz starship tdrs ufo voyager whirlpool'.split(' '))SHELL.push('space/'+s+'.webp');
