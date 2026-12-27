@@ -1,6 +1,6 @@
 /* Scribble Space coloring pages: turns a finished drawing into black lines and grey shading on white paper, ready to print or fill in.
    Runs in a Web Worker (this same file) where it can, so the app stays quick; otherwise on the page.
-   SD_COLORING.make(pixels, w, h, {bg, n, stars, s}) -> Promise of ImageData. SD_COLORING.trace and .draw: the Coloring page style of the stamps
+   SD_COLORING.make(pixels, w, h, {bg, n, stars, s}) -> Promise of ImageData; its sheet(A, B) is a canvas for the printer. SD_COLORING.trace and .draw: the Coloring page style of the stamps
      bg, n: the paper as a repeating n x n tile of pixels · stars: [[x, y, size], ..] on that tile · s: paper pixels per screen pixel */
 (function(){
 const ON=typeof document==='undefined'; // true inside the worker
@@ -255,10 +255,10 @@ function loops(m,w,h){
 if(ON){onmessage=e=>{const{px,w,h,o}=e.data;try{const r=page(px,w,h,o);postMessage({r},[r.grey.buffer])}catch(x){postMessage({err:String(x)})}};return}
 const src=document.currentScript&&document.currentScript.src,PENCIL='#262838';
 // draw what work() found: k = scale, lw = width of the pencil
-function paint(c,t,k,lw){
+function paint(c,t,k,lw,ink=PENCIL){
  const path=(L,close)=>{c.beginPath();for(const P of L){c.moveTo(P[0]*k,P[1]*k);if(P.length<8)for(let i=2;i<P.length;i+=2)c.lineTo(P[i]*k,P[i+1]*k);else{let i=2;for(;i<P.length-2;i+=2)c.quadraticCurveTo(P[i]*k,P[i+1]*k,(P[i]+P[i+2])/2*k,(P[i+1]+P[i+3])/2*k);c.lineTo(P[P.length-2]*k,P[P.length-1]*k)}if(close)c.closePath()}};
  c.save();c.lineCap=c.lineJoin='round';if(t.area){path(t.area,true);c.fillStyle='#fff';c.fill('evenodd')}
- c.fillStyle=c.strokeStyle=PENCIL;c.lineWidth=lw;path(t.fills,true);c.fill('evenodd');path(t.lines);c.stroke();
+ c.fillStyle=c.strokeStyle=ink;c.lineWidth=lw;path(t.fills,true);c.fill('evenodd');path(t.lines);c.stroke();
  for(const[x,y,q]of t.stars){const X=x*k,Y=y*k,R=q*k,r=R*.27;c.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,d=i%2?r:R;c.lineTo(X+Math.cos(a)*d,Y+Math.sin(a)*d)}c.fill()}
  c.restore()}
 /* One stamp on a see-through canvas, drawn at radius r: what to draw for its coloring page. The same strokes are used at every size,
@@ -269,10 +269,26 @@ function trace(cv,r){
  if(x1<0)return null;const s=Math.max(.7,r/68),m=Math.ceil(2*s)+3;x0-=m;y0-=m;const w=x1-x0+m+1,h=y1-y0+m+1,p=new Uint8ClampedArray(w*h*4).fill(255),fg=new Uint8Array(w*h);
  for(let y=Math.max(0,-y0);y<h&&y+y0<H;y++)for(let x=Math.max(0,-x0);x<w&&x+x0<W;x++){const k=(y*w+x)*4,q=((y+y0)*W+x+x0)*4,a=d[q+3]/255;fg[y*w+x]=a>.2?1:0;for(let j=0;j<3;j++)p[k+j]=d[q+j]*a+255*(1-a)}
  const t=work(p,w,h,{fg,s,hi:7.5,lo:4,T:3.6});t.x=x0-W/2;t.y=y0-H/2;t.r=r;return t}
+/* A page for the printer, at most A x B dots (or turned: B x A). Only the part with the drawing on it, as big as it fits; the little stars of the paper do not count,
+   but where the sheet has room to spare next to the drawing they come along. The strokes are drawn anew at that size, so a small drawing is not blurry and its lines do not get fat. */
+function sheet(t,w,h,s,A,B){
+ let x0=w,y0=h,x1=0,y1=0;const at=(x,y)=>{if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y};
+ for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)if(t.grey[i]<170)at(x,y);
+ for(const L of[t.edges,t.lines])for(const P of L)for(let i=0;i<P.length;i+=2)at(P[i],P[i+1]);
+ if(x1<x0){x0=y0=0;x1=w;y1=h}
+ const m=3*s+Math.max(x1-x0,y1-y0)*.012;x0=Math.max(0,x0-m);y0=Math.max(0,y0-m);x1=Math.min(w,x1+m);y1=Math.min(h,y1+m);
+ if(x1-x0>y1-y0)[A,B]=[B,A];
+ const k=Math.min(A/(x1-x0),B/(y1-y0)),ex=Math.min((A/k-x1+x0)/2,x0,w-x1),ey=Math.min((B/k-y1+y0)/2,y0,h-y1);x0-=ex;x1+=ex;y0-=ey;y1+=ey;
+ const W=x1-x0,H=y1-y0,cv=document.createElement('canvas'),g=document.createElement('canvas');cv.width=Math.round(W*k);cv.height=Math.round(H*k);g.width=w;g.height=h;
+ const q=g.getContext('2d'),im=q.createImageData(w,h),d=im.data;for(let i=0,j=0;i<t.grey.length;i++,j+=4){d[j]=d[j+1]=d[j+2]=t.grey[i];d[j+3]=255}q.putImageData(im,0,0);
+ // the black areas are pixels: a little blur and a lot of contrast take the stairs off their edges
+ const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.imageSmoothingQuality='high';if(k>1.2)c.filter='blur('+(.95*k).toFixed(2)+'px) contrast('+(1.9*k).toFixed(2)+')';c.drawImage(g,x0,y0,W,H,0,0,cv.width,cv.height);c.filter='none';
+ c.translate(-x0*k,-y0*k);paint(c,t,k,Math.min(8,1.5*s*k),'#000');paint(c,{lines:t.edges,fills:[],stars:[]},k,Math.min(12,2.3*s*k),'#000'); // really black: a printer makes dots of dark grey
+ cv.area=[x0,y0,W,H];return cv}
 // the strokes of trace() on a canvas, for a stamp of radius r in the middle of it
 function draw(cv,c,t,r){if(!t)return;const k=r/t.r;c.save();c.translate(cv.width/2+t.x*k,cv.height/2+t.y*k);paint(c,t,k,Math.max(1.15,Math.min(r*.021,1.4+r*.008)));c.restore()}
 window.SD_COLORING={owners,trace,draw,grow,loops,level:2,make(px,w,h,o){
- const show=t=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d',{willReadFrequently:true});const im=c.createImageData(w,h),d=im.data;for(let i=0,k=0;i<t.grey.length;i++,k+=4){d[k]=d[k+1]=d[k+2]=t.grey[i];d[k+3]=255}c.putImageData(im,0,0);paint(c,t,1,1.5*(o.s||1));paint(c,{lines:t.edges,fills:[],stars:[]},1,2.3*(o.s||1));return c.getImageData(0,0,w,h)},here=()=>show(page(px,w,h,o));
+ const show=t=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d',{willReadFrequently:true});const im=c.createImageData(w,h),d=im.data;for(let i=0,k=0;i<t.grey.length;i++,k+=4){d[k]=d[k+1]=d[k+2]=t.grey[i];d[k+3]=255}c.putImageData(im,0,0);paint(c,t,1,1.5*(o.s||1));paint(c,{lines:t.edges,fills:[],stars:[]},1,2.3*(o.s||1));const r=c.getImageData(0,0,w,h);r.sheet=(A,B)=>sheet(t,w,h,o.s||1,A,B);return r},here=()=>show(page(px,w,h,o));
  return new Promise((res,rej)=>{let k;try{k=new Worker(src)}catch(e){try{res(here())}catch(x){rej(x)}return}
   const end=()=>k.terminate();
   k.onmessage=e=>{end();if(e.data.err)rej(new Error(e.data.err));else try{res(show(e.data.r))}catch(x){rej(x)}};
