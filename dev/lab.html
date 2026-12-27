@@ -154,7 +154,7 @@ LABERR.forEach(labShowErr);
 
 /* ---------- load the real app files (fresh copies, not from the cache) ---------- */
 function load(src){return new Promise(ok=>{const s=document.createElement('script');s.src=src+'?t='+Date.now();s.onload=s.onerror=ok;document.head.appendChild(s)})}
-load('../real.js').then(()=>{if(window.SD_REAL){SD_REAL.base='../';SD_REAL.setLevel(2)}return load('../stamps.js')}).then(()=>load('../sounds.js')).then(start);
+load('../real.js').then(()=>{if(window.SD_REAL){SD_REAL.base='../';SD_REAL.setLevel(2)}return load('../stamps.js')}).then(()=>load('../shapes.js')).then(()=>load('../space.js')).then(()=>load('../photos.js')).then(()=>load('../coloring.js')).then(()=>load('../sounds.js')).then(start);
 
 /* ---------- reload by itself when stamps.js or sounds.js changes ---------- */
 function watch(){
@@ -162,13 +162,13 @@ function watch(){
  if(!location.protocol.startsWith('http')){w.textContent='Opened as a file: press F5 after saving (or open it with Live Preview to reload by itself)';return}
  w.className='on';w.textContent='Watching stamps.js and sounds.js: saves reload this page';
  const seen={};
- setInterval(async()=>{for(const f of['../real.js','../stamps.js','../sounds.js','lab.html']){
+ setInterval(async()=>{for(const f of['../real.js','../stamps.js','../shapes.js','../space.js','../photos.js','../coloring.js','../sounds.js','lab.html']){
   try{const t=await(await fetch(f,{cache:'no-store'})).text();if(seen[f]!==undefined&&seen[f]!==t){save();location.reload();return}seen[f]=t}catch(e){}
  }},900);
 }
 
 /* ---------- state, kept across reloads ---------- */
-const labWait={};const st=Object.assign({tab:'stamps',view:'group',cat:'all',stamp:'',face:'auto',style:'cartoon',color:'#f4a340',size:34,bg:'night',guides:false,full:false,find:'',probs:false,scroll:0},
+const labWait={},fa=(id,y)=>st.face==='auto'?SD.firstFace(id,y||st.style):st.face;const st=Object.assign({tab:'stamps',view:'group',cat:'all',stamp:'',face:'auto',style:'cartoon',color:'#f4a340',size:34,bg:'night',guides:false,full:false,find:'',probs:false,scroll:0},
  JSON.parse(localStorage.getItem('sdlab')||'{}'));
 function save(){st.scroll=scrollY;localStorage.setItem('sdlab',JSON.stringify(st))}
 addEventListener('beforeunload',save);
@@ -198,7 +198,7 @@ function stampsInit(){
  $('cat').innerHTML='<option value="all">All groups</option>'+SD.CATS.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('');
  $('stamp').innerHTML=SD.CATS.map(([k,l])=>`<optgroup label="${esc(l)}">`+ALL.filter(s=>s.cat===k).map(s=>`<option value="${s.id}">${esc(s.label)} (${s.id})</option>`).join('')+'</optgroup>').join('')
   +(ALL.some(s=>!SD.CATS.find(c=>c[0]===s.cat))?'<optgroup label="Not in any group">'+ALL.filter(s=>!SD.CATS.find(c=>c[0]===s.cat)).map(s=>`<option value="${s.id}">${esc(s.label)} (${s.id})</option>`).join('')+'</optgroup>':'');
- $('face').innerHTML=SD.FACES.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('');
+ $('face').innerHTML='<option value="auto">The one it starts with</option>'+SD.FACES.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('');
  $('style').innerHTML=SD.STYLES.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('');
  for(const k of['cat','stamp','face','style','color','size','bg','find']){const el=$(k);el.value=st[k];el.oninput=()=>{st[k]=el.type==='range'?+el.value:el.value;save();draw()}}
  for(const k of['guides','full','probs']){const el=$(k);el.checked=st[k];el.onchange=()=>{st[k]=el.checked;save();draw()}}
@@ -269,7 +269,7 @@ function drawGroup(out){
   const list=ALL.filter(s=>s.cat===k&&(!f||s.id.includes(f)||s.label.toLowerCase().includes(f)));if(!list.length)continue;
   const h=document.createElement('h2');h.textContent=(SD.CATS.find(c=>c[0]===k)?catName(k):k+' (not in any group: add it to CATS)')+' · '+list.length;
   const g=document.createElement('div');g.className='grid';out.append(h,g);
-  for(const s of list)tasks.push(()=>{const el=card(s.id,st.face,st.style,st.size,{pick:'stamp:'+s.id});n++;
+  for(const s of list)tasks.push(()=>{const el=card(s.id,fa(s.id),st.style,st.size,{pick:'stamp:'+s.id});n++;
    if(el.prob==='err')bad++;if(el.prob==='edge')edge++;if(!st.probs||el.prob)g.appendChild(el);
    $('sum').innerHTML=`${n} stamps`+(bad?` · <b class="bad">${bad} broken</b>`:'')+(edge?` · <b class="warn">${edge} reach the edge</b>`:'')+(!bad&&!edge&&n===tasks.length?' · all fine':'')});
  }
@@ -280,7 +280,7 @@ function drawGroup(out){
 function drawOne(out){
  const id=st.stamp,s=ST[id];if(!s){out.textContent='No such stamp.';return}
  const wrap=document.createElement('div');wrap.className='one';out.appendChild(wrap);
- const big=card(id,st.face,st.style,110,{name:false});big.style.cursor='default';wrap.appendChild(big);
+ const big=card(id,fa(id),st.style,110,{name:false});big.style.cursor='default';wrap.appendChild(big);
  const opts=Object.entries(s).filter(([k])=>!['id','label','cat','draw'].includes(k));
  const info=document.createElement('div');info.className='info';
  info.innerHTML=`<h2 style="margin:0;color:var(--ink);font-size:22px">${esc(s.label)}</h2>
@@ -292,18 +292,18 @@ function drawOne(out){
  const sec=(title,tip)=>{const h=document.createElement('h2');h.textContent=title;const g=document.createElement('div');g.className='grid';out.append(h);if(tip){const p=document.createElement('p');p.className='tip';p.textContent=tip;out.append(p)}out.append(g);return g};
  const tasks=[];
  const gs=sec('Sizes a child can pick','The app goes from tiny to giant. Check that outlines and details still read at the small end.');
- for(const r of[5,10,20,40,80])tasks.push(()=>gs.appendChild(card(id,st.face,st.style,r,{name:'size '+r,id:false,crop:true})));
+ for(const r of[5,10,20,40,80])tasks.push(()=>gs.appendChild(card(id,fa(id),st.style,r,{name:'size '+r,id:false,crop:true})));
  const gy=sec('Art styles');
- for(const[k,l]of SD.STYLES)tasks.push(()=>gy.appendChild(card(id,st.face,k,34,{name:l,id:false,pick:'style:'+k,sel:k===st.style})));
+ for(const[k,l]of SD.STYLES)tasks.push(()=>gy.appendChild(card(id,fa(id,k),k,34,{name:l,id:false,pick:'style:'+k,sel:k===st.style})));
  const gf=sec('Faces',s.cat==='parts'?'The app hides faces for the Parts group.':'');
  for(const[k,l]of SD.FACES)tasks.push(()=>gf.appendChild(card(id,k,st.style,34,{name:l,id:false,pick:'face:'+k,sel:k===st.face})));
  const gt=sec('In the menu','How it looks on its stamp button, and as a group icon if it is one.');
- tasks.push(()=>{const row=document.createElement('div');row.className='row';row.appendChild(thumbBtn('stp',id,st.face,56,st.style));
+ tasks.push(()=>{const row=document.createElement('div');row.className='row';row.appendChild(thumbBtn('stp',id,fa(id),56,st.style));
   for(const c of SD.CATS.filter(c=>c[2]===id))row.appendChild(thumbBtn('cat',c[2],c[3],38,c[4],c[5]));gt.appendChild(row)});
  queue(tasks);
 }
 // what the stamp options mean (see def() in stamps.js)
-const OPT={th:'thumbnail size, as a share of the button',ox:'thumbnail nudge sideways',oy:'thumbnail nudge up/down',k:'size multiplier when placed (giant stamps)',dflt:"the face it wears on 'Stamp's own face'",disk:'circle drawn behind the thumbnail'};
+const OPT={th:'thumbnail size, as a share of the button',ox:'thumbnail nudge sideways',oy:'thumbnail nudge up/down',k:'size multiplier when placed (giant stamps)',dflt:"the face it starts with (animals and monsters)",disk:'circle drawn behind the thumbnail',tile:'color of its button in the menu'};
 
 function thumbBtn(cls,id,face,px,style,col){
  const b=document.createElement('span');b.className=cls;const cv=document.createElement('canvas');b.appendChild(cv);b.title=(ST[id]||{}).label||id;
@@ -316,7 +316,7 @@ function drawThumbs(out){
  for(const c of SD.CATS)tasks.push(()=>{const b=thumbBtn('cat',c[2],c[3],38,c[4],c[5]);b.title=c[1];r.appendChild(b)});
  const cats=st.cat==='all'?SD.CATS.map(c=>c[0]):[st.cat];
  for(const k of cats){const h=document.createElement('h2');h.textContent=catName(k);const row=document.createElement('div');row.className='row';out.append(h,row);
-  for(const s of ALL.filter(s=>s.cat===k))tasks.push(()=>{const b=thumbBtn('stp',s.id,st.face,56,st.style);b.dataset.pick='stamp:'+s.id;b.style.cursor='pointer';row.appendChild(b)})}
+  for(const s of ALL.filter(s=>s.cat===k))tasks.push(()=>{const b=thumbBtn('stp',s.id,fa(s.id),56,st.style);b.dataset.pick='stamp:'+s.id;b.style.cursor='pointer';row.appendChild(b)})}
  const p=document.createElement('p');p.className='tip';p.textContent='Thumbnail framing comes from the th, ox and oy options of each stamp. Click one to open it.';out.prepend(p);
  queue(tasks);
 }
