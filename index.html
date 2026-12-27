@@ -393,7 +393,11 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 #pgview{height:min(34dvh,300px);display:grid;place-items:center;margin:4px 0 2px}
 #pgview[hidden]{display:none}
 #pgview canvas{max-width:100%;max-height:min(34dvh,300px);border-radius:10px;background:#fff}
-#pgview.wait{opacity:.35}
+#pgview>*{grid-area:1/1}
+#pgview.wait canvas{opacity:.35}
+#pgview i{width:54px;height:54px;border-radius:50%;border:6px solid #ffffff55;border-top-color:#ffd23f;animation:spin .9s linear infinite}
+#pgview:not(.wait) i{display:none}
+@keyframes spin{to{transform:rotate(1turn)}}
 #svst,#gnote{color:var(--mut);font-size:14px;min-height:20px;margin:8px 0 0}
 /* settings: one line each */
 #stl h3{margin:16px 0 2px;font-size:15px;font-weight:800;color:var(--acc);letter-spacing:.02em}
@@ -424,6 +428,7 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 .cpk{width:min(100% - 16px,640px);height:min(96dvh,980px);max-height:none;border-radius:22px;display:flex;flex-direction:column;gap:10px}
 .cphead{display:flex;align-items:center;gap:12px}
 .cphead h2{margin:0 auto 0 0}
+.pgi{flex:none;width:46px;height:46px}
 #cpprev{width:64px;height:44px;border-radius:12px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
 #cpwrap{flex:1;min-height:160px;position:relative;display:grid;place-items:center;touch-action:none}
 #cpwheel{touch-action:none;border-radius:50%}
@@ -459,8 +464,8 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="svh">
     <h2 id="svh">Save this drawing</h2>
     <input id="nm" maxlength="60" aria-label="Drawing name" autocomplete="off">
-    <div class="op" id="pgrow"><span>Make it a coloring page<small>Black lines on white paper. Your drawing stays as it is.</small></span><button class="sw2" id="pgsw" role="switch" aria-checked="false" aria-label="Make it a coloring page"><i></i></button></div>
-    <div id="pgview" hidden><canvas id="pgcv" role="img" aria-label="How the coloring page will look"></canvas></div>
+    <div class="op" id="pgrow"><svg class="pgi" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="2" fill="#fff"/><g fill="none" stroke="#14162a" stroke-width="1.5" stroke-linecap="round"><path d="M8 13.300a4.500 4.500 0 1 1 7.800 1.400M9.700 15.900a4.500 4.500 0 0 0 4.300.200"/><path d="M8.100 10.700C5.900 12.400 4.500 14.200 5 15.100c.8 1.400 4.600.4 8.600-1.900s6.600-5.100 5.800-6.500c-.5-.9-2.500-.7-5 .2"/></g></svg><span>Make it a coloring page<small>White paper, black lines. Your drawing stays as it is.</small></span><button class="sw2" id="pgsw" role="switch" aria-checked="false" aria-label="Make it a coloring page"><i></i></button></div>
+    <div id="pgview" hidden><canvas id="pgcv" role="img" aria-label="How the coloring page will look"></canvas><i aria-hidden="true"></i></div>
     <div class="bar">
       <button id="sv" class="pri">Save</button>
       <button id="svnew" class="ghost" hidden>Save as new</button>
@@ -1475,12 +1480,12 @@ let PG=null,pgOn=false; // PG: {rev, cv, blob} of the last one made
 const SVB=['sv','svnew','dlb','shb','pghere'];
 async function pgMake(){
  if(PG&&PG.rev===rev)return PG;const w=base.width,h=base.height,at=rev;
- const im=await SD_COLORING.make(bctx.getImageData(0,0,w,h).data,w,h,{bg:bgPx,n:bgN,stars:bgT.stars||[],s:DPR});
+ const px=bctx.getImageData(0,0,w,h).data,im=await SD_COLORING.make(px,w,h,{bg:bgPx,n:bgN,stars:bgT.stars||[],s:DPR,own:await whoDrew(px,w,h),size:hist.slice(0,pos).map(e=>Math.max(e.w,e.h))});
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').putImageData(im,0,0);
  return PG={rev:at,cv,blob:await new Promise(r=>cv.toBlob(r,'image/png'))}}
 function saveUI(){$('pgsw').setAttribute('aria-checked',pgOn);$('pgview').hidden=!pgOn;$('pghere').hidden=!pgOn;$('svnew').hidden=!S.cur||pgOn;$('sv').textContent=pgOn?'Save coloring page':S.cur?'Update this drawing':'Save'}
 $('pgsw').onclick=async()=>{pgOn=!pgOn;saveUI();const st=$('svst');st.textContent='';if(!pgOn)return;
- for(const b of SVB)$(b).disabled=true;$('pgview').classList.add('wait');st.textContent='Drawing the lines…';
+ for(const b of SVB)$(b).disabled=true;$('pgview').classList.add('wait');st.textContent='Drawing the lines…';$('pgcv').width=paper.width;$('pgcv').height=paper.height; // empty, in the shape of the drawing
  try{const c=await pgMake(),v=$('pgcv');v.width=c.cv.width;v.height=c.cv.height;v.getContext('2d').drawImage(c.cv,0,0);st.textContent=''}
  catch(e){pgOn=false;saveUI();st.textContent="Couldn't make the coloring page."}
  $('pgview').classList.remove('wait');for(const b of SVB)$(b).disabled=false};
@@ -1580,6 +1585,13 @@ async function start(data){
 setBg(S.bg);
 const hot=window.claude&&window.claude.hot;
 hot&&hot.ready?hot.ready(start):start((hot&&hot.data)||{});
+// the undo history knows which stamp every pixel belongs to: that is how each one gets its own outline. Newest steps first, and it stops after a few seconds
+async function whoDrew(px,w,h){
+ const O=SD_COLORING.owners(px,w,h,isDark(S.bg)),c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true}),t=performance.now();
+ try{for(let i=pos-1;i>=0&&performance.now()-t<4000;i--){const e=hist[i];let d=e.b.raw;
+  if(!d){const b=await createImageBitmap(e.b.blob);if(c.width<e.w)c.width=e.w;if(c.height<e.h)c.height=e.h;x.clearRect(0,0,e.w,e.h);x.drawImage(b,0,0);b.close&&b.close();d=x.getImageData(0,0,e.w,e.h)}
+  O.add(i+1,e.x,e.y,e.w,e.h,d.data)}}catch(e){}
+ return O.done()}
 }
 </script>
 </body>
