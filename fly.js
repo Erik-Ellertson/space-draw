@@ -5,7 +5,7 @@
    biggest world (all in paper pixels). F.landAll() puts everything on the paper right now, for undo and saving, while the flight is still finished for the eye:
    until then a copy of the paper without it (its mask) covers the spot. F.clear() drops those leftovers. */
 window.SD_FLY=(stage,paper,DPR)=>{
-const UP=300,SQUASH=150,CAN=78,ctx=paper.getContext('2d'),box=document.createElement('div');box.id='fly';box.setAttribute('aria-hidden','true');
+const UP=230,SQUASH=150,CAN=78,ctx=paper.getContext('2d'),box=document.createElement('div');box.id='fly';box.setAttribute('aria-hidden','true');
 box.innerHTML='<div></div><div></div><div class="can"><svg viewBox="0 0 56 84"><g stroke="#1b1f3b" stroke-width="2.500" stroke-linejoin="round"><path d="M23 6h10v9H23z" fill="#ff6f91"/><path d="M15 25c0-7 5-10 13-10s13 3 13 10z" fill="#dfe6f5"/><path d="M10 25h36v52a5 5 0 01-5 5H15a5 5 0 01-5-5z" fill="#4aa8ff"/></g><path d="M15.500 30v45" stroke="#fff" stroke-width="3.500" stroke-linecap="round" opacity=".55"/><circle cx="29" cy="53" r="8.500" fill="#ffd23f" stroke="#1b1f3b" stroke-width="2"/><ellipse cx="29" cy="53" rx="14" ry="4" transform="rotate(-20 29 53)" fill="none" stroke="#fff" stroke-width="2.500"/><circle cx="28" cy="10.500" r="1.600" fill="#1b1f3b"/></svg></div><div></div>';
 stage.insertBefore(box,document.getElementById('over'));
 const[under,dust,can,air]=box.children;
@@ -45,9 +45,8 @@ function launch(f,landed){
  f.landed=landed;f.on=false;f.mask=null;cv.style.width=cv.style.height=cv.width/DPR+'px';at(cv,X-E,Y-E);air.appendChild(cv);list.push(f);
  want=Math.max(-.3,Math.min(.3,-dx/200));kick=7;
  const T=(x,y,r,sx,sy)=>({transform:`translate(${px(x)},${px(y)}) rotate(${r.toFixed(2)}rad) scale(${sx},${sy===undefined?sx:sy})`}),all=UP+SQUASH,o=q=>q/all;
- // out of the nozzle, up and towards you, down hard, flat for a moment
- f.a=cv.animate([{...T(dx,dy,spin,.08),easing:'cubic-bezier(.2,.6,.5,1)'},{...T(dx*.36,dy*.36-18-d*.12,spin*.4,1.35),offset:o(UP*.58),easing:'cubic-bezier(.6,0,1,.7)'},
-  {...T(0,0,0,1),offset:o(UP-12)},{...T(0,0,0,1.16,.84),offset:o(UP+30)},{...T(0,0,0,.95,1.06),offset:o(UP+95)},T(0,0,0,1)],{duration:all,fill:'both'});
+ // straight from the nozzle to its spot at an even speed, then flat for a moment
+ f.a=cv.animate([T(dx,dy,spin,.1),{...T(0,0,0,1),offset:o(UP)},{...T(0,0,0,1.16,.84),offset:o(UP+30)},{...T(0,0,0,.95,1.06),offset:o(UP+95)},T(0,0,0,1)],{duration:all,fill:'both'});
  f.a.onfinish=()=>finish(f);
  const m=mist[mi=(mi+1)%3],u=Math.max(1,d),mt=(q,s)=>`translate(${px(nx/DPR-20-dx/u*q)},${px(ny/DPR-20-dy/u*q)}) scale(${s})`;
  m.animate([{transform:mt(4,.3),opacity:1},{transform:mt(30,1.5),opacity:0}],{duration:240,easing:'ease-out'});
