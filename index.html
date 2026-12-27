@@ -52,14 +52,24 @@ h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;fo
 #gh{pointer-events:none;visibility:hidden;will-change:transform}
 #an{pointer-events:none;visibility:hidden}
 #stage canvas.eat{pointer-events:none}
-/* the ring around the newest stamp: dots and four double arrows, light with a dark edge so it shows on any paper */
-#ring{position:absolute;left:0;top:0;display:none;pointer-events:none;overflow:visible;opacity:.72}
-#ring.on{opacity:1}
-#ring *{fill:none;stroke-linecap:round;stroke-linejoin:round}
-#ring .od,#ring .id{stroke-dasharray:.1 9}
-#ring .od{stroke:#1b1f3b;stroke-width:5.5}#ring .id{stroke:#fff;stroke-width:3.2}
-#ring .oa{stroke:#1b1f3b;stroke-width:7}#ring .ia{stroke:var(--acc);stroke-width:3.6}
-#ring .ot{fill:#1b1f3b;stroke:#1b1f3b;stroke-width:4}#ring .it{fill:var(--acc)}
+/* the lines around stamps that can be moved or turned. #sel: all of them, thin light blue dashes that slowly fade in and out
+   together, so they can be found on a full picture too. The whole layer fades at once: that costs no redrawing.
+   #sel2: the one under the pointer (.hv, yellow) and the picked one (.pd, pink): dashes that run around it, over a dark line so they show on any paper */
+#sel,#sel2{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden;display:none}
+#sel.on,#sel2.on{display:block}
+#sel{opacity:.75;will-change:opacity;animation:glow 2.4s ease-in-out infinite alternate}
+@keyframes glow{from{opacity:.3}to{opacity:1}}
+#sel *,#sel2 *{fill:none;stroke-linejoin:round}
+#sel .od{stroke:#1b1f3b;stroke-width:3.6;stroke-opacity:.6}#sel .id{stroke:#5fe3ff;stroke-width:2;stroke-dasharray:6 5}
+#sel .oa,#sel .ia,#sel .ot,#sel .it{display:none}
+.hv{--mk:#ffd23f}.pd{--mk:#ff4fa3}
+#sel2 .od{stroke:#1b1f3b;stroke-width:5.5}#sel2 .id{stroke:var(--mk);stroke-width:3.4;stroke-dasharray:10 6;animation:march .8s steps(8) infinite}
+#sel2 .oa{stroke:#1b1f3b;stroke-width:7;stroke-linecap:round}#sel2 .ia{stroke:var(--mk);stroke-width:3.6;stroke-linecap:round}
+#sel2 .ot{fill:#1b1f3b;stroke:#1b1f3b;stroke-width:4}#sel2 .it{fill:var(--mk)}
+#sel2 .hv .id{animation:march .8s steps(8) infinite,lit .7s steps(6) infinite alternate}
+@keyframes lit{to{stroke:#fff}}
+@keyframes march{to{stroke-dashoffset:-16}}
+@media(prefers-reduced-motion:reduce){#sel,#sel2 .id,#sel2 .hv .id{animation:none}}
 #fly{position:absolute;inset:0;pointer-events:none}
 #fly .can,#fly .mist{position:absolute;left:0;top:0}
 #fly .can{width:56px;height:84px;transform-origin:50% 98%;visibility:hidden;will-change:transform}
@@ -67,14 +77,14 @@ h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;fo
 #fly .mist{width:40px;height:40px;border-radius:50%;opacity:0}
 #stage::after{content:'';position:absolute;inset:1px;border-radius:20px;box-shadow:inset 0 0 0 3px #2a3a85,0 0 0 30px var(--bg);pointer-events:none}
 </style>
-<main id="stage"><canvas id="paper" width="1" height="1"></canvas><canvas id="an" width="16" height="16"></canvas><canvas id="gh" width="16" height="16"></canvas><svg id="ring" aria-hidden="true"></svg><div id="over" role="img" aria-label="Drawing paper"></div></main>
+<main id="stage"><canvas id="paper" width="1" height="1"></canvas><canvas id="an" width="16" height="16"></canvas><canvas id="gh" width="16" height="16"></canvas><svg id="sel" aria-hidden="true"></svg><svg id="sel2" aria-hidden="true"></svg><div id="over" role="img" aria-label="Drawing paper"></div></main>
 
 <style>
 .dock{display:grid;gap:7px;padding:8px 8px 10px}
 .panel{display:grid;gap:7px;min-width:0}
 .row{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:3px}
 .row::-webkit-scrollbar{display:none}
-#tools{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));overflow:visible;gap:4px}
+#tools{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));overflow:visible;gap:4px}
 .tool{flex-direction:column;gap:1px;min-width:0;min-height:58px;padding:4px 0;font-size:12.5px;line-height:1;letter-spacing:-.01em;text-align:center;overflow:hidden}
 .tool[aria-pressed=true]{background:var(--acc);color:var(--out)}
 .ur{background:none;box-shadow:inset 0 0 0 2px var(--pan2)}
@@ -138,6 +148,11 @@ body:not(.ysty) #mtab span:first-child,.ysty #mtab span:last-child{background:#f
 .mod{display:flex;align-items:center;gap:6px;min-width:0}
 .ml{flex:0 0 34px;font-size:13px;font-weight:800;line-height:1;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;writing-mode:vertical-rl;transform:rotate(180deg);text-align:center}
 .mod .sc{flex:1}
+/* moving and turning: what to do, and the options of the picked stamp (dimmed until there is one) */
+#mvh{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:14px;background:var(--pan);font-weight:700;line-height:1.25;min-height:48px}
+#mvh svg{flex:none;width:30px;height:30px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+#mvh[hidden]{display:none}
+.mv:not(.pk) .mods,.mv:not(.pk) .sizers{opacity:.35;pointer-events:none}
 .sizers{display:grid;gap:2px}
 .sizer{display:flex;align-items:center;gap:10px;padding:0 4px}
 #fsizer.off{opacity:.35}
@@ -194,7 +209,7 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  .st:not(.ysty) #stylem,.ysty #facem{display:none}
 }
 @media(max-width:559px) and (min-height:720px){ /* upright phone: two rows of bigger buttons */
- #tools{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #tools{grid-template-columns:repeat(6,minmax(0,1fr))}
  .tool{min-height:50px;padding:3px 0}
  .tool svg{width:25px;height:25px}
 }
@@ -208,7 +223,8 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  .spm .wo [data-v=rocks]{font-size:13px}
 }
 @media(max-width:559px) and (max-height:719px){ /* small upright phone: one row, pictures only */
- .tool{font-size:0;min-height:48px}
+ #tools{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .tool{font-size:0;min-height:42px}
  #emode button{font-size:14.5px;gap:4px}
 }
 @media(orientation:portrait) and (min-width:560px){
@@ -232,13 +248,14 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  header{grid-area:1/3;padding:8px 8px 4px}
  h1 span{display:none}
  #stage{grid-area:1/2/3/3;margin:6px 0}
- #tools{grid-area:1/1/3/2;grid-template-columns:84px;grid-template-rows:repeat(10,minmax(0,88px));padding:8px 6px;gap:5px}
+ #tools{grid-area:1/1/3/2;grid-template-columns:84px;grid-template-rows:repeat(12,minmax(0,88px));padding:8px 6px;gap:5px}
  .tool{min-height:0;font-size:13px}
- .tool svg{width:32px;height:32px}
+ .tool svg{--i:clamp(32px,(100dvh - 76px)/12 - 24px,46px);width:var(--i);height:var(--i)}
  .panel{grid-area:2/3;min-height:0;display:flex;flex-direction:column;gap:8px;padding:4px 8px 8px}
  .panel>*{flex:none}
  #colors{grid-template-columns:repeat(5,minmax(0,1fr));--sw:56px}
  #cats{flex-wrap:wrap}
+ .mv #faces,.mv #styles{flex-wrap:wrap}
  #cats>.cat{flex:1 1 36px;min-width:0;height:44px}
  .subs{order:1;flex:1 1 100%;margin:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
  .subs .cat{min-width:0;height:42px}
@@ -270,9 +287,9 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 }
 @media(orientation:landscape) and (min-width:1400px) and (min-height:800px){
  body{--pw:460px}
- #tools{grid-template-columns:104px;grid-template-rows:repeat(10,minmax(0,104px))}
+ #tools{grid-template-columns:104px;grid-template-rows:repeat(12,minmax(0,104px))}
  .tool{font-size:16px}
- .tool svg{width:42px;height:42px}
+ .tool svg{--i:clamp(34px,(100dvh - 76px)/12 - 27px,66px)}
  #colors{--sw:64px;gap:12px}
  #stamps{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
  .stp{height:76px}
@@ -309,7 +326,7 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  .nar .sizer span{width:auto}
  .nar .seg button{min-height:44px;padding:0 8px;font-size:15px}
  .nar .seg svg{width:26px;height:26px}
- #tools{grid-template-columns:repeat(2,54px);grid-template-rows:repeat(5,minmax(0,76px));padding:6px;gap:4px}
+ #tools{grid-template-columns:repeat(2,54px);grid-template-rows:repeat(6,minmax(0,76px));padding:6px;gap:4px}
  .tool{font-size:11px;padding:2px 0}
  .tool svg{width:25px;height:25px}
  .panel{gap:4px;padding:2px 8px 4px}
@@ -326,6 +343,7 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  .seg button{min-height:38px}
  .st .sc{min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
  .st .sc-c{grid-area:1/1/3/2}
+ .st #mvh{grid-area:1/1/3/3;align-self:start}
  .st .sc-s{grid-area:1/2/3/3}
  .mods,.mod{display:contents}
  .st #facem .sc{grid-area:2/3}
@@ -361,6 +379,7 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
   <div id="colors" aria-label="Colors"></div>
   <div class="sc sc-c" hidden><div class="row" id="cats" aria-label="Stamp groups"></div></div>
   <div class="sc sc-s" hidden><div class="row" id="stamps" aria-label="Stamps"></div></div>
+  <div id="mvh" role="status" hidden></div>
   <div class="mods" id="mods" hidden>
    <button id="mtab" aria-label="Show faces or styles"><span>Face</span><span>Style</span></button>
    <div class="mod" id="facem"><span class="ml" aria-hidden="true">Face</span><div class="sc"><div class="row" id="faces" aria-label="Face for this stamp"></div></div></div>
@@ -409,6 +428,7 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 .op .seg button{white-space:nowrap;min-width:0;min-height:40px;padding:0 11px;font-size:14.5px}
 .op input{flex:0 1 210px}
 .op>button{background:var(--pan2)}
+.pgi{flex:none;width:46px;height:46px}
 .sw2{flex:none;width:58px;min-width:58px;min-height:44px;padding:0;background:none!important}
 .sw2 i{display:block;width:54px;height:30px;border-radius:99px;background:#0f1846;box-shadow:inset 0 0 0 2px #3c4da6;position:relative;transition:background .15s}
 .sw2 i::after{content:'';position:absolute;left:5px;top:5px;width:20px;height:20px;border-radius:50%;background:var(--mut);transition:transform .15s}
@@ -428,7 +448,6 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 .cpk{width:min(100% - 16px,640px);height:min(96dvh,980px);max-height:none;border-radius:22px;display:flex;flex-direction:column;gap:10px}
 .cphead{display:flex;align-items:center;gap:12px}
 .cphead h2{margin:0 auto 0 0}
-.pgi{flex:none;width:46px;height:46px}
 #cpprev{width:64px;height:44px;border-radius:12px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
 #cpwrap{flex:1;min-height:160px;position:relative;display:grid;place-items:center;touch-action:none}
 #cpwheel{touch-action:none;border-radius:50%}
@@ -522,6 +541,7 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 <script src="spray.js"></script>
 <script src="fly.js"></script>
 <script src="coloring.js"></script>
+<script src="movers.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -535,16 +555,21 @@ const AND=window.SpaceDoodlesAndroid||null; // set by the Android app
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)});
 const COLORS=['#1b1f3b','#ffffff','#9aa3b5','#e8452c','#ff8c1a','#ffd23f','#8bd346','#2e9e5b','#2ec4b6','#4aa8ff','#3557d6','#8e5bd9','#ff6fae','#8b5a3c'];
 const SV='<svg viewBox="0 0 24 24">';
+// colored, all with the same outline: 1.2 wide (after scaling) in the button's text color, so it shows on the blue button and on the yellow pressed one
 const TOOLS=[
- ['brush','Brush','<path d="M4 20c3 0 5-1.5 5-4l9.5-11.5 2 2L9 16c-2.5 0-5 1.5-5 4z"/>'],
- ['crayon','Crayon','<path d="M5 19l1-4L16 5l3 3L9 18z"/><path d="M14 7l3 3"/>'],
- ['rainbow','Rainbow','<g stroke-width="2.2"><path d="M2.5 19a9.5 9.5 0 0119 0" stroke="#e8452c"/><path d="M4.7 19a7.3 7.3 0 0114.6 0" stroke="#ff8c1a"/><path d="M6.9 19a5.1 5.1 0 0110.2 0" stroke="#ffd23f"/><path d="M9.1 19a2.9 2.9 0 015.8 0" stroke="#4fc04a"/></g><path d="M1.4 19a10.6 10.6 0 0121.2 0M10.2 19a1.8 1.8 0 013.6 0" stroke="#1b1f3b" stroke-width=".9" opacity=".55"/>'],
- ['sparkle','Sparkle','<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>'],
- ['spray','Spray','<g stroke="#1b1f3b" stroke-width="1.1"><path d="M3 11.500h7V21a1.500 1.500 0 01-1.500 1.500h-4A1.500 1.500 0 013 21z" fill="#4aa8ff"/><path d="M4.500 8.500h4v3h-4z" fill="#dfe6f5"/><circle cx="18" cy="6" r="3.300" fill="#ecd59c"/><circle cx="14" cy="13.500" r="2" fill="#d9583b"/><circle cx="20.300" cy="14.500" r="2.500" fill="#2f7de1"/><circle cx="12.300" cy="4" r="1.500" fill="#aaa5a1"/></g><ellipse cx="18" cy="6" rx="5.300" ry="1.500" transform="rotate(-20 18 6)" stroke="#ff9f1c" stroke-width="1.300"/>'],
- ['fill','Fill','<path d="M15.2 13.2c1.6 1.4 2.6 3.4 2.6 5.3v1.2" stroke="var(--paint)" stroke-width="2.6"/><ellipse cx="18" cy="21.2" rx="3.6" ry="1.3" fill="var(--paint)" stroke="none"/><g transform="rotate(-15 10.4 10.2)"><path d="M10.4 10.2L10.05 5.2C9.75 .1 15.6 -.2 15.4 5L14.3 8.5" stroke="#1b1f3b" stroke-width="3"/><path d="M14.3 8.5L15.4 5C15.6 -.2 9.75 .1 10.05 5.2" stroke="#eef1ff" stroke-width="1.3"/></g><g transform="rotate(115 10 10)" stroke="#1b1f3b" stroke-width="1.4"><path d="M4.5 6.5l1.6 10.5h7.8l1.6-10.5z" fill="#cfd6ea"/><ellipse cx="10" cy="6.5" rx="5.5" ry="1.6" fill="var(--paint)"/></g><g transform="rotate(-15 10.4 10.2)"><path d="M10.4 10.2L10.05 5.2C10.01 4.59 10.07 4.05 10.19 3.57" stroke="#1b1f3b" stroke-width="3" stroke-linecap="butt"/><path d="M10.4 10.2L10.05 5.2C9.98 3.93 10.28 2.95 10.79 2.29" stroke="#eef1ff" stroke-width="1.3"/></g><circle cx="10.4" cy="10.2" r="1.25" fill="#eef1ff" stroke="#1b1f3b" stroke-width="1"/>'],
- ['erase','Erasers','<circle cx="12" cy="12" r="9.5" stroke="#ff9f1c" stroke-width="1.3" stroke-dasharray="3 2.2" opacity=".8"/><path d="M4.5 14.5C6 9.5 12 6.5 17.5 8.5M19.5 9.5C18 14.5 12 17.5 6.5 15.5" stroke="#ffcf6e" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#05060f" stroke="#ffcf6e" stroke-width="1.5"/>'],
- ['stamp','Stamps','<circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10.5" ry="3.6" transform="rotate(-20 12 12)"/>']
+ ['brush','Brush','<g stroke-width="1.2"><path d="M10.5 11.4L20.1 1.7a1.75 1.75 0 0 1 2.5 2.5L13.4 14.3z" fill="#b8733d"/><path d="M8.2 13.6l2.3-2.2 2.9 2.9-2.2 2.5z" fill="#cfd6ea"/><path d="M8.2 13.6l3 3.2c.3 3.9-3.8 6.5-9.8 5.6 1.7-1.1 2-2.3 2.2-4 .3-2.7 2-4.6 4.6-4.8z" fill="#33262c"/></g>'],
+ ['crayon','Crayon','<g transform="translate(12 12) rotate(225) scale(.94) translate(-12 -12)" stroke-width="1.28"><path d="M8 5.2L10.4-.9Q12-2 13.6-.9L16 5.2z" fill="#ff7a1a"/><path d="M7.3 5.2h9.4v19.3a1.2 1.2 0 0 1-1.2 1.2h-7a1.2 1.2 0 0 1-1.2-1.2z" fill="#ff9a2e"/><path d="M8 8.6h8M8 22.1h8" stroke="#1b1f3b" stroke-width="1.7" stroke-linecap="butt"/><ellipse cx="12" cy="15.3" rx="2.3" ry="4.2" fill="#1b1f3b" stroke="none"/></g>'],
+ ['rainbow','Rainbow','<g stroke-width="2.1" stroke-linecap="butt"><path d="M2.6 17.6a9.4 9.4 0 0 1 18.8 0" stroke="#e8452c"/><path d="M4.6 17.6a7.4 7.4 0 0 1 14.8 0" stroke="#ff8c1a"/><path d="M6.6 17.6a5.4 5.4 0 0 1 10.8 0" stroke="#ffd23f"/><path d="M8.6 17.6a3.4 3.4 0 0 1 6.8 0" stroke="#4fc04a"/></g><path d="M1.4 17.6a10.6 10.6 0 0 1 21.2 0h-8.4a2.2 2.2 0 0 0-4.4 0z" stroke-width="1.2"/>'],
+ ['sparkle','Sparkle','<g stroke-width="1.2"><path d="M9.3 4.4Q10.67 12.23 18.5 13.6Q10.67 14.97 9.3 22.8Q7.93 14.97 0.1 13.6Q7.93 12.23 9.3 4.4z" fill="#ffd23f"/><path d="M9.3 9.2Q9.95 12.95 13.7 13.6Q9.95 14.25 9.3 18Q8.65 14.25 4.9 13.6Q8.65 12.95 9.3 9.2z" fill="#fff7d6" stroke="none"/><path d="M18.7 0.4Q19.47 4.83 23.9 5.6Q19.47 6.37 18.7 10.8Q17.93 6.37 13.5 5.6Q17.93 4.83 18.7 0.4z" fill="#ff6fae"/><path d="M20 14.8Q20.56 18.04 23.8 18.6Q20.56 19.16 20 22.4Q19.44 19.16 16.2 18.6Q19.44 18.04 20 14.8z" fill="#4fd6ff"/><path d="M4.2 0.5Q4.66 3.14 7.3 3.6Q4.66 4.06 4.2 6.7Q3.74 4.06 1.1 3.6Q3.74 3.14 4.2 0.5z" fill="#8bd346"/></g>'],
+ ['spray','Spray','<path d="M8.6 4.4L10.4 4.2M8.6 5.2L13 5.9M8.5 5.9L12.2 11.2M8.6 5.6L17.4 12.2" stroke-width=".8" opacity=".6"/><g stroke-width="1.2"><path d="M1.2 10h7v11.6a1.4 1.4 0 0 1-1.4 1.4H2.6a1.4 1.4 0 0 1-1.4-1.4z" fill="#4aa8ff"/><path d="M1.8 13.4h5.8v4.4H1.8z" fill="#fff" stroke="none" opacity=".4"/><path d="M1.2 10c0-1.9 1.1-3 2.3-3h2.4c1.2 0 2.3 1.1 2.3 3z" fill="#aab4cc"/><path d="M3.2 3.6a.7.7 0 0 1 .7-.7h2.9v2.4h-.6V7h-3z" fill="#e8452c"/><circle cx="18" cy="6" r="3.3" fill="#ecd59c"/><circle cx="14" cy="13.8" r="2.1" fill="#d9583b"/><circle cx="20.3" cy="14.8" r="2.6" fill="#2f7de1"/><circle cx="12.3" cy="3.6" r="1.6" fill="#aaa5a1"/></g><ellipse cx="18" cy="6" rx="5.4" ry="1.5" transform="rotate(-20 18 6)" stroke="#ff9f1c" stroke-width="1.3"/>'],
+ ['fill','Fill','<g stroke-width="1.2"><path d="M14.4 4.7C13.3-.3 5.6-.9 3.6 4.6"/><g transform="translate(9.2 8.2) rotate(118)"><path d="M-5.6-3.2L-4 6.6q4 1.4 8 0L5.6-3.2z" fill="#93a5d8"/><ellipse cx="0" cy="-3.2" rx="5.6" ry="2" fill="#3a4579" stroke="none"/><path d="M.6-5.18C3.4-5.1 5.6-4.3 5.6-3.2S3.4-1.3.6-1.22z" fill="var(--paint)" stroke="none"/><ellipse cx="0" cy="-3.2" rx="5.6" ry="2"/></g><path d="M9.3 14.7C9.5 12.9 10.9 12 12.3 12.5c2.7.9 4.3 2.9 4.3 5.6v1.4c2.8.1 4.8.7 4.8 1.7 0 1.1-2.9 1.8-6.3 1.8s-6.3-.7-6.3-1.8c0-.9 1.9-1.5 4.4-1.7v-1.2c0-1.9-1.6-2.7-3.9-3.6z" fill="var(--paint)"/></g>'],
+ ['erase','Erasers','<g transform="translate(8.6 8.9) rotate(-14) scale(.9) translate(-12 -12)"><path d="M4.5 14.5C6 9.5 12 6.5 17.5 8.5M19.5 9.5C18 14.5 12 17.5 6.5 15.5" stroke-width="4.87"/><path d="M4.5 14.5C6 9.5 12 6.5 17.5 8.5M19.5 9.5C18 14.5 12 17.5 6.5 15.5" stroke="#ffb03a" stroke-width="2.2"/><circle cx="12" cy="12" r="4.2" fill="#05060f" stroke="#ffcf6e" stroke-width="1.5"/></g><g transform="translate(15.6 18.3) rotate(-38) scale(.66) translate(-12 -13.5)" stroke-width="1.82"><path d="M4 9.5h16a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 9.5z" fill="#ffa3c2"/><path d="M3.3 14h17.4v2.2H3.3z" fill="#e8628f" stroke="none"/></g><path d="M7.21 19.85L8.6 20.42M3.95 21.21L3.38 22.6M2.59 17.95L1.2 17.38M5.85 16.59L6.42 15.2M5.85 21.21L6.69 23.25M2.59 19.85L0.55 20.69M3.95 16.59L3.11 14.55M7.21 17.95L9.25 17.11" stroke-width="1.2"/>'],
+ ['stamp','Stamps','<g transform="translate(-2.2 -.2) rotate(-14 12 12) scale(.92)" stroke-width="1.3"><path d="M9.7 8.5h4.6c0 2.6.6 4 2.3 5H7.4c1.7-1 2.3-2.4 2.3-5z" fill="#a8683a"/><circle cx="12" cy="5.3" r="4.3" fill="#c98a4e"/><path d="M4 13.5h16a1.5 1.5 0 0 1 1.5 1.5v5.2h-19V15A1.5 1.5 0 0 1 4 13.5z" fill="#8e5bd9"/><path d="M3.15 17.7h17.7v1.85H3.15z" fill="#ff6fae" stroke="none"/></g><path d="M18.5 14.8l1.3 2.9 3.1.3-2.4 2.1.7 3.1-2.7-1.6-2.7 1.6.7-3.1-2.4-2.1 3.1-.3z" fill="#ff6fae" stroke-width="1.2"/>'],
+ // move: a comic book glove · turn: an arrow with a point at both ends
+ ['move','Move','<path d="M8.700 13.300V3.900a1.750 1.750 0 013.500 0V9c.500-1.100 2.800-1 3.100.400.700-.900 2.700-.600 2.900.800.900-.400 2.300.100 2.300 1.600v3.300c0 2-.900 3.100-1.500 4.400H9.600c-.700-1.700-3.300-3.900-4.700-6-.900-1.500 1-2.900 2.300-1.700z" fill="#fff" stroke="#1b1f3b" stroke-width="1.300"/><path d="M12.200 9v3.200M15.300 9.500v2.900M18.200 10.300v2.300" stroke="#1b1f3b" stroke-width="1.200"/><rect x="8.300" y="19.200" width="12" height="3.500" rx="1.700" fill="#fff" stroke="#1b1f3b" stroke-width="1.300"/>'],
+ ['turn','Turn','<path d="M4.800 15.800a8 8 0 1114.400 0" stroke-width="2.600"/><path d="M1.600 13.200l3 4.600 4.300-3.500M22.400 13.200l-3 4.600-4.300-3.500" stroke-width="2.600"/>']
 ];
+const mvr=()=>S.tool==='move'||S.tool==='turn',stOpt=()=>S.tool==='stamp'||mvr(); // moving or turning a stamp · the panel shows stamp options
 // three ways to take paint off, behind one button
 const ERASERS=[
  ['eraser','Eraser','<g transform="rotate(-38 12 12)" stroke="#1b1f3b" stroke-width="1.4"><path d="M4 9.5h16a1.5 1.5 0 011.5 1.5v3.5H2.5V11A1.5 1.5 0 014 9.5z" fill="#ffa3c2"/><path d="M2.5 14.5h19v1.5a1.5 1.5 0 01-1.5 1.5H4A1.5 1.5 0 012.5 16z" fill="#e8628f"/><path d="M5.5 11.6h9" stroke="#fff" stroke-width="1.2" opacity=".75"/></g><path d="M17.5 21.2h.01M20.3 20h.01" stroke="#e8628f" stroke-width="2.2"/>'],
@@ -649,6 +674,7 @@ function crop(full,x,y,w,h){const o=new ImageData(w,h),W=full.width,s=full.data,
  `base` mirrors the paper as of the last committed action, on the CPU, so reading it is cheap. */
 const base=document.createElement('canvas'),bctx=base.getContext('2d',{willReadFrequently:true});
 base.width=base.height=1;
+let OBJ=[],NOB=null; // the stamps that can be picked up (movers.js), oldest first · the one that is about to be committed: {rec, old, under}
 let hist=[],pos=0,box=null,busy=false,seq=0,rawBytes=0,chain=Promise.resolve();
 // raw (uncompressed) pixels kept for quick undo; older steps are undone from their PNG
 const RAW_MAX=24e6,HOT=2,DISK_MAX=200e6;let diskBytes=0;
@@ -659,9 +685,10 @@ function growAll(){FLY.clear();box=[0,0,paper.width,paper.height]}
 /* o.full: a full-canvas ImageData that already holds the result (fill, black hole), so the paper isn't read back.
    o.gb / o.ga: the background before / after, for steps that change it (new picture, open). */
 function commit(o){
- o=o||{};const b=box;box=null;if(!b)return;rev++;animStop();
+ o=o||{};const b=box,nob=NOB;box=null;NOB=null;if(!b)return;rev++;animStop();
  const x=Math.max(0,Math.floor(b[0])),y=Math.max(0,Math.floor(b[1])),w=Math.min(paper.width,Math.ceil(b[2]))-x,h=Math.min(paper.height,Math.ceil(b[3]))-y;
  if(w<1||h<1)return;
+ touched(x,y,w,h);
  // the paper itself is never read with getImageData: after a couple of reads Chrome moves a canvas off the
  // graphics chip for good. The changed area is copied into `base` instead and read there.
  let bi,ai;try{bi=bctx.getImageData(x,y,w,h);
@@ -670,6 +697,7 @@ function commit(o){
  catch(e){syncBase();return}
  dropFrom(pos);
  const en={id:++seq,x,y,w,h,b:{raw:bi},a:{raw:ai}};if(o.gb!==undefined){en.gb=o.gb;en.ga=o.ga}
+ objCommit(en,o,nob,bi,ai);
  rawBytes+=bi.data.length*2;
  hist.push(en);pos=hist.length;dirty=true;soon();btns();encode(en);
 }
@@ -700,13 +728,14 @@ async function paint(en,side){
  if(s.raw){ctx.putImageData(s.raw,en.x,en.y);bctx.putImageData(s.raw,en.x,en.y)}
  else{const bm=await createImageBitmap(s.blob);ctx.drawImage(bm,en.x,en.y);bctx.drawImage(bm,en.x,en.y);bm.close&&bm.close()}
  if(en.gb!==undefined)setBg(side==='b'?en.gb:en.ga);
+ touched(en.x,en.y,en.w,en.h);
 }
 async function step(dir){
- if(busy||act!==null)return;const i=dir<0?pos-1:pos;if(i<0||i>=hist.length)return;
- busy=true;try{await paint(hist[i],dir<0?'b':'a');pos=i+(dir<0?0:1);dirty=true;soon()}catch(e){toast("Couldn't undo that step")}
+ if(busy||act!==null)return;unpick();const i=dir<0?pos-1:pos;if(i<0||i>=hist.length)return;
+ busy=true;try{await paint(hist[i],dir<0?'b':'a');pos=i+(dir<0?0:1);if(hist[i].ob){OBJ=hist[i].ob[dir<0?0:1];obDirty=true}dirty=true;soon()}catch(e){toast("Couldn't undo that step")}
  busy=false;btns();trim();
 }
-function btns(){ringUI();$('undo').disabled=!pos;$('redo').disabled=pos>=hist.length}
+function btns(){marks();$('undo').disabled=!pos;$('redo').disabled=pos>=hist.length}
 $('undo').onclick=()=>step(-1);
 $('redo').onclick=()=>step(1);
 addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();step(-1)}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();step(1)}});
@@ -796,11 +825,15 @@ function line(a,pts){
 let gsp=null;
 /* The face a stamp wears: animals and monsters start with one that suits them, and a face picked for either group stays with that group.
    Everything else shares one choice, which starts as no face. */
-const faceOf=(id,style)=>{const s=ST[id];return s.dflt?S.faces[s.cat]||SD.firstFace(id,style):S.face};
-const stampNow=()=>({id:S.stamp,face:faceOf(S.stamp,S.style),style:S.style,col:S.color,r:S.ssize*DPR,fs:S.fscale,seed:S.seed});
-const look=(q,rot)=>({s:q.fs,v:q.seed,r:rot||0});
-function stampSprite(q){const k=[q.id,q.face,q.style,q.col,q.r,q.fs,q.seed,LV()].join('|');if(!gsp||gsp.k!==k){
- if(!SD.ready(q.id,q.r,q.style))SD.load(q.id).then(()=>{gsp=null;gk=null}); // the detailed map is still on its way: soft version for now
+const faceOf=(id,style)=>{const s=ST[id];if(SEL)return S.sface;return s.dflt?S.faces[s.cat]||SD.firstFace(id,style):S.face};
+const stampNow=()=>({id:S.stamp,face:faceOf(S.stamp,S.style),style:S.style,col:S.color,r:S.ssize*DPR,fs:S.fscale,seed:S.seed,n:nowN()});
+const look=(q,rot)=>({s:q.fs,v:q.seed,r:rot||0,n:q.n||0});
+/* Realistic animals come in several pictures (breeds): after each stamp the next one is up, and tapping the stamp or Realistic once more skips ahead.
+   NX: which picture is next, for each stamp. A picked stamp has its own (S.sn). */
+const NX={},nowN=()=>S.style!=='real'||SD.variants(S.stamp)<2?0:SEL?S.sn||0:NX[S.stamp]||0;
+function nextN(){const n=SD.variants(S.stamp);if(S.style!=='real'||n<2)return false;const k=(nowN()+1)%n;if(SEL)S.sn=k;else NX[S.stamp]=k;SD.load(S.stamp,k);if(!SEL)SD.load(S.stamp,(k+1)%n);return true}
+function stampSprite(q){const k=[q.id,q.face,q.style,q.col,q.r,q.fs,q.seed,q.n||0,LV()].join('|');if(!gsp||gsp.k!==k){
+ if(!SD.ready(q.id,q.r,q.style,q.n))SD.load(q.id,q.n).then(()=>{gsp=null;gk=null}); // the detailed map is still on its way: soft version for now
  gsp={k,s:SD.sprite(q.id,q.r,q.face,q.style,q.col,look(q))}}return gsp.s}
 function stampGhost(q,x,y,rot){const X=Math.round(x),Y=Math.round(y),sp=stampSprite(q),k='s'+gsp.k;
  if(gk!==k){if(sp){const c=gplace(X,Y,sp.E);c.drawImage(sp.cv,gE-sp.E,gE-sp.E)}
@@ -811,60 +844,131 @@ function ghost(p){if(!p){oclear();return}
  if(S.tool==='hole'){eatCore=false;holeDraw(p.x,p.y,0);return}
  if(S.tool==='chomp'){const k='c'+S.csize+SD_CHOMPER.isPhoto();if(gk!==k){chompDraw(p.x,p.y,.35,0);gk=k}else gmove(p.x,p.y-SD_CHOMPER.up(chompH()));return}
  gh.style.opacity=S.tool==='stamp'?(act===null?.45:.9):1;
- if(S.tool==='stamp'){const h=act===null&&LAST?zone(p):'';over.style.cursor=h==='ring'?'grab':'';if(h==='ring')oclear();else stampGhost(stampNow(),p.x,p.y,PR&&act!==null?PR.rot:S.rot);return}
+ if(S.tool==='stamp'){stampGhost(stampNow(),p.x,p.y,S.rot);return}
  const r=S.tool==='spray'?S.psize*DPR:wid(p)/2,k='r'+Math.round(r*2);
  if(gk!==k){const c=gplace(p.x,p.y,r+3*DPR);c.beginPath();c.arc(gE,gE,r,0,7);c.lineWidth=3*DPR;c.strokeStyle='rgba(255,255,255,.6)';c.stroke();c.lineWidth=1.5*DPR;c.strokeStyle='rgba(27,31,59,.75)';c.stroke();gk=k}
  gmove(p.x,p.y)}
-// paint stamp q at x,y, turned by rot. under: the picture without the stamp that is being turned
-function paintStamp(q,x,y,rot,under){const X=Math.round(x),Y=Math.round(y),sp=stampSprite(q);faceRec(q,X,Y,rot,under);
+// paint stamp q at x,y, turned by rot. under: the paper without the stamp that is being moved. deco: what was painted on it
+function paintStamp(q,x,y,rot,under,deco){const X=Math.round(x),Y=Math.round(y);
+ if(deco){newFR=null;const E=SD.stampExt(q.id,q.r,q.style)+1,c=document.createElement('canvas');c.width=c.height=2*E;const t=c.getContext('2d');drawStyled(t,q.id,E,E,q.r,q.face,q.style,q.col,look(q,rot));SD_MOVE.dress(t,deco,E,E,rot,q.r);ctx.drawImage(c,X-E,Y-E);grow(X,Y,E);return}
+ const sp=stampSprite(q);faceRec(q,X,Y,rot,under);
  if(sp&&!rot){ctx.drawImage(sp.cv,X-sp.E,Y-sp.E);grow(X,Y,sp.E)}
  else grow(X,Y,drawStyled(ctx,q.id,X,Y,q.r,q.face,q.style,q.col,look(q,rot)))}
-function placeStamp(x,y,rot){const q=stampNow(),X=Math.round(x),Y=Math.round(y),E=SD.stampExt(q.id,q.r,q.style)+1;
- const ux=Math.max(0,X-E),uy=Math.max(0,Y-E),uw=Math.min(base.width,X+E)-ux,uh=Math.min(base.height,Y+E)-uy;
- LAST=null;let u=null;if(uw>0&&uh>0){u=document.createElement('canvas');u.width=uw;u.height=uh;u.getContext('2d').drawImage(base,ux,uy,uw,uh,0,0,uw,uh)}
- paintStamp(q,X,Y,rot);
- if(u)LAST={q,x:X,y:Y,rot,u,ux,uy,R:reach(q),rev:-1};
- S.seed=1+(Math.random()*2e9|0)} // the next one gets a slightly different face
+function placeStamp(x,y,rot){const q=stampNow(),X=Math.round(x),Y=Math.round(y);paintStamp(q,X,Y,rot);NOB={rec:{q,x:X,y:Y,rot}};
+ S.seed=1+(Math.random()*2e9|0);if(nextN())dot()} // the next one gets a slightly different face
 
-/* ---------- turning stamps ----------
- Press and hold: the new stamp stays where you pressed and its top follows the pointer. Afterwards a ring with arrows shows around it. Drag the ring, or
- anywhere near it, and that stamp turns; a tap always puts down a new one. LAST remembers the newest stamp and the picture under it, until
- something else changes the paper. */
-let LAST=null,PR=null,PRd=false; // PRd: a turn was just painted · PR: the press going on: {m: 'new' | 'ask' | 'turn', x, y, rot, a0, r0}
+/* ---------- picking stamps up again ----------
+ Two tools of their own, so drawing and stamping never touch what is already there. Move: drag a stamp to a new place. Turn: drag around it.
+ With either one a tap picks a stamp, and the panel then changes its size, face, style and angle. OBJ holds the stamps (see movers.js); every step
+ of the history remembers the list before and after it. Lines around the stamps show what can be picked up: #sel all of them, #sel2 the one under the pointer and the picked one. */
 const TAU=Math.PI*2,norm=a=>a-TAU*Math.round(a/TAU),magnet=a=>{const q=Math.round(a/(TAU/4))*TAU/4;return norm(Math.abs(a-q)<.07?q:a)}; // straight up, down and sideways hold on a little
-// how far the picture reaches from its middle [paper pixels]
-const RC=new Map();
-function reach(q){const E=SD.stampExt(q.id,q.r,q.style),k=[q.id,q.style,q.face,q.fs].join('|');let v=RC.get(k);
- if(v===undefined){const N=64,c=document.createElement('canvas'),r=q.r*(ST[q.id].k||1),z=SD.sprite(q.id,Math.min(60,q.r)/(ST[q.id].k||1),q.face,q.style,q.col,look(q));c.width=c.height=N;const t=c.getContext('2d',{willReadFrequently:true});t.drawImage(z.cv,0,0,N,N);const d=t.getImageData(0,0,N,N).data;v=0;
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(d[(y*N+x)*4+3]>50)v=Math.max(v,Math.hypot(x+.5-N/2,y+.5-N/2));v=v/N*2;RC.set(k,v);if(RC.size>200)RC.clear()}
- return v*E}
-const lastOK=()=>!!LAST&&LAST.rev===rev&&!busy;
-const ringR=()=>{const b=orect();return Math.max(32,Math.min(LAST.R/DPR+13,Math.min(b.width,b.height)*.47))};
-// where a press lands, seen from the newest stamp: on the 'ring', 'near' it, or '' (far away)
-function zone(p){if(!lastOK())return'';const d=Math.hypot(p.x-LAST.x,p.y-LAST.y)/DPR,R=ringR();return Math.abs(d-R)<17?'ring':d<R*1.1+(Math.min(orc.width,orc.height)<450?26:60)?'near':''}
-const ring=$('ring');let ringK='';
-function ringUI(){const on=S.tool==='stamp'&&lastOK()&&(act===null||(PR&&PR.m!=='new'));ring.style.display=on?'block':'none';if(!on)return;
- const R=ringR(),k=Math.round(R);if(ringK!==k){ringK=k;const z=k+16,q=a=>`${(Math.cos(a)*k).toFixed(1)} ${(Math.sin(a)*k).toFixed(1)}`,w=Math.min(.3,17/k);let arc='',tip='';
-  for(let i=0;i<4;i++){const m=i*TAU/4-TAU/8;arc+=`M${q(m-w)}A${k} ${k} 0 0 1 ${q(m+w)}`;
-   for(const s of[-1,1]){const a=m+s*w,e=[Math.cos(a)*k,Math.sin(a)*k],t=[-Math.sin(a)*s,Math.cos(a)*s],n=[Math.cos(a),Math.sin(a)],P=(f,g)=>`${(e[0]+t[0]*f+n[0]*g).toFixed(1)} ${(e[1]+t[1]*f+n[1]*g).toFixed(1)}`;tip+=`M${P(9,0)}L${P(-1,6)}L${P(-1,-6)}z`}}
-  ring.setAttribute('viewBox',`${-z} ${-z} ${2*z} ${2*z}`);ring.style.width=ring.style.height=2*z+'px';ring.style.margin=`${-z}px 0 0 ${-z}px`;
-  const g=c=>`<circle r="${k}" class="${c}d"/><path d="${arc}" class="${c}a"/><path d="${tip}" class="${c}t"/>`;ring.innerHTML=g('o')+g('i')}
- ring.style.transform=`translate(${LAST.x/DPR}px,${LAST.y/DPR}px) rotate(${PR&&PR.m==='turn'?PR.rot:LAST.rot}rad)`;ring.classList.toggle('on',!!PR&&PR.m==='turn')}
-// lift the stamp off the paper: it turns as a floating picture until it is let go
-function turnStart(p,onRing){PR.ring=!!onRing;PR.m='turn';PR.r0=PR.rot=LAST.rot;PR.a0=Math.atan2(p.y-LAST.y,p.x-LAST.x);over.style.cursor='grabbing';ctx.drawImage(LAST.u,LAST.ux,LAST.uy);gk=null;turnShow()}
-function turnShow(){gh.style.opacity=1;stampGhost(LAST.q,LAST.x,LAST.y,PR.rot);ringUI()}
-function stampDown(p){const z=zone(p);PR={m:z?'ask':'new',x:p.x,y:p.y,rot:S.rot};if(z==='ring')turnStart(p,true);else ghost(p);ringUI()}
-function stampMove(p){if(!PR)return;
- if(PR.m==='turn'){if(PR.ring&&Math.hypot(p.x-PR.x,p.y-PR.y)<8*DPR)return;PR.ring=false;if(Math.hypot(p.x-LAST.x,p.y-LAST.y)>8*DPR)PR.rot=magnet(PR.r0+Math.atan2(p.y-LAST.y,p.x-LAST.x)-PR.a0);turnShow();return}
- const dx=p.x-PR.x,dy=p.y-PR.y,d=Math.hypot(dx,dy)/DPR;
- if(PR.m==='ask'){if(d>12)turnStart(p);return}
- // eases in between 10 and 34 pixels, so a tap that slips a little stays straight
- const k=ease((d-10)/24);PR.rot=k?magnet(S.rot+norm(Math.atan2(dx,-dy)-S.rot)*k):S.rot;ghost(PR)}
-function stampUp(ok){const q=PR;PR=null;over.style.cursor='';if(!q)return;
- if(q.m==='turn'){if(!ok||q.ring||q.rot===LAST.rot){const l=LAST;ctx.drawImage(base,l.ux,l.uy,l.u.width,l.u.height,l.ux,l.uy,l.u.width,l.u.height);
-   if(ok&&q.ring){gk=null;begin();placeStamp(q.x,q.y,S.rot);SFX.boing()}return} // a tap on the ring is a tap like any other: a new stamp
-  begin();LAST.rot=q.rot;FR=FR.filter(f=>f!==LAST.fr);paintStamp(LAST.q,LAST.x,LAST.y,q.rot,LAST);return}
- if(ok){begin();placeStamp(q.x,q.y,q.rot);SFX.boing()}}
+let SEL=null,HOV=null,MV=null,ED=null,KEEP=null,obDirty=false,edT=0; // picked · under the pointer · press going on · being changed in the panel · the Stamps tool's own choices meanwhile
+const obMax=()=>[[12,10e6],[24,28e6],[40,60e6]][LV()]; // how many stamps stay movable, and the memory they may take
+function objCommit(en,o,nob,bi,ai){let L=OBJ;
+ if(o.gb!==undefined)L=[];
+ else if(o.kill)L=L.filter(q=>q.bx>en.x+en.w||q.by>en.y+en.h||q.bx+q.w<en.x||q.by+q.h<en.y||SD_MOVE.state(q,bctx)[0]>.5); // swallowed or bitten: what is left is no stamp any more
+ else if(nob){if(nob.list)L=nob.list;let b=bi;
+  if(nob.under){const c=cvOf(bi);c.getContext('2d').drawImage(nob.under,nob.old.bx-en.x,nob.old.by-en.y);b=pxOf(c)}
+  const n=SD_MOVE.record(nob.rec,en.x,en.y,b,ai),[most,room]=obMax();nob.done=n;if(n)ALV.set(n,{rev,ok:true});
+  if(n&&SD_MOVE.bytes(n)<room/2){L=[...L,n];let t=L.reduce((a,q)=>a+SD_MOVE.bytes(q),0);while(L.length>most||t>room){t-=SD_MOVE.bytes(L[0]);L=L.slice(1)}}}
+ en.ob=[OBJ,L];if(L!==OBJ)obDirty=true;OBJ=L;
+ // older steps let go of their stamps when it gets too much
+ const seen=new Set(),room=obMax()[1]*2;let t=0;for(let i=hist.length-1;i>=0;i--){const h=hist[i];if(!h.ob)break;for(const l of h.ob)for(const q of l)if(!seen.has(q)){seen.add(q);t+=SD_MOVE.bytes(q)}if(t>room){h.ob=null;break}}}
+// still on the paper? Mostly erased or painted over beyond recognition does not count
+const ALV=new WeakMap(),CHG=[]; // what is known about each stamp · where the paper changed lately: only stamps right there are looked at again
+function touched(x,y,w,h){CHG.push({rev,bx:x,by:y,w,h});if(CHG.length>80)CHG.shift()}
+function alive(o){let a=ALV.get(o);if(a&&a.rev!==rev){const n=rev-a.rev,l=CHG.slice(-n);if(l.length===n&&l[0].rev===a.rev+1&&!l.some(c=>SD_MOVE.meets(c,o)))a.rev=rev;else a=null}
+ if(!a){const[same,gone]=SD_MOVE.state(o,bctx);ALV.set(o,a={rev,ok:same>.03&&gone<.7})}return a.ok}
+const movable=()=>OBJ.filter(alive);
+/* The line around a stamp: {d, path, R: how far it reaches, rot: how the stamp lay when it was made} in screen pixels from the stamp's middle.
+   For a stamp on the paper it comes from its record. One that is being moved or changed keeps its line, bigger or smaller;
+   only a look with another silhouette (another picture, realistic, sticker) is drawn once to find out */
+const SHP=new WeakMap(),OL=new Map();
+function lined(L,rot){let R=8;for(const P of L)for(let i=0;i<P.length;i+=2)R=Math.max(R,Math.hypot(P[i],P[i+1]));
+ const d=L.map(P=>{let t='';for(let i=0;i<P.length;i+=2)t+=(t?'L':'M')+P[i].toFixed(1)+' '+P[i+1].toFixed(1);return t+'z'}).join('');return{L,d,R,rot,path:new Path2D(d)}}
+function outl(o){
+ if(o.u){let v=SHP.get(o);if(!v||v.D!==DPR){v=lined(SD_MOVE.shape(o,6*DPR).map(P=>P.map(c=>c/DPR)),o.rot);v.D=DPR;SHP.set(o,v)}return v}
+ const q=o.q,b=o.o.q;if(q===b)return outl(o.o);
+ const own=s=>s==='real'||s==='sticker'?s:'',far=own(q.style)!==own(b.style)||(q.n||0)!==(b.n||0),k=far?[q.id,q.style,q.face,Math.round(q.r),q.n||0].join('|'):'';let v=far?OL.get(k):null;if(v)return v;
+ if(!far){const z=q.r/b.r,v=outl(o.o);return Math.abs(z-1)<.004?v:lined(v.L.map(P=>P.map(c=>c*z)),v.rot)}
+ const K=ST[q.id].k||1,r=Math.min(64*K,q.r*K),sp=SD.sprite(q.id,r/K,q.face,q.style,q.col,look(q)),z=q.r*K/r/DPR;
+ v=lined(SD_MOVE.outline(sp.cv,6/z).map(P=>P.map(c=>c*z)),0);OL.set(k,v);if(OL.size>40)OL.delete(OL.keys().next().value);return v}
+const ringOf=o=>{const b=orect();return Math.max(30,Math.min(outl(o).R+6,Math.min(b.width,b.height)*.47))};
+const RS=new Map();
+function ringSvg(k){k=Math.round(k);let v=RS.get(k);if(v)return v;const q=a=>`${(Math.cos(a)*k).toFixed(1)} ${(Math.sin(a)*k).toFixed(1)}`,w=Math.min(.3,17/k);let arc='',tip='';
+ for(let i=0;i<4;i++){const m=i*TAU/4-TAU/8;arc+=`M${q(m-w)}A${k} ${k} 0 0 1 ${q(m+w)}`;
+  for(const s of[-1,1]){const a=m+s*w,e=[Math.cos(a)*k,Math.sin(a)*k],t=[-Math.sin(a)*s,Math.cos(a)*s],n=[Math.cos(a),Math.sin(a)],P=(f,g)=>`${(e[0]+t[0]*f+n[0]*g).toFixed(1)} ${(e[1]+t[1]*f+n[1]*g).toFixed(1)}`;tip+=`M${P(9,0)}L${P(-1,6)}L${P(-1,-6)}z`}}
+ const len=Math.round(TAU*k/16)*16,g=c=>`<circle r="${k}" pathLength="${len}" class="${c}d"/><path d="${arc}" class="${c}a"/><path d="${tip}" class="${c}t"/>`;v=g('o')+g('i');RS.set(k,v);if(RS.size>150)RS.clear();return v}
+const markAt=o=>`translate(${(o.x/DPR).toFixed(1)} ${(o.y/DPR).toFixed(1)}) rotate(${((o.rot-(S.tool==='turn'?0:outl(o).rot))*360/TAU).toFixed(1)})`;
+const markOf=o=>{if(S.tool==='turn')return ringSvg(ringOf(o));const d=outl(o).d;return`<path d="${d}" class="od"/><path d="${d}" class="id"/>`};
+let mkK='',mkT='';
+function marks(){const a=$('sel'),b=$('sel2'),on=mvr()&&!busy;if(!on){a.classList.remove('on');b.classList.remove('on');mkK=mkT='';mvHint();return}
+ const busyO=MV&&(MV.L||MV.wait)?MV:ED,L=busyO?[]:movable(),top=[],k=[S.tool,rev,L.length,DPR,orect().width].join('|');
+ if(k!==mkK){mkK=k;a.innerHTML=L.map(o=>`<g transform="${markAt(o)}">${markOf(o)}</g>`).join('')}
+ a.classList.toggle('on',!!L.length);
+ if(busyO)top.push(['pd',busyO]);else{if(HOV&&HOV!==SEL)top.push(['hv',HOV]);if(SEL)top.push(['pd',SEL])}
+ b.classList.toggle('on',!!top.length);
+ // the same marks somewhere else only move: drawing them anew would hold up the running dashes
+ const h=top.map(([c,o])=>`<g class="${c}">${markOf(o)}</g>`).join('');if(h!==mkT){mkT=h;b.innerHTML=h}
+ top.forEach(([,o],i)=>b.children[i].setAttribute('transform',markAt(o)));mvHint()}
+function mvHint(){const h=$('mvh'),bc=document.body.classList;bc.toggle('mv',mvr());bc.toggle('pk',!!SEL);h.hidden=!mvr();if(h.hidden)return;
+ const T=TOOLS.find(t=>t[0]===S.tool),n=busy||movable().length,x=!n?'Put some stamps on the paper first':SEL?S.tool==='move'?'Change it here, or drag it':'Change it here, or turn it':S.tool==='move'?'Drag a stamp to move it. Tap one to change it':'Drag around a stamp to turn it. Tap one to change it';
+ if(h.dataset.k!==S.tool+x){h.dataset.k=S.tool+x;h.innerHTML=SV+T[2]+'</svg><span></span>';h.lastChild.textContent=x}}
+// the stamp at p: the topmost one there. For turning: the one whose ring is closest
+const hitC=document.createElement('canvas').getContext('2d');
+function pickAt(p){const L=movable();if(S.tool==='turn'){let best=null,m=1.35;for(const o of L){const v=Math.hypot(p.x-o.x,p.y-o.y)/DPR/(ringOf(o)+(HOV===o?6:0));if(v<=m){m=v-1e-6;best=o}}return best}
+ for(const slop of[0,22])for(let i=L.length-1;i>=0;i--){const o=L[i],l=outl(o),c=Math.cos(l.rot-o.rot),s=Math.sin(l.rot-o.rot),dx=(p.x-o.x)/DPR,dy=(p.y-o.y)/DPR,x=dx*c-dy*s,y=dx*s+dy*c,P=l.path;hitC.lineWidth=slop||1;if(hitC.isPointInPath(P,x,y)||(slop&&hitC.isPointInStroke(P,x,y)))return o}
+ return null}
+// lifting a stamp takes its picture, and those of the stamps that lie on it. They are fetched ahead of time, so this is hardly ever a wait
+const rdy=o=>SD.ready(o.q.id,o.q.r,o.q.style,o.q.n),toLift=o=>OBJ.slice(Math.max(0,OBJ.indexOf(o))).filter(q=>SD_MOVE.meets(q,o));
+const loadObjs=l=>Promise.all((l||OBJ).filter(o=>!rdy(o)).map(o=>SD.load(o.q.id,o.q.n)));
+function hover(p){const o=p&&act===null&&!ED?pickAt(p):null;over.style.cursor=mvr()?S.tool==='move'?GLOVE:o?'grab':'':'';if(o!==HOV){HOV=o;marks()}}
+// lift stamp o off the paper; it floats (gh) until it is put down
+// stamp o alone, painted exactly the way paintStamp did it: other ways round the edges a tiny bit differently, and that leaves a rim behind
+const SOLO=new WeakMap();
+function solo(o){let a=SOLO.get(o);if(a)return a;a=document.createElement('canvas');a.width=o.w;a.height=o.h;const c=a.getContext('2d'),q=o.q,sp=!o.deco&&!o.rot&&stampSprite(q);c.translate(-o.bx,-o.by);
+ if(sp)c.drawImage(sp.cv,o.x-sp.E,o.y-sp.E);else{drawStyled(c,q.id,o.x,o.y,q.r,q.face,q.style,q.col,look(q,o.rot));if(o.deco)SD_MOVE.dress(c,o.deco,o.x,o.y,o.rot,q.r)}SOLO.set(o,a);return a}
+function liftOff(o){const n=bgN,B=new Uint32Array(bgPx.buffer,bgPx.byteOffset,n*n),L=SD_MOVE.lift(o,bctx,OBJ,solo,(x,y)=>B[(y%n)*n+x%n]);animStop();ctx.drawImage(L.under,o.bx,o.by);gk=null;return L}
+function floatAt(m){gh.style.opacity=1;const q=m.q,d=m.deco;if(!d){stampGhost(q,m.x,m.y,m.rot);return}
+ const k='d'+[q.id,q.face,q.style,q.col,q.r,q.fs,q.seed,q.n||0].join('|');if(gk!==k){const E=SD.stampExt(q.id,q.r,q.style)+1,c=gplace(m.x,m.y,E,E>420?.5:1);drawStyled(c,q.id,gE,gE,q.r,q.face,q.style,q.col,look(q));SD_MOVE.dress(c,d,gE,gE,0,q.r);gk=k}
+ gmove(Math.round(m.x),Math.round(m.y),m.rot)}
+// put it down again, as one step of the history
+function land(o,L,m){const X=Math.round(m.x),Y=Math.round(m.y),rec={q:m.q,x:X,y:Y,rot:m.rot};if(m.deco)rec.deco=m.deco;begin();ctx.drawImage(L.under,o.bx,o.by);grow(o.bx,o.by,0);grow(o.bx+o.w,o.by+o.h,0);
+ paintStamp(m.q,X,Y,m.rot,{u:L.under,ux:o.bx,uy:o.by},m.deco);const nob=NOB={rec,old:o,under:L.under,list:L.list};commit(null);faceKeep();return OBJ.includes(nob.done)?nob.done:null}
+function putBack(o){ctx.drawImage(base,o.bx,o.by,o.w,o.h,o.bx,o.by,o.w,o.h)}
+function mvDown(p){flushEdit();const o=pickAt(p);HOV=o;if(!o){unpick();MV=null;return}
+ if(SEL&&SEL!==o)unpick();MV={o,q:o.q,x:o.x,y:o.y,rot:o.rot,px:p.x,py:p.y,L:null,deco:null};marks()}
+function mvMove(p){const m=MV;if(!m)return;
+ if(!m.L){if(!m.wait&&Math.hypot(p.x-m.px,p.y-m.py)<7*DPR)return;m.a0=Math.atan2(m.py-m.o.y,m.px-m.o.x);
+  // right after a start its picture may still be on the way: the line goes ahead with the finger, the stamp follows as soon as it can
+  if(!m.go){const l=toLift(m.o);m.last=p;if(l.every(rdy))m.go=true;else if(!m.wait)m.wait=loadObjs(l).then(()=>{m.go=true;if(MV===m)mvMove(m.last)})}
+  if(m.go){m.L=liftOff(m.o);m.deco=m.L.deco;over.style.cursor=S.tool==='move'?GLOVE:'grabbing'}}
+ if(S.tool==='move'){m.x=m.o.x+p.x-m.px;m.y=m.o.y+p.y-m.py}
+ else if(Math.hypot(p.x-m.x,p.y-m.y)>8*DPR)m.rot=magnet(m.o.rot+Math.atan2(p.y-m.y,p.x-m.x)-m.a0);
+ if(m.L)floatAt(m);marks()}
+function mvUp(ok){const m=MV;MV=null;if(!m)return;HOV=null;
+ if(!m.L){if(!ok||!m.wait){if(ok)pick(m.o);else marks();return}const t=S.tool;m.wait.then(()=>{if(!MV&&act===null&&!busy&&!ED&&S.tool===t&&OBJ.includes(m.o)){MV=m;mvMove(m.last);mvUp(true)}});marks();return}
+ if(!ok||(m.x===m.o.x&&m.y===m.o.y&&m.rot===m.o.rot)){putBack(m.o);return}
+ const was=SEL===m.o,n=land(m.o,m.L,m);SFX.boing();if(was){if(n){SEL=n;S.rot=n.rot;dialUI()}else unpick()}}
+/* A picked stamp borrows the panel: its look goes into S, and what the Stamps tool had there waits in KEEP */
+function pick(o){if(SEL===o)return;unpick();KEEP={stamp:S.stamp,style:S.style,color:S.color,ssize:S.ssize,fscale:S.fscale,rot:S.rot,seed:S.seed};
+ SEL=o;const q=o.q;Object.assign(S,{stamp:q.id,style:q.style,ssize:q.r/DPR,fscale:q.fs,rot:o.rot,seed:q.seed,sface:q.face,sn:q.n||0});if(q.style==='shadow')S.color=q.col;panelNow()}
+function unpick(){flushEdit();if(!SEL)return;SEL=null;Object.assign(S,KEEP);KEEP=null;panelNow()}
+function panelNow(){rows();$('sz').value=fromSize(S.ssize,SZ.stamp);$('fsz').value=Math.round(1000*Math.log(S.fscale/.25)/Math.log(8));wedge();thumbsF();thumbsY();dialUI();if(S.tool!=='stamp')marks()}
+// something in the panel changed: show it at once, and make it a step of the history when things settle
+const lookKey=(q,rot)=>[q.id,q.face,q.style,q.style==='shadow'?q.col:'',q.r.toFixed(2),q.fs.toFixed(3),rot.toFixed(4),q.style==='real'?q.n||0:0].join('|');
+function edited(){if(!SEL||MV||busy)return;const q=stampNow();if(!ED&&lookKey(q,S.rot)===lookKey(SEL.q,SEL.rot))return;
+ if(!SD.ready(q.id,q.r,q.style,q.n)){SD.load(q.id,q.n).then(()=>edited());return}
+ {const l=toLift(SEL);if(!ED&&!l.every(rdy)){loadObjs(l).then(()=>edited());return}}
+ if(!ED)ED={o:SEL,L:liftOff(SEL),x:SEL.x,y:SEL.y};if(ED.q&&(ED.q.style!==q.style||ED.q.n!==q.n))gk=null;ED.q=q;ED.rot=S.rot;ED.deco=q.style===SEL.q.style&&(q.n||0)===(SEL.q.n||0)?ED.L.deco:null;floatAt(ED);marks();clearTimeout(edT);edT=setTimeout(flushEdit,600)}
+function flushEdit(){clearTimeout(edT);const e=ED;if(!e)return;ED=null;
+ if(lookKey(e.q,e.rot)===lookKey(e.o.q,e.o.rot))putBack(e.o);else{const n=land(e.o,e.L,e);SEL=n;if(!n){SEL=e.o;unpick()}}
+ oclear();marks();if(FR.length)animSoon()}
+// the glove as a mouse pointer: a little see-through, so the line around the stamp peeks through
+const GLOVE=`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".78">${TOOLS.find(t=>t[0]==='move')[2]}</svg>`)}") 20 5,grab`;
+// they stay movable after a restart (the newest ones, if there are many)
+function objsSave(){if(!obDirty)return;obDirty=false;let t=0;const l=[];for(let i=OBJ.length-1;i>=0;i--){t+=SD_MOVE.bytes(OBJ[i]);if(t>16e6)break;l.unshift(OBJ[i])}idb('meta','readwrite',s=>s.put(l,'objs')).catch(()=>{})}
+async function objsLoad(){try{const l=await idb('meta','readonly',s=>s.get('objs'));if(l&&!OBJ.length&&l.every(o=>ST[o.q.id])){OBJ=l;marks();setTimeout(loadObjs,500)}}catch(e){}}
 
 /* ---------- blinking and fidgeting ----------
  Stamps are paint once they land, so a living face needs a little memory: FR keeps, for the latest stamps, the picture under the face.
@@ -881,8 +985,7 @@ function faceRec(q,X,Y,rot,under){newFR=null;if(!blinkOn())return;let l=null;
   let o=null;if(l.over){o=mk();o.getContext('2d',{willReadFrequently:true}).drawImage(l.over,l.x-x,l.y-y)}
   newFR={x,y,w,h,u,o,faces:l.faces}}catch(e){newFR=null}}
 function faceKeep(){ // right after the stamp is committed
- if(LAST&&LAST.rev<0||LAST&&PRd)LAST.rev=rev;PRd=false;
- if(LAST)LAST.fr=newFR;if(!newFR)return;const q=newFR;newFR=null;q.sum=sumOf(q);q.rev=rev;q.ok=true;FR.push(q);frDirty=true;const[n,px]=frMax();let t=0;for(const f of FR)t+=f.w*f.h;while(FR.length>n||(t>px&&FR.length>1)){const f=FR.shift();t-=f.w*f.h}
+ if(!newFR)return;const q=newFR;newFR=null;q.sum=sumOf(q);q.rev=rev;q.ok=true;FR.push(q);frDirty=true;const[n,px]=frMax();let t=0;for(const f of FR)t+=f.w*f.h;while(FR.length>n||(t>px&&FR.length>1)){const f=FR.shift();t-=f.w*f.h}
  animSoon()}
 function animStop(){if(anR){cancelAnimationFrame(anR);anR=0}an.style.visibility='hidden'}
 function animSoon(ms){clearTimeout(anT);if(FR.length&&blinkOn())anT=setTimeout(animGo,ms||(1100+Math.random()*2600)/Math.min(2,Math.sqrt(FR.length)))}
@@ -894,7 +997,7 @@ const MOVES={
  tilt:()=>{const s=Math.random()<.5?-1:1;return[620,t=>({t:s*.07*Math.sin(t/620*6.283)*(1-t/620*.4)})]},
  mouth:()=>[420,t=>({m:.16*Math.sin(t/420*9.42)*(1-t/420)})]};
 function animGo(){
- if(document.hidden||act!==null||busy||!blinkOn()||document.querySelector('.ov:not([hidden])')){animSoon(1500);return}
+ if(document.hidden||act!==null||busy||ED||!blinkOn()||document.querySelector('.ov:not([hidden])')){animSoon(1500);return}
  // a random face that is still the way its stamp left it
  const order=FR.map(f=>[Math.random(),f]).sort((a,b)=>a[0]-b[0]);let q=null,tries=0;
  for(const[,f]of order){if(f.rev!==rev){if(++tries>3)break;f.ok=f.x+f.w<=base.width&&f.y+f.h<=base.height&&sumOf(f)===f.sum;f.rev=rev}if(f.ok){q=f;break}}
@@ -905,7 +1008,7 @@ function animGo(){
  const tick=now=>{anR=0;if(!t0)t0=now;const t=now-t0;if(t>=len){animStop();animSoon();return}
   const p=pose(t),k=JSON.stringify(p,(k,v)=>typeof v==='number'?Math.round(v*60):v); // a pose that is held costs nothing
   if(k!==lastK){lastK=k;anx.setTransform(1,0,0,1,0,0);anx.drawImage(q.u,0,0);anx.setTransform(1,0,0,1,-q.x,-q.y);anx.lineCap=anx.lineJoin='round';
-   q.faces.forEach((f,i)=>SD.face(anx,f.x,f.y,f.r,f.f,f.ink,all||i===who?Object.assign({s:f.v},p,{t:(p.t||0)+(f.t||0),L:f.L}):{s:f.v,t:f.t||0,L:f.L}));anx.setTransform(1,0,0,1,0,0);if(q.o)anx.drawImage(q.o,0,0);an.style.visibility='visible'}
+   q.faces.forEach((f,i)=>SD.face(anx,f.x,f.y,f.r,f.f,f.ink,all||i===who?Object.assign({s:f.v},p,{t:(p.t||0)+(f.t||0),L:f.L,bk:f.bk}):{s:f.v,t:f.t||0,L:f.L,bk:f.bk}));anx.setTransform(1,0,0,1,0,0);if(q.o)anx.drawImage(q.o,0,0);an.style.visibility='visible'}
   anR=requestAnimationFrame(tick)};
  anR=requestAnimationFrame(tick)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)animSoon()});
@@ -922,10 +1025,11 @@ over.addEventListener('pointerdown',e=>{
  if(e.pointerType==='pen'&&!S.penSeen){S.penSeen=true;S.fingers=false;fingUI();toast('Pen found! Fingers won\'t draw now (change it in Settings)')}
  if(e.pointerType==='touch'&&S.penSeen&&!S.fingers)return;
  if(act!==null||busy)return;
- animStop();eatStop();if(S.tool!=='spray')FLY.clear();
+ if(!mvr())animStop();eatStop();if(S.tool!=='spray')FLY.clear();
  e.preventDefault();act=e.pointerId;try{over.setPointerCapture(e.pointerId)}catch(_){}
  orc=null;const p=pt(e,orect());last=p;lastT=e.timeStamp;
- if(S.tool==='stamp'){stampDown(p);return}
+ if(S.tool==='stamp'){ghost(p);return}
+ if(mvr()){mvDown(p);return}
  if(S.tool==='fill')return;
  oclear();
  if(S.tool==='hole'){begin();holeStart(p);return}
@@ -936,14 +1040,14 @@ over.addEventListener('pointerdown',e=>{
 });
 over.addEventListener('pointermove',e=>{
  const r=orect();
- if(act===null){if(e.pointerType==='pen'||e.pointerType==='mouse')ghost(S.tool==='fill'?null:pt(e,r));return}
+ if(act===null){if(e.pointerType==='pen'||e.pointerType==='mouse'){if(mvr())hover(pt(e,r));else ghost(S.tool==='fill'?null:pt(e,r))}return}
  if(e.pointerId!==act)return;
  if(S.tool==='hole'){last=pt(e,r);if(H){H.x=last.x;H.y=last.y}return}
  if(S.tool==='spray'){last=pt(e,r);if(Y){Y.x=last.x;Y.y=last.y}return}
  if(S.tool==='chomp'){last=chompPt(e,r);if(C){C.x=last.x;C.y=last.y}return}
  let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];
  const before=last;
- if(S.tool==='stamp'||S.tool==='fill'){last=pt(evs[evs.length-1],r);if(S.tool==='stamp')stampMove(last)}
+ if(stOpt()||S.tool==='fill'){last=pt(evs[evs.length-1],r);if(S.tool==='stamp')ghost(last);else if(mvr())mvMove(last)}
  else{const pts=evs.map(ev=>{const p=pt(ev,r);p.w=wid(p);return p});
   if(S.tool==='brush'||S.tool==='eraser')line(last,pts);else for(const p of pts){seg(last,p);last=p}
   last=pts[pts.length-1]}
@@ -957,16 +1061,17 @@ function end(e){
  if(S.tool==='hole'){full=H&&!H.eat&&H.img;holeStop()}
  if(S.tool==='chomp')chompStop();
  if(S.tool==='spray')sprayStop();
- if(S.tool==='stamp'){const t=PR&&PR.m==='turn';stampUp(e.type==='pointerup');PRd=t&&!!box}
+ if(mvr()){mvUp(e.type==='pointerup');last=null;oclear();marks();if(FR.length)animSoon();soon();return}
+ if(S.tool==='stamp'&&e.type==='pointerup'&&last){begin();placeStamp(last.x,last.y,S.rot);SFX.boing()}
  if(e.type==='pointerup'&&last){
   if(S.tool==='fill'){begin();full=flood(last.x,last.y,S.color);if(full)SFX.bloop()}
  }
- commit(full?{full}:null);faceKeep();if(FR.length)animSoon();
- last=null;oclear();ringUI();soon();
+ commit(full?{full}:S.tool==='hole'||S.tool==='chomp'?{kill:true}:null);faceKeep();if(FR.length)animSoon();
+ last=null;oclear();soon();
 }
 over.addEventListener('pointerup',end);
 over.addEventListener('pointercancel',end);
-over.addEventListener('pointerleave',()=>{if(act===null)oclear()});
+over.addEventListener('pointerleave',()=>{if(act===null&&!ED)oclear();if(act===null&&mvr())hover(null)});
 
 /* ---------- black hole: hold to swirl everything nearby into the middle, where it vanishes ----------
  The pixels are read once when the finger goes down and kept in memory; each frame only writes back
@@ -1174,9 +1279,9 @@ faces.innerHTML=FACES.map(([k,l])=>`<button class="fc" data-f="${k}" aria-label=
 // the spray brush uses the same row, plus "a different face on each"
 faces.firstChild.insertAdjacentHTML('afterend',`<button class="fc" data-f="mix" aria-label="A different face on each" title="A different face on each" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><rect x="3.500" y="3.500" width="17" height="17" rx="4" fill="#fff" stroke="#1b1f3b" stroke-width="1.500"/><path d="M8 8h.01M16 8h.01M8 16h.01M16 16h.01M12 12h.01" stroke="#1b1f3b" stroke-width="3.200"/></svg></button>`);
 styles.innerHTML=STYLES.map(([k,l])=>`<button class="sty" data-y="${k}" aria-label="Art style: ${l}" title="${l}" aria-pressed="false"><canvas></canvas></button>`).join('');
-stamps.onclick=e=>{const b=e.target.closest('.stp');if(!b)return;S.stamp=b.dataset.s;press(stamps,'s',S.stamp);rows();thumbsF();thumbsY();dot()};
-faces.onclick=e=>{const b=e.target.closest('.fc');if(!b)return;if(S.tool==='spray'){O.spf=b.dataset.f;saveOpts();press(faces,'f',O.spf);dot();return}const s=ST[S.stamp];if(s.dflt)S.faces[s.cat]=b.dataset.f;else S.face=b.dataset.f;rows();thumbsS();thumbsY();dot()};
-styles.onclick=e=>{const b=e.target.closest('.sty');if(!b)return;S.style=b.dataset.y;press(styles,'y',S.style);rows();thumbsS();thumbsF();dot()};
+stamps.onclick=e=>{const b=e.target.closest('.stp');if(!b)return;if(S.stamp===b.dataset.s&&nextN()){dot();return}S.stamp=b.dataset.s;press(stamps,'s',S.stamp);rows();thumbsF();thumbsY();dot()};
+faces.onclick=e=>{const b=e.target.closest('.fc');if(!b)return;if(S.tool==='spray'){O.spf=b.dataset.f;saveOpts();press(faces,'f',O.spf);dot();return}const s=ST[S.stamp];if(SEL)S.sface=b.dataset.f;else if(s.dflt)S.faces[s.cat]=b.dataset.f;else S.face=b.dataset.f;rows();thumbsS();thumbsY();dot()};
+styles.onclick=e=>{const b=e.target.closest('.sty');if(!b)return;if(S.style===b.dataset.y&&nextN()){dot();return}S.style=b.dataset.y;press(styles,'y',S.style);rows();thumbsS();thumbsF();dot()};
 function press(root,key,val){for(const b of root.children)if(b.dataset[key]!==undefined)b.setAttribute('aria-pressed',b.dataset[key]===val)}
 const catList=()=>Object.values(ST).filter(s=>inCat(s,S.cat));
 // the average color of each world with moons in the stamp box, mixed into the buttons' blue (#222f6e)
@@ -1213,8 +1318,8 @@ function catIcons(){for(const b of catAll){const c=GROUPS.concat(CATS).find(x=>x
 function setColor(c){
  S.color=c;press(colors,'c',c);const pk=$('pickb'),custom=!COLORS.includes(c);pk.setAttribute('aria-pressed',custom);pk.lastChild.style.background=c;
  tools.style.setProperty('--paint',c);
- if(S.tool==='stamp'&&S.style==='shadow'){thumbsS();thumbsF();thumbsY()}
- else if(S.tool==='eraser'||S.tool==='stamp'||S.tool==='hole'||S.tool==='chomp')setTool('brush');
+ if(stOpt()&&S.style==='shadow'){thumbsS();thumbsF();thumbsY()}
+ else if(S.tool==='eraser'||stOpt()||S.tool==='hole'||S.tool==='chomp')setTool('brush');
  dot()}
 /* size slider: exponential, so the small end goes all the way down to about one pixel */
 // [smallest, largest, curve]: brush curve <1 puts ~24px (old 80% mark) at the middle and reaches 160px at the end
@@ -1222,7 +1327,7 @@ const SZ={brush:[.35,160,.535],stamp:[4,150,1],hole:[18,150,1],chomp:[20,105,1],
 const toSize=(t,[lo,hi,k])=>lo*Math.pow(hi/lo,Math.pow(t/1000,k)),
  fromSize=(v,[lo,hi,k])=>Math.round(1000*Math.pow(Math.min(1,Math.max(0,Math.log(v/lo)/Math.log(hi/lo))),1/k));
 // silhouettes show the colours instead of faces; parts have no face to change
-function rows(){const st=S.tool==='stamp',sp=S.tool==='spray',rk=sp&&O.spo==='rocks';er=isEr(S.tool),bc=document.body.classList;bc.toggle('st',st);bc.toggle('sp',sp);bc.toggle('nar',!st&&!sp);$('emode').hidden=!er;cats.parentNode.hidden=stamps.parentNode.hidden=$('stylem').hidden=!st;$('mods').hidden=!st&&(!sp||rk);colors.hidden=(st&&S.style!=='shadow')||sp||er;$('spm').hidden=$('spdr').hidden=!sp;const hasFace=ST[S.stamp].face&&ST[S.stamp].face!=='none',nof=S.style==='shadow'||(ST[S.stamp].cat==='parts'&&!ST[S.stamp].face);$('facem').hidden=nof&&!sp;$('mtab').hidden=!st;$('mtab').disabled=nof;bc.toggle('ysty',st&&(nof||!!S.sty));for(const b of faces.children)if(b.dataset.f==='mix')b.hidden=!sp;press(faces,'f',sp?O.spf:faceOf(S.stamp,S.style));
+function rows(){const st=stOpt(),pal=S.tool==='stamp',sp=S.tool==='spray',rk=sp&&O.spo==='rocks';er=isEr(S.tool),bc=document.body.classList;bc.toggle('st',st);bc.toggle('sp',sp);bc.toggle('nar',!st&&!sp);$('emode').hidden=!er;cats.parentNode.hidden=stamps.parentNode.hidden=!pal;$('stylem').hidden=!st;$('mods').hidden=!st&&(!sp||rk);colors.hidden=(st&&S.style!=='shadow')||sp||er;$('spm').hidden=$('spdr').hidden=!sp;const hasFace=ST[S.stamp].face&&ST[S.stamp].face!=='none',nof=S.style==='shadow'||(ST[S.stamp].cat==='parts'&&!ST[S.stamp].face);$('facem').hidden=nof&&!sp;$('mtab').hidden=!st;$('mtab').disabled=nof;bc.toggle('ysty',st&&(nof||!!S.sty));for(const b of faces.children)if(b.dataset.f==='mix')b.hidden=!sp;press(faces,'f',sp?O.spf:faceOf(S.stamp,S.style));
  $('fsizer').hidden=!st||nof;$('fsizer').classList.toggle('off',faceOf(S.stamp,S.style)==='none'&&!hasFace);$('hmode').hidden=S.tool!=='hole';
  // Realistic is only offered where there is a realistic version; other stamps show as cartoon meanwhile
  const rl=SD.canReal(S.stamp);for(const b of styles.children)if(b.dataset.y==='real')b.hidden=!rl;press(styles,'y',S.style==='real'&&!rl?'cartoon':S.style);edges()}
@@ -1248,7 +1353,7 @@ const nudge=(r,d)=>r.scrollBy({[vert(r)?'top':'left']:d*.7*(vert(r)?r.clientHeig
 // a bigger or smaller window (or a zoomed page) can change the size of the buttons
 let tsK='';
 function edges(){const b=stamps.firstChild,q=S.tool==='stamp'&&b?tScale(b.firstChild,56).toFixed(2)+LV():'';if(q&&q!==tsK){if(tsK){thumbsS();thumbsF();thumbsY();catIcons()}tsK=q}
- if(S.tool==='stamp')dot();for(const r of[cats,stamps,faces,styles])edge(r);if(TQ.size&&!tqRaf)tqRaf=requestAnimationFrame(runThumbs)}
+ if(stOpt())dot();for(const r of[cats,stamps,faces,styles])edge(r);if(TQ.size&&!tqRaf)tqRaf=requestAnimationFrame(runThumbs)}
 for(const r of[cats,stamps,faces,styles]){
  const w=r.parentNode;w.insertAdjacentHTML('beforeend',`<button class="sca l" tabindex="-1" aria-hidden="true">${ARW('M15 5l-7 7 7 7')}</button><button class="sca r" tabindex="-1" aria-hidden="true">${ARW('M9 5l7 7-7 7')}</button>`);
  w.querySelector('.sca.l').onclick=()=>nudge(r,-1);
@@ -1257,15 +1362,17 @@ for(const r of[cats,stamps,faces,styles]){
 }
 if(window.ResizeObserver){const ro=new ResizeObserver(edges);for(const r of[cats,stamps,faces,styles])ro.observe(r)}
 function setTool(t){
- const sw=(S.tool==='spray')!==(t==='spray');S.tool=t;press(tools,'t',isEr(t)?'erase':t);press($('emode'),'e',t);const st=t==='stamp';
+ if(t!==S.tool){unpick();HOV=null;over.style.cursor='';oclear()}
+ const sw=(S.tool==='spray')!==(t==='spray');S.tool=t;press(tools,'t',isEr(t)?'erase':t);press($('emode'),'e',t);const st=stOpt();
  rows();if(sw){faces.scrollLeft=faces.scrollTop=0;thumbsF()}
  $('sz').value=st?fromSize(S.ssize,SZ.stamp):t==='hole'?fromSize(S.hsize,SZ.hole):t==='chomp'?fromSize(S.csize,SZ.chomp):t==='spray'?fromSize(S.psize,SZ.spray):fromSize(S.size,SZ.brush);
- wedge();ringUI();$('szl').textContent=st?'Stamp':t==='hole'?'Pull':t==='chomp'?'Bite':'Size';dot();if(t==='spray')sprayLoad(99);
+ wedge();marks();if(mvr())loadObjs();$('szl').textContent=st?'Stamp':t==='hole'?'Pull':t==='chomp'?'Bite':'Size';dot();if(t==='spray')sprayLoad(99);
 }
-$('sz').addEventListener('input',e=>{const v=+e.target.value;wedge();if(S.tool==='stamp')S.ssize=toSize(v,SZ.stamp);else if(S.tool==='hole')S.hsize=toSize(v,SZ.hole);else if(S.tool==='chomp')S.csize=toSize(v,SZ.chomp);else if(S.tool==='spray')S.psize=toSize(v,SZ.spray);else S.size=toSize(v,SZ.brush);dot()});
+$('sz').addEventListener('input',e=>{const v=+e.target.value;wedge();if(stOpt())S.ssize=toSize(v,SZ.stamp);else if(S.tool==='hole')S.hsize=toSize(v,SZ.hole);else if(S.tool==='chomp')S.csize=toSize(v,SZ.chomp);else if(S.tool==='spray')S.psize=toSize(v,SZ.spray);else S.size=toSize(v,SZ.brush);dot()});
 /* the dial sets how new stamps are turned from the start */
 const dial=$('dial');let dl=null;
-function setRot(a){S.rot=magnet(norm(a));dial.style.setProperty('--r',S.rot+'rad');dial.setAttribute('aria-valuenow',Math.round(S.rot*360/TAU));dot()}
+function dialUI(){dial.style.setProperty('--r',S.rot+'rad');dial.setAttribute('aria-valuenow',Math.round(S.rot*360/TAU));dot()}
+function setRot(a){S.rot=magnet(norm(a));dialUI()}
 const dialAt=e=>{const b=dial.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;return{a:Math.atan2(x,-y),d:Math.hypot(x,y)/b.width}};
 dial.addEventListener('pointerdown',e=>{e.preventDefault();dial.focus({preventScroll:true});dial.setPointerCapture(e.pointerId);const q=dialAt(e);dl={mid:q.d<.3,x:e.clientX,y:e.clientY};if(!dl.mid)setRot(q.a)});
 dial.addEventListener('pointermove',e=>{if(!dl)return;if(dl.mid&&Math.hypot(e.clientX-dl.x,e.clientY-dl.y)<10)return;dl.mid=false;const q=dialAt(e);if(q.d>.12)setRot(q.a)});
@@ -1273,11 +1380,11 @@ dial.addEventListener('pointerup',()=>{if(dl&&dl.mid)setRot((Math.round(S.rot/(T
 dial.addEventListener('pointercancel',()=>dl=null);
 dial.addEventListener('keydown',e=>{const k={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(k){e.preventDefault();setRot(S.rot+k*TAU/24)}else if(e.key==='Home'){e.preventDefault();setRot(0)}});
 let dotCv=null;
-function dot(){const el=$('dot'),tile=S.tool==='stamp'&&ST[S.stamp].tile||'';for(const e of[faces,styles])e.style.setProperty('--tile',tile||'var(--pan2)');for(const e of[el,dial])e.style.background=tile;
- if(S.tool==='stamp'){if(!dotCv||dotCv.parentNode!==el){el.innerHTML='';dotCv=document.createElement('canvas');c2d(dotCv);dotCv.style.width=dotCv.style.height='42px';el.appendChild(dotCv)}
-  const dw=tScale(dotCv,42),fc=faceOf(S.stamp,S.style),k=[S.stamp,fc,S.style,S.color,S.fscale,LV(),dial.clientWidth].join('|');if(dotCv.dataset.k!==k){if(!SD.ready(S.stamp,0,S.style))SD.load(S.stamp).then(()=>{if(S.tool==='stamp'){if(dotCv)dotCv.dataset.k='';dot()}});else{drawThumb(dotCv,S.stamp,fc,42,S.style,S.color,{s:S.fscale,up:true,d:dw});dotCv.dataset.k=k}}
+function dot(){const el=$('dot'),tile=stOpt()&&ST[S.stamp].tile||'';for(const e of[faces,styles])e.style.setProperty('--tile',tile||'var(--pan2)');for(const e of[el,dial])e.style.background=tile;
+ if(stOpt()){edited();if(!dotCv||dotCv.parentNode!==el){el.innerHTML='';dotCv=document.createElement('canvas');c2d(dotCv);dotCv.style.width=dotCv.style.height='42px';el.appendChild(dotCv)}
+  const dw=tScale(dotCv,42),fc=faceOf(S.stamp,S.style),vn=nowN(),k=[S.stamp,fc,S.style,S.color,S.fscale,LV(),dial.clientWidth,vn].join('|');if(dotCv.dataset.k!==k){if(!SD.ready(S.stamp,0,S.style,vn))SD.load(S.stamp,vn).then(()=>{if(stOpt()){if(dotCv)dotCv.dataset.k='';dot()}});else{drawThumb(dotCv,S.stamp,fc,42,S.style,S.color,{s:S.fscale,n:vn,up:true,d:dw});dotCv.dataset.k=k}}
   const tf=`rotate(${S.rot}rad) scale(${.12+.88*fromSize(S.ssize,SZ.stamp)/1000})`;dotCv.style.transform=tf;const dc=dial.firstChild;dc.style.transform=tf;
-  if(dotCv.dataset.k===k&&dc.dataset.k!==k&&dial.offsetParent){drawThumb(c2d(dc).canvas,S.stamp,fc,64,S.style,S.color,{s:S.fscale,up:true,d:tScale(dc,64)});dc.dataset.k=k}return}
+  if(dotCv.dataset.k===k&&dc.dataset.k!==k&&dial.offsetParent){drawThumb(c2d(dc).canvas,S.stamp,fc,64,S.style,S.color,{s:S.fscale,n:vn,up:true,d:tScale(dc,64)});dc.dataset.k=k}return}
  dotCv=null;
  if(S.tool==='chomp'){el.innerHTML='<canvas width="92" height="92" style="width:46px;height:46px"></canvas>';const h=30+56*fromSize(S.csize,SZ.chomp)/1000;SD_CHOMPER.draw(c2d(el.firstChild),43,46+h*.36,h,.5,0);return}
  if(S.tool==='spray'){el.innerHTML='<canvas></canvas>';const c=el.firstChild,z=16+30*fromSize(S.psize,SZ.spray)/1000,id=O.spo==='rocks'?'halebopp':'saturn',put=()=>{c2d(c);drawThumb(c,id,sprayF()==='mix'?'happy':sprayF(),46,O.spy);c.style.width=c.style.height=z+'px'};if(SD.ready(id,0,O.spy))put();else SD.load(id).then(put);return}
@@ -1478,6 +1585,13 @@ async function delItem(it,btn){
 /* ---------- coloring page: the drawing as clean lines (coloring.js) ---------- */
 let PG=null,pgOn=false; // PG: {rev, cv, blob} of the last one made
 const SVB=['sv','svnew','dlb','shb','pghere'];
+// the undo history knows which stamp every pixel belongs to: that is how each one gets its own outline. Newest steps first, and it stops after a few seconds
+async function whoDrew(px,w,h){
+ const O=SD_COLORING.owners(px,w,h,isDark(S.bg)),c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true}),t=performance.now();
+ try{for(let i=pos-1;i>=0&&performance.now()-t<4000;i--){const e=hist[i];let d=e.b.raw;
+  if(!d){const b=await createImageBitmap(e.b.blob);if(c.width<e.w)c.width=e.w;if(c.height<e.h)c.height=e.h;x.clearRect(0,0,e.w,e.h);x.drawImage(b,0,0);b.close&&b.close();d=x.getImageData(0,0,e.w,e.h)}
+  O.add(i+1,e.x,e.y,e.w,e.h,d.data)}}catch(e){}
+ return O.done()}
 async function pgMake(){
  if(PG&&PG.rev===rev)return PG;const w=base.width,h=base.height,at=rev;
  const px=bctx.getImageData(0,0,w,h).data,im=await SD_COLORING.make(px,w,h,{bg:bgPx,n:bgN,stars:bgT.stars||[],s:DPR,own:await whoDrew(px,w,h),size:hist.slice(0,pos).map(e=>Math.max(e.w,e.h))});
@@ -1555,7 +1669,7 @@ if(!inClaude&&navigator.storage&&navigator.storage.persist)navigator.storage.per
 // `base` equals the paper between actions, and reading it costs no trip to the graphics chip; the PNG is made on the worker
 async function stash(){if(!dirty||act!==null||busy)return;dirty=false;const hs=histState(),bg=S.bg;
  try{let b;try{[b]=await enc([bctx.getImageData(0,0,base.width,base.height)],true)}catch(e){b=await toBlob()}
-  await idb('meta','readwrite',s=>{s.put(b,'draft');s.put(hs,'hist');s.put(bg,'bg')});facesSave()}
+  await idb('meta','readwrite',s=>{s.put(b,'draft');s.put(hs,'hist');s.put(bg,'bg')});facesSave();objsSave()}
  catch(e){lset('spacedoodles.draft',paper.toDataURL('image/jpeg',.9));lset('spacedoodles.draftbg',bg)}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stash()});
 addEventListener('pagehide',stash);
@@ -1579,19 +1693,12 @@ async function start(data){
  if(data&&data.cur)S.cur=data.cur;
  syncBase();
  if(data&&data.img){await drawSrc(data.img);syncBase()}
- else if(d){if(await drawSrc(d)){syncBase();await restoreHist();facesLoad()}}
+ else if(d){if(await drawSrc(d)){syncBase();await restoreHist();facesLoad();objsLoad()}}
  else if(ldraft){await drawSrc(ldraft);syncBase()}
 }
 setBg(S.bg);
 const hot=window.claude&&window.claude.hot;
 hot&&hot.ready?hot.ready(start):start((hot&&hot.data)||{});
-// the undo history knows which stamp every pixel belongs to: that is how each one gets its own outline. Newest steps first, and it stops after a few seconds
-async function whoDrew(px,w,h){
- const O=SD_COLORING.owners(px,w,h,isDark(S.bg)),c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true}),t=performance.now();
- try{for(let i=pos-1;i>=0&&performance.now()-t<4000;i--){const e=hist[i];let d=e.b.raw;
-  if(!d){const b=await createImageBitmap(e.b.blob);if(c.width<e.w)c.width=e.w;if(c.height<e.h)c.height=e.h;x.clearRect(0,0,e.w,e.h);x.drawImage(b,0,0);b.close&&b.close();d=x.getImageData(0,0,e.w,e.h)}
-  O.add(i+1,e.x,e.y,e.w,e.h,d.data)}}catch(e){}
- return O.done()}
 }
 </script>
 </body>
