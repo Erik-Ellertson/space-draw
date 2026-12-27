@@ -38,8 +38,6 @@ h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;fo
 </style>
 <header>
   <h1><button id="set" aria-label="Space Doodles: settings"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="17" rx="15" ry="5" fill="none" stroke="#ffd23f" stroke-width="2.5" transform="rotate(-18 16 17)"/><circle cx="16" cy="16" r="8.5" fill="#ff8c5a" stroke="#1b1f3b" stroke-width="1.5"/><circle cx="13" cy="15" r="1.4" fill="#1b1f3b"/><circle cx="19" cy="15" r="1.4" fill="#1b1f3b"/><path d="M13 18.5q3 2.5 6 0" fill="none" stroke="#1b1f3b" stroke-width="1.5" stroke-linecap="round"/></svg><span>Space Doodles</span><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></h1>
-  <button id="undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
-  <button id="redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
   <button id="new" aria-label="New picture"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10v7M8.5 13.5h7"/></svg></button>
   <button id="gal" aria-label="My drawings"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg></button>
   <button id="save"><svg viewBox="0 0 24 24"><path d="M12 3v11M7.5 9.5L12 14l4.5-4.5"/><path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></svg>Save</button>
@@ -54,6 +52,14 @@ h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;fo
 #gh{pointer-events:none;visibility:hidden;will-change:transform}
 #an{pointer-events:none;visibility:hidden}
 #stage canvas.eat{pointer-events:none}
+/* the ring around the newest stamp: dots and four double arrows, light with a dark edge so it shows on any paper */
+#ring{position:absolute;left:0;top:0;display:none;pointer-events:none;overflow:visible;opacity:.72}
+#ring.on{opacity:1}
+#ring *{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#ring .od,#ring .id{stroke-dasharray:.1 9}
+#ring .od{stroke:#1b1f3b;stroke-width:5.5}#ring .id{stroke:#fff;stroke-width:3.2}
+#ring .oa{stroke:#1b1f3b;stroke-width:7}#ring .ia{stroke:var(--acc);stroke-width:3.6}
+#ring .ot{fill:#1b1f3b;stroke:#1b1f3b;stroke-width:4}#ring .it{fill:var(--acc)}
 #fly{position:absolute;inset:0;pointer-events:none}
 #fly .can,#fly .mist{position:absolute;left:0;top:0}
 #fly .can{width:56px;height:84px;transform-origin:50% 98%;visibility:hidden;will-change:transform}
@@ -61,7 +67,7 @@ h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;fo
 #fly .mist{width:40px;height:40px;border-radius:50%;opacity:0}
 #stage::after{content:'';position:absolute;inset:1px;border-radius:20px;box-shadow:inset 0 0 0 3px #2a3a85,0 0 0 30px var(--bg);pointer-events:none}
 </style>
-<main id="stage"><canvas id="paper" width="1" height="1"></canvas><canvas id="an" width="16" height="16"></canvas><canvas id="gh" width="16" height="16"></canvas><div id="over" role="img" aria-label="Drawing paper"></div></main>
+<main id="stage"><canvas id="paper" width="1" height="1"></canvas><canvas id="an" width="16" height="16"></canvas><canvas id="gh" width="16" height="16"></canvas><svg id="ring" aria-hidden="true"></svg><div id="over" role="img" aria-label="Drawing paper"></div></main>
 
 <style>
 .dock{display:grid;gap:7px;padding:8px 8px 10px}
@@ -71,6 +77,7 @@ h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;fo
 #tools{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));overflow:visible;gap:4px}
 .tool{flex-direction:column;gap:1px;min-width:0;min-height:58px;padding:4px 0;font-size:12.5px;line-height:1;letter-spacing:-.01em;text-align:center;overflow:hidden}
 .tool[aria-pressed=true]{background:var(--acc);color:var(--out)}
+.ur{background:none;box-shadow:inset 0 0 0 2px var(--pan2)}
 #colors{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;padding:3px;justify-items:center}
 /* always a circle: as wide as its column allows, never stretched */
 .sw{width:100%;max-width:var(--sw,42px);aspect-ratio:1;height:auto;min-height:0;min-width:0;padding:0;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(0,0,0,.28)}
@@ -83,16 +90,33 @@ h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;fo
 .cat{flex:0 0 52px;height:46px;padding:0;border-radius:14px;background:var(--pan)}
 .cat canvas{width:38px;height:38px}
 .cat[aria-pressed=true]{background:#fff;color:var(--out)}
-.sty{flex:0 0 50px;height:50px;padding:0;background:var(--pan2)}
+/* the groups inside Space sit in a tray of their own, right behind it */
+#cats{align-items:center}
+.cat[data-g][aria-expanded=true]{background:#8fa2ff}
+.subs{flex:none;display:flex;gap:4px;padding:3px;margin:-3px 0;border-radius:17px;background:#2c3b8c}
+.subs .cat{flex:0 0 46px;height:46px;background:var(--pan)}
+.subs .cat[aria-pressed=true]{background:#fff}
+/* Face and Style share one row where space is tight: this button flips between them */
+#mtab{display:none;flex-direction:column;gap:3px;padding:3px;min-width:52px;height:50px;font-size:12.5px;line-height:1;font-weight:800;background:var(--pan);color:var(--mut)}
+#mtab span{display:block;width:100%;padding:4px 0;border-radius:9px}
+body:not(.ysty) #mtab span:first-child,.ysty #mtab span:last-child{background:#fff;color:var(--out)}
+#mtab:disabled{opacity:1}#mtab:disabled span:first-child{opacity:.4}
+.sty{flex:0 0 50px;height:50px;padding:0}
 .sty canvas{width:42px;height:42px}
-.sty[aria-pressed=true]{background:var(--acc)}
-#tip{position:fixed;z-index:9;transform:translate(-50%,-100%);background:#fff;color:var(--out);font-weight:800;font-size:15px;padding:6px 12px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.45);pointer-events:none;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
+
+#tip{position:fixed;z-index:9;transform:translate(-50%,-100%);background:#fff;color:var(--out);font-weight:800;font-size:15px;padding:6px 12px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.45);pointer-events:none;width:max-content;max-width:min(90vw,460px);text-align:center;line-height:1.25;text-wrap:balance}
 .tool svg{width:28px;height:28px;overflow:visible}
 .stp{flex:0 0 64px;height:64px;padding:0;background:var(--pan2)}
 .stp canvas{width:56px;height:56px}
-.fc{flex:0 0 50px;height:50px;padding:0;background:var(--pan2)}
+/* in Planets: dwarf planets sit on a greyer blue, planets of other stars on a purple one */
+.stp[data-w=dwarf]{background:#343d5e}.stp[data-w=exo]{background:#3d2a72}
+/* in Moons: the usual blue with a little of the color of the world the moon goes around */
+.stp[data-o]{background:var(--o)}
+/* "Just a face" would not show on the blue: its button has another color, so the picture holds nothing but the stamp */
+.fc,.sty{background:var(--tile,var(--pan2))}
+.fc{flex:0 0 50px;height:50px;padding:0}
 .fc canvas{width:42px;height:42px}
-.stp[aria-pressed=true],.fc[aria-pressed=true]{background:var(--acc)}
+.stp[aria-pressed=true],.fc[aria-pressed=true],.sty[aria-pressed=true]{background:var(--acc)}
 /* scrolling rows: fade + arrow on any side that has more to see */
 .sc{position:relative;min-width:0}
 .sc::before,.sc::after{content:'';position:absolute;top:0;bottom:0;width:34px;pointer-events:none;opacity:0;transition:opacity .2s;z-index:1}
@@ -129,10 +153,25 @@ h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;fo
 .spm .seg.wo{flex:2 1 260px}
 .wo [data-v=rocks]{flex-grow:1.3;font-size:14px}
 .rs button{gap:5px}
+#emode button{min-width:0;padding:0 4px;white-space:nowrap}
+#emode svg{width:26px;height:26px}
 .spm svg{width:24px;height:24px;flex:none}
 .fc svg{width:36px;height:36px}
 .sizer span{font-size:14px;color:var(--mut);width:40px}
 input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
+/* size sliders: a wedge, thin at the small end and fat at the big end. --v: how far along, 0..1 */
+.cone{--v:.5;--th:24px;flex:1;min-width:0;position:relative;display:flex}
+.cone::before{content:'';position:absolute;left:0;right:0;top:50%;height:22px;margin-top:-11px;clip-path:polygon(0 46%,100% 0,100% 100%,0 54%);border-radius:4px;background:linear-gradient(to right,var(--acc) calc(var(--th)/2 + (100% - var(--th))*var(--v)),#3a4a9c 0)}
+.cone input{position:relative;width:100%;min-width:0;-webkit-appearance:none;appearance:none;background:none;cursor:pointer}
+.cone input::-webkit-slider-runnable-track{height:24px;background:none}
+.cone input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--acc);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
+.cone input::-moz-range-track{height:24px;background:none}
+.cone input::-moz-range-thumb{box-sizing:border-box;width:24px;height:24px;border-radius:50%;background:var(--acc);border:3px solid #fff}
+/* the dial: the next stamp on a round plate; drag the knob around it, or tap the middle for an eighth of a turn */
+#dial{--d:84px;display:none;position:relative;flex:none;width:var(--d);height:var(--d);border-radius:50%;background:#fff;box-shadow:inset 0 0 0 9px #3a4a9c;touch-action:none;cursor:grab}
+#dial::before{content:'';position:absolute;inset:3.5px;border-radius:50%;border:2px dotted #aab6ee}
+#dial canvas{position:absolute;inset:14px;width:calc(100% - 28px);height:calc(100% - 28px);pointer-events:none}
+#dial i{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px;border-radius:50%;background:var(--acc);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.6);transform:rotate(var(--r,0rad)) translateY(calc(var(--d)/-2 + 5px))}
 #dot{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:12px;background:#fff;overflow:hidden}
 #dot i{display:block;border-radius:50%}
 
@@ -142,6 +181,17 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  "Short" = a phone or small tablet on its side; "tall" = big tablets, desktops, ultrawides. */
 @media(orientation:portrait),(max-width:559px){
  #colors{--sw:48px}
+ /* two sliders share a line */
+ .st .sizers,.sp .sizers{display:flex;gap:10px}
+ .st .sizer,.sp .sizer{flex:1 1 0;gap:6px;padding:0 2px}
+ .st .sizer span,.sp .sizer span{width:auto}
+ .st #dot,.sp #dot{width:40px;height:40px}
+}
+@media(orientation:portrait) and (max-width:699px),(max-width:559px){
+ .st #mtab{display:flex}
+ .st .mods{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;margin:0;padding:0 0 0 3px;border:0}
+ .st .ml{display:none}
+ .st:not(.ysty) #stylem,.ysty #facem{display:none}
 }
 @media(max-width:559px) and (min-height:720px){ /* upright phone: two rows of bigger buttons */
  #tools{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -159,6 +209,7 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 }
 @media(max-width:559px) and (max-height:719px){ /* small upright phone: one row, pictures only */
  .tool{font-size:0;min-height:48px}
+ #emode button{font-size:14.5px;gap:4px}
 }
 @media(orientation:portrait) and (min-width:560px){
  #colors{grid-template-columns:repeat(15,minmax(0,1fr))}
@@ -168,6 +219,12 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  .tool svg{width:36px;height:36px}
  #stamps{display:grid;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:max-content;justify-content:start}
  .stp{width:64px}
+ .st .mods{grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:0;padding:0;border:0}
+ .st #styles{gap:4px}.st #styles .sty{flex-basis:46px;min-width:0;height:46px}
+ .st .ml{flex-basis:18px}
+ .st #dial{--d:62px;display:block}.st #dot{display:none}.st .sizers{align-items:center}
+ #cats>.cat{flex-basis:46px}
+ .subs .cat{flex-basis:43px;height:44px}
 }
 @media(orientation:landscape) and (min-width:560px){
  body{display:grid;grid-template:auto minmax(0,1fr)/auto minmax(0,1fr) var(--pw);--pw:clamp(300px,27vw,420px)}
@@ -182,10 +239,31 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  .panel>*{flex:none}
  #colors{grid-template-columns:repeat(5,minmax(0,1fr));--sw:56px}
  #cats{flex-wrap:wrap}
+ #cats>.cat{flex:1 1 36px;min-width:0;height:44px}
+ .subs{order:1;flex:1 1 100%;margin:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+ .subs .cat{min-width:0;height:42px}
+ /* drawing tools need little room: a slim panel, more paper */
+ body.nar{--pw:196px}
+ .nar header{flex-wrap:wrap;gap:6px}
+ .nar h1{margin:0;flex:1 1 40%}.nar h1 span{display:none}
+ .nar #set{width:100%}
+ .nar header>button{flex:1 1 40%;padding:0}
+ .nar #colors{grid-template-columns:repeat(3,minmax(0,1fr));--sw:50px}
+ .nar .sizer{flex-wrap:wrap;gap:0 10px;padding:0 2px}
+ .nar .sizer span{flex:1}
+ .nar .sizer .cone{order:1;flex:1 1 100%}
+ .nar .seg{flex-direction:column}
+ .nar .seg button{flex:none;min-height:56px;justify-content:flex-start;padding:0 14px;font-size:17px}
+ .nar .seg svg{width:32px;height:32px}
  .sc-s{flex:1 1 0;min-height:70px;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
  #stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));align-content:start;overflow:hidden auto}
  .stp{width:100%}
  .mods{margin-left:4px}
+}
+@media(orientation:landscape) and (min-width:560px) and (min-height:601px){ /* room for the dial, beside the two sliders */
+ .st .sizers{grid-template-columns:minmax(0,1fr) auto;column-gap:10px}
+ .st #dial{display:block;grid-area:1/2/3/3;align-self:center}
+ .st #dot{display:none}
 }
 @media(orientation:landscape) and (min-width:560px) and (min-height:900px){ /* every face and style in view, no sideways scrolling */
  #faces,#styles{flex-wrap:wrap}
@@ -199,6 +277,9 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  #stamps{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
  .stp{height:76px}
  .stp canvas{width:68px;height:68px}
+ body.nar{--pw:250px}
+ .subs{grid-template-columns:repeat(9,minmax(0,1fr))}
+ .nar #colors{--sw:62px}
 }
 @media(orientation:landscape) and (min-width:2300px) and (min-height:800px){
  body{--pw:600px}
@@ -208,11 +289,13 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  .stp{height:100px}
  .stp canvas{width:88px;height:88px}
  .cat{flex-basis:58px;height:52px}
+ body.nar{--pw:300px}
 }
 @media(orientation:landscape) and (min-width:560px) and (max-height:600px){
  /* phone on its side: the panel widens for stamps, and groups, stamps, faces and styles stand side by side as columns */
  body{--pw:clamp(236px,28vw,300px)}
- body.st{--pw:clamp(290px,46vw,500px)}
+ body.st{--pw:clamp(270px,38vw,430px)}
+ body.nar{--pw:clamp(150px,18vw,184px)}
  header{padding:6px 8px 2px;gap:4px;justify-content:flex-end}
  h1{margin:0;flex:1 1 0;max-width:72px}
  #set{flex:1;max-width:none;gap:2px;padding:0}
@@ -220,6 +303,12 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  #set .gear{width:14px;height:14px}
  header button{flex:1 1 0;max-width:72px;min-width:0;min-height:42px;padding:0}
  #save{font-size:0;gap:0;padding:0}
+ .nar header{gap:4px;justify-content:stretch}
+ .nar h1,.nar header>button{flex:1 1 40%;max-width:none}
+ .nar #colors{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ .nar .sizer span{width:auto}
+ .nar .seg button{min-height:44px;padding:0 8px;font-size:15px}
+ .nar .seg svg{width:26px;height:26px}
  #tools{grid-template-columns:repeat(2,54px);grid-template-rows:repeat(5,minmax(0,76px));padding:6px;gap:4px}
  .tool{font-size:11px;padding:2px 0}
  .tool svg{width:25px;height:25px}
@@ -227,33 +316,38 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
  #colors{--sw:46px;gap:6px}
  .sizer{gap:8px}
  .sizer span{width:36px}
- .st .panel{display:grid;grid-template:minmax(0,1fr) auto/48px minmax(0,1fr) auto auto;gap:4px}
- .st .sizers{grid-area:2/1/3/5;display:flex}
+ .st .panel{display:grid;grid-template:auto minmax(0,1fr) auto/48px minmax(0,1fr) auto;gap:4px}
+ .st .sizers{grid-area:3/1/4/4;display:flex}
+ .st .sizer span{width:auto}.st #dot{width:40px;height:40px}
+ .st #mtab{display:flex;grid-area:1/3;min-width:46px;height:46px;font-size:11.5px}
+ .st:not(.ysty) #stylem,.ysty #facem{display:none}
  .st .sizers .sizer{flex:1 1 0}
  .st #fsizer input{height:44px}
  .seg button{min-height:38px}
  .st .sc{min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
- .st .sc-c{grid-area:1/1}
- .st .sc-s{grid-area:1/2}
+ .st .sc-c{grid-area:1/1/3/2}
+ .st .sc-s{grid-area:1/2/3/3}
  .mods,.mod{display:contents}
- #facem .sc{grid-area:1/3}
+ .st #facem .sc{grid-area:2/3}
  body:not(.st) #facem .sc{flex:none}
  .spm .seg.rs{flex-basis:100%}
  .rs svg{display:none}
  .spm .rs button{min-width:0;padding:0 2px;font-size:14px;letter-spacing:-.01em}
- #stylem .sc{grid-area:1/4}
+ #stylem .sc{grid-area:2/3}
  .ml{display:none}
  .st #cats,.st #faces,.st #styles{flex-direction:column;flex-wrap:nowrap;overflow:hidden auto;padding:2px;gap:4px}
  .st #cats .cat{flex:0 0 42px;width:44px;min-width:0;min-height:0}
+ .st .subs{order:0;flex:none;display:flex;flex-direction:column;padding:4px 0;gap:4px;align-items:center;width:44px}
+ .st #cats .subs .cat{width:38px;flex-basis:40px}
  .cat canvas{width:34px;height:34px}
  .st #faces .fc,.st #styles .sty{flex:0 0 46px;width:46px;min-height:0}
  #stamps{grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:4px;padding:2px}
  .stp{height:52px;min-width:0}
  .stp canvas{width:46px;height:46px}
- .st #colors{grid-area:1/3;grid-template-columns:repeat(2,34px);grid-auto-rows:34px;gap:8px;padding:6px;align-content:start;overflow:hidden auto;scrollbar-width:none}
+ .st #colors{grid-area:2/3;margin-right:50px;grid-template-columns:repeat(2,34px);grid-auto-rows:34px;gap:8px;padding:6px;align-content:start;overflow:hidden auto;scrollbar-width:none}
 }
 @media(orientation:landscape) and (min-width:560px) and (max-width:760px) and (max-height:600px){ /* small phone: thinner side columns, so three stamps fit across */
- .st .panel{grid-template-columns:40px minmax(0,1fr) auto auto}
+ .st .panel{grid-template-columns:40px minmax(0,1fr) auto}
  .st #cats .cat{width:36px;flex-basis:38px}
  .cat canvas{width:30px;height:30px}
  .st #faces .fc,.st #styles .sty{width:38px;flex-basis:40px}
@@ -262,24 +356,27 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 }
 </style>
 <section class="dock">
-   <div class="row" id="tools" role="toolbar" aria-label="Tools"></div>
+   <div class="row" id="tools" role="toolbar" aria-label="Tools"><button class="tool ur" id="undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>Undo</button><button class="tool ur" id="redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg>Redo</button></div>
  <div class="panel">
   <div id="colors" aria-label="Colors"></div>
   <div class="sc sc-c" hidden><div class="row" id="cats" aria-label="Stamp groups"></div></div>
   <div class="sc sc-s" hidden><div class="row" id="stamps" aria-label="Stamps"></div></div>
   <div class="mods" id="mods" hidden>
+   <button id="mtab" aria-label="Show faces or styles"><span>Face</span><span>Style</span></button>
    <div class="mod" id="facem"><span class="ml" aria-hidden="true">Face</span><div class="sc"><div class="row" id="faces" aria-label="Face for this stamp"></div></div></div>
    <div class="mod" id="stylem"><span class="ml" aria-hidden="true">Style</span><div class="sc"><div class="row" id="styles" aria-label="Art style for this stamp"></div></div></div>
   </div>
+  <div class="seg" id="emode" role="group" aria-label="Eraser kind" hidden></div>
   <div class="seg" id="hmode" role="group" aria-label="Black hole kind" hidden><button data-m="swirl"><svg viewBox="0 0 24 24"><path d="M12 12a2 2 0 012 2c0 2-2 3-4 3-3 0-5-2-5-5 0-4 3-7 7-7 5 0 8 4 8 8"/></svg>Swirl</button><button data-m="eat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.4" fill="currentColor"/><path d="M3 4l4 1-1 3zM20 3l1 4-4 0zM21 20l-4-1 2-3zM4 21l0-4 3 1z" fill="currentColor" stroke-width="1"/></svg>Swallow</button></div>
   <div class="spm" id="spm" hidden>
    <div class="seg wo" role="group" aria-label="What comes out" data-g="spo"><button data-v="sun">In order</button><button data-v="mix">Mixed up</button><button data-v="rocks">Comets &amp; asteroids</button></div>
    <div class="seg" role="group" aria-label="Look" data-g="spy"><button data-v="cartoon">Cartoon</button><button data-v="real">Realistic</button></div>
    <div class="seg rs" role="group" aria-label="Sound" data-g="sps"><button data-v="can"><svg viewBox="0 0 24 24"><path d="M4 10.500h8V20a1.500 1.500 0 01-1.500 1.500h-5A1.500 1.500 0 014 20zM6 7h4v3.500H6z"/><path d="M14 7.500h.01M17.500 5h.01M17.500 9.500h.01M21 3h.01M21 7.500h.01M21 12h.01" stroke-width="2.600"/></svg>Spray can</button><button data-v="rasp"><svg viewBox="0 0 24 24"><path d="M3 8c3 2.500 15 2.500 18 0"/><path d="M8 9.700V15a4 4 0 008 0V9.700z" fill="#ff6f91"/><path d="M12 11v4"/></svg>Raspberry</button><button data-v="off">Quiet</button></div>
   </div>
-  <div class="sizers"><div class="sizer"><span id="szl">Size</span><input type="range" id="sz" min="0" max="1000" value="500" aria-label="Size"><div id="dot"><i></i></div></div>
-  <div class="sizer" id="fsizer" hidden><span>Face</span><input type="range" id="fsz" min="0" max="1000" value="667" aria-label="Face size"></div>
-  <div class="sizer" id="spdr" hidden><span>Speed</span><input type="range" id="spd" min="0" max="1000" value="500" aria-label="Spray speed"></div></div>
+  <div class="sizers"><div class="sizer"><span id="szl">Size</span><span class="cone"><input type="range" id="sz" min="0" max="1000" value="500" aria-label="Size"></span><div id="dot"><i></i></div></div>
+  <div class="sizer" id="fsizer" hidden><span>Face</span><span class="cone"><input type="range" id="fsz" min="0" max="1000" value="667" aria-label="Face size"></span></div>
+  <div class="sizer" id="spdr" hidden><span>Speed</span><input type="range" id="spd" min="0" max="1000" value="500" aria-label="Spray speed"></div>
+  <div id="dial" role="slider" tabindex="0" aria-label="Turn new stamps" aria-valuemin="-180" aria-valuemax="180" aria-valuenow="0" title="Turn new stamps"><canvas></canvas><i></i></div></div>
  </div>
 </section>
 
@@ -292,6 +389,11 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 .pri{background:var(--acc);color:var(--out)}
 .ghost{background:var(--pan2)}
 #nm{width:100%;font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid #34449a;background:#0f1846;color:var(--ink);-webkit-user-select:text;user-select:text}
+#pgrow{margin-top:8px;border:0}
+#pgview{height:min(34dvh,300px);display:grid;place-items:center;margin:4px 0 2px}
+#pgview[hidden]{display:none}
+#pgview canvas{max-width:100%;max-height:min(34dvh,300px);border-radius:10px;background:#fff}
+#pgview.wait{opacity:.35}
 #svst,#gnote{color:var(--mut);font-size:14px;min-height:20px;margin:8px 0 0}
 /* settings: one line each */
 #stl h3{margin:16px 0 2px;font-size:15px;font-weight:800;color:var(--acc);letter-spacing:.02em}
@@ -357,9 +459,12 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="svh">
     <h2 id="svh">Save this drawing</h2>
     <input id="nm" maxlength="60" aria-label="Drawing name" autocomplete="off">
+    <div class="op" id="pgrow"><span>Make it a coloring page<small>Black lines on white paper. Your drawing stays as it is.</small></span><button class="sw2" id="pgsw" role="switch" aria-checked="false" aria-label="Make it a coloring page"><i></i></button></div>
+    <div id="pgview" hidden><canvas id="pgcv" role="img" aria-label="How the coloring page will look"></canvas></div>
     <div class="bar">
       <button id="sv" class="pri">Save</button>
       <button id="svnew" class="ghost" hidden>Save as new</button>
+      <button id="pghere" class="ghost" hidden>Color it now</button>
       <button id="dlb" class="ghost">Download picture</button>
       <button id="shb" class="ghost" hidden>Share</button>
       <button id="svx" class="ghost">Cancel</button>
@@ -403,15 +508,19 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 
 <script src="real.js"></script>
 <script src="stamps.js"></script>
+<script src="shapes.js"></script>
+<script src="space.js"></script>
+<script src="photos.js"></script>
 <script src="sounds.js"></script>
 <script src="chomper.js"></script>
 <script src="devour.js"></script>
 <script src="spray.js"></script>
 <script src="fly.js"></script>
+<script src="coloring.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
-const SD=window.SD_STAMPS,{CATS,FACES,STYLES,ST,drawStyled,drawThumb,starPath}=SD;
+const SD=window.SD_STAMPS,{CATS,GROUPS,FACES,STYLES,ST,drawStyled,drawThumb,starPath}=SD;
 const GFX_SLOW=7,GFX_MID=4,RL=SD_REAL,paper=$('paper'),over=$('over'),stage=$('stage');
 const ctx=paper.getContext('2d'),gh=$('gh'),gctx=gh.getContext('2d');
 // paper pixels per screen pixel: at most 2, and kept under ~3.5 million pixels for the whole screen on big sharp displays
@@ -427,15 +536,20 @@ const TOOLS=[
  ['rainbow','Rainbow','<g stroke-width="2.2"><path d="M2.5 19a9.5 9.5 0 0119 0" stroke="#e8452c"/><path d="M4.7 19a7.3 7.3 0 0114.6 0" stroke="#ff8c1a"/><path d="M6.9 19a5.1 5.1 0 0110.2 0" stroke="#ffd23f"/><path d="M9.1 19a2.9 2.9 0 015.8 0" stroke="#4fc04a"/></g><path d="M1.4 19a10.6 10.6 0 0121.2 0M10.2 19a1.8 1.8 0 013.6 0" stroke="#1b1f3b" stroke-width=".9" opacity=".55"/>'],
  ['sparkle','Sparkle','<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>'],
  ['spray','Spray','<g stroke="#1b1f3b" stroke-width="1.1"><path d="M3 11.500h7V21a1.500 1.500 0 01-1.500 1.500h-4A1.500 1.500 0 013 21z" fill="#4aa8ff"/><path d="M4.500 8.500h4v3h-4z" fill="#dfe6f5"/><circle cx="18" cy="6" r="3.300" fill="#ecd59c"/><circle cx="14" cy="13.500" r="2" fill="#d9583b"/><circle cx="20.300" cy="14.500" r="2.500" fill="#2f7de1"/><circle cx="12.300" cy="4" r="1.500" fill="#aaa5a1"/></g><ellipse cx="18" cy="6" rx="5.300" ry="1.500" transform="rotate(-20 18 6)" stroke="#ff9f1c" stroke-width="1.300"/>'],
- ['eraser','Eraser','<g transform="rotate(-38 12 12)" stroke="#1b1f3b" stroke-width="1.4"><path d="M4 9.5h16a1.5 1.5 0 011.5 1.5v3.5H2.5V11A1.5 1.5 0 014 9.5z" fill="#ffa3c2"/><path d="M2.5 14.5h19v1.5a1.5 1.5 0 01-1.5 1.5H4A1.5 1.5 0 012.5 16z" fill="#e8628f"/><path d="M5.5 11.6h9" stroke="#fff" stroke-width="1.2" opacity=".75"/></g><path d="M17.5 21.2h.01M20.3 20h.01" stroke="#e8628f" stroke-width="2.2"/>'],
  ['fill','Fill','<path d="M15.2 13.2c1.6 1.4 2.6 3.4 2.6 5.3v1.2" stroke="var(--paint)" stroke-width="2.6"/><ellipse cx="18" cy="21.2" rx="3.6" ry="1.3" fill="var(--paint)" stroke="none"/><g transform="rotate(-15 10.4 10.2)"><path d="M10.4 10.2L10.05 5.2C9.75 .1 15.6 -.2 15.4 5L14.3 8.5" stroke="#1b1f3b" stroke-width="3"/><path d="M14.3 8.5L15.4 5C15.6 -.2 9.75 .1 10.05 5.2" stroke="#eef1ff" stroke-width="1.3"/></g><g transform="rotate(115 10 10)" stroke="#1b1f3b" stroke-width="1.4"><path d="M4.5 6.5l1.6 10.5h7.8l1.6-10.5z" fill="#cfd6ea"/><ellipse cx="10" cy="6.5" rx="5.5" ry="1.6" fill="var(--paint)"/></g><g transform="rotate(-15 10.4 10.2)"><path d="M10.4 10.2L10.05 5.2C10.01 4.59 10.07 4.05 10.19 3.57" stroke="#1b1f3b" stroke-width="3" stroke-linecap="butt"/><path d="M10.4 10.2L10.05 5.2C9.98 3.93 10.28 2.95 10.79 2.29" stroke="#eef1ff" stroke-width="1.3"/></g><circle cx="10.4" cy="10.2" r="1.25" fill="#eef1ff" stroke="#1b1f3b" stroke-width="1"/>'],
- ['hole','Black hole','<circle cx="12" cy="12" r="9.5" stroke="#ff9f1c" stroke-width="1.3" stroke-dasharray="3 2.2" opacity=".8"/><path d="M4.5 14.5C6 9.5 12 6.5 17.5 8.5M19.5 9.5C18 14.5 12 17.5 6.5 15.5" stroke="#ffcf6e" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#05060f" stroke="#ffcf6e" stroke-width="1.5"/>'],
- ['chomp','Chomper','<path d="M5.5 12h13v6h-13z" fill="#5a1024" stroke="#1b1f3b" stroke-width="1.2"/><g stroke="#1b1f3b" stroke-width="1.2"><path d="M4.300 17.200Q12 18.800 19.700 17.200 19 22.800 12 22.800T4.300 17.200z" fill="#ffd9bd"/><path d="M3.800 12.800V8Q4.500 1.500 12 1.500T20.200 8v4.800z" fill="#ffd9bd"/><path d="M3.600 8.200Q3.500 1 12 1t8.400 7.200Q17.500 7 15.800 5 12 7.300 8 5.300 6.500 7 3.600 8.200z" fill="#e2b36a"/></g><path d="M8.300 13.500h7.400" stroke="#fff" stroke-width="2" stroke-linecap="butt"/><path d="M8.800 9.500h.01M15.200 9.500h.01" stroke="#1b1f3b" stroke-width="2.600"/>'],
+ ['erase','Erasers','<circle cx="12" cy="12" r="9.5" stroke="#ff9f1c" stroke-width="1.3" stroke-dasharray="3 2.2" opacity=".8"/><path d="M4.5 14.5C6 9.5 12 6.5 17.5 8.5M19.5 9.5C18 14.5 12 17.5 6.5 15.5" stroke="#ffcf6e" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#05060f" stroke="#ffcf6e" stroke-width="1.5"/>'],
  ['stamp','Stamps','<circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10.5" ry="3.6" transform="rotate(-20 12 12)"/>']
 ];
+// three ways to take paint off, behind one button
+const ERASERS=[
+ ['eraser','Eraser','<g transform="rotate(-38 12 12)" stroke="#1b1f3b" stroke-width="1.4"><path d="M4 9.5h16a1.5 1.5 0 011.5 1.5v3.5H2.5V11A1.5 1.5 0 014 9.5z" fill="#ffa3c2"/><path d="M2.5 14.5h19v1.5a1.5 1.5 0 01-1.5 1.5H4A1.5 1.5 0 012.5 16z" fill="#e8628f"/><path d="M5.5 11.6h9" stroke="#fff" stroke-width="1.2" opacity=".75"/></g><path d="M17.5 21.2h.01M20.3 20h.01" stroke="#e8628f" stroke-width="2.2"/>'],
+ ['hole','Black hole','<circle cx="12" cy="12" r="9.5" stroke="#ff9f1c" stroke-width="1.3" stroke-dasharray="3 2.2" opacity=".8"/><path d="M4.5 14.5C6 9.5 12 6.5 17.5 8.5M19.5 9.5C18 14.5 12 17.5 6.5 15.5" stroke="#ffcf6e" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#05060f" stroke="#ffcf6e" stroke-width="1.5"/>'],
+ ['chomp','Chomper','<path d="M5.5 12h13v6h-13z" fill="#5a1024" stroke="#1b1f3b" stroke-width="1.2"/><g stroke="#1b1f3b" stroke-width="1.2"><path d="M4.300 17.200Q12 18.800 19.700 17.200 19 22.800 12 22.800T4.300 17.200z" fill="#ffd9bd"/><path d="M3.800 12.800V8Q4.500 1.500 12 1.500T20.200 8v4.800z" fill="#ffd9bd"/><path d="M3.600 8.200Q3.500 1 12 1t8.400 7.200Q17.500 7 15.800 5 12 7.300 8 5.300 6.500 7 3.600 8.200z" fill="#e2b36a"/></g><path d="M8.300 13.500h7.400" stroke="#fff" stroke-width="2" stroke-linecap="butt"/><path d="M8.800 9.500h.01M15.200 9.500h.01" stroke="#1b1f3b" stroke-width="2.600"/>']
+];
+const isEr=t=>t==='eraser'||t==='hole'||t==='chomp';
 const lget=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lset=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
-const S={tool:'brush',color:'#3557d6',bg:lget('spacedoodles.bg')||'stars',size:14,ssize:50,hsize:60,csize:46,psize:26,hmode:lget('spacedoodles.hole')==='eat'?'eat':'swirl',fscale:1,seed:1+(Math.random()*2e9|0),cat:'planets',stamp:'earth',face:'auto',style:'cartoon',fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
+const S={tool:'brush',color:'#3557d6',bg:lget('spacedoodles.bg')||'stars',size:14,ssize:50,hsize:60,csize:46,psize:26,hmode:lget('spacedoodles.hole')==='eat'?'eat':'swirl',fscale:1,seed:1+(Math.random()*2e9|0),er:isEr(lget('spacedoodles.eraser'))?lget('spacedoodles.eraser'):'eraser',cat:'planets',sub:'planets',open:true,stamp:'earth',face:'none',faces:{},style:'cartoon',rot:0,fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
 /* ---------- settings (tap the title) ----------
  null = automatic. Kept in one little JSON note on the device. */
 const O=Object.assign({vol:80,real:true,voice:true,robot:null,ha:true,hee:false,ho:true,gasp:false,pitch:35,crunch:true,photo:true,spo:'sun',spy:'cartoon',spf:'none',sps:'can',spv:500,gfx:'auto',blink:null,fly:null},(()=>{try{return JSON.parse(lget('spacedoodles.opts')||'{}')}catch(e){return{}}})());
@@ -479,9 +593,10 @@ function makeTile(k){
  if(k!=='stars'){t.width=t.height=4;c.fillStyle=k;c.fillRect(0,0,4,4);return TILES[k]=t}
  const N=Math.round(512*DPR);t.width=t.height=N;c.fillStyle=STAR_BASE;c.fillRect(0,0,N,N);
  let sd=20251;const R=()=>(sd=(sd*16807)%2147483647)/2147483647,cols=['#ffffff','#ffffff','#dfe8ff','#fff1c9','#ffd6e8','#c9e6ff'];
- const n=170;
+ const n=170;t.stars=[];
  for(let i=0;i<n;i++){
   const x=R()*N,y=R()*N,q=R(),col=cols[R()*cols.length|0],big=q>.93,mid=q>.75,rad=(big?1.5+R()*.8:mid?.9+R()*.5:.45+R()*.45)*DPR,al=big||mid?1:.35+R()*.6;
+  if(big||mid)t.stars.push([x,y,rad*(big?3.4:2.7)]); // the ones a coloring page keeps
   // draw every copy that touches the tile, so the edges join up when it repeats
   for(const ox of[-N,0,N])for(const oy of[-N,0,N]){const px=x+ox,py=y+oy,m=rad*6;if(px<-m||py<-m||px>N+m||py>N+m)continue;
    if(big){const g=c.createRadialGradient(px,py,0,px,py,rad*4);g.addColorStop(0,'rgba(200,215,255,.45)');g.addColorStop(1,'rgba(200,215,255,0)');c.fillStyle=g;c.fillRect(px-rad*4,py-rad*4,rad*8,rad*8);
@@ -586,7 +701,7 @@ async function step(dir){
  busy=true;try{await paint(hist[i],dir<0?'b':'a');pos=i+(dir<0?0:1);dirty=true;soon()}catch(e){toast("Couldn't undo that step")}
  busy=false;btns();trim();
 }
-function btns(){$('undo').disabled=!pos;$('redo').disabled=pos>=hist.length}
+function btns(){ringUI();$('undo').disabled=!pos;$('redo').disabled=pos>=hist.length}
 $('undo').onclick=()=>step(-1);
 $('redo').onclick=()=>step(1);
 addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();step(-1)}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();step(1)}});
@@ -615,7 +730,7 @@ function gplace(x,y,E,sc){
  sc=sc||1;const n=Math.ceil(2*E*sc/16)*16;
  if(gh.width!==n||gh.height!==n||gSc!==sc){gh.width=gh.height=n;gh.style.width=gh.style.height=n/sc/DPR+'px'}else{gctx.setTransform(1,0,0,1,0,0);gctx.clearRect(0,0,n,n)}
  gSc=sc;gE=n/sc/2;gctx.setTransform(sc,0,0,sc,0,0);gk=null;gmove(x,y);return gctx}
-function gmove(x,y){gh.style.transform=`translate(${(x-gE)/DPR}px,${(y-gE)/DPR}px)`;if(!gOn){gh.style.visibility='visible';gOn=true}}
+function gmove(x,y,a){gh.style.transform=`translate(${(x-gE)/DPR}px,${(y-gE)/DPR}px)${a?` rotate(${a}rad)`:''}`;if(!gOn){gh.style.visibility='visible';gOn=true}}
 function oclear(){if(gOn){gh.style.visibility='hidden';gOn=false}}
 
 /* ---------- painting ---------- */
@@ -672,28 +787,79 @@ function line(a,pts){
   ctx.lineTo(p.x,p.y);p0=p}
  if(w>0)ctx.stroke();
 }
-// the stamp preview is drawn once into its own canvas and only copied while the finger moves
+// the stamp preview is drawn once, upright, into its own canvas; while the finger moves it is only copied, moved and turned
 let gsp=null;
-function stampSprite(){const k=[S.stamp,S.face,S.style,S.color,S.ssize,S.fscale,S.seed,LV()].join('|');if(!gsp||gsp.k!==k){
- if(!SD.ready(S.stamp,S.ssize*DPR,S.style))SD.load(S.stamp).then(()=>{gsp=null;gk=null}); // the detailed map is still on its way: soft version for now
- gsp={k,s:SD.sprite(S.stamp,S.ssize*DPR,S.face,S.style,S.color,look())}}return gsp.s}
-const look=()=>({s:S.fscale,v:S.seed});
+/* The face a stamp wears: animals and monsters start with one that suits them, and a face picked for either group stays with that group.
+   Everything else shares one choice, which starts as no face. */
+const faceOf=(id,style)=>{const s=ST[id];return s.dflt?S.faces[s.cat]||SD.firstFace(id,style):S.face};
+const stampNow=()=>({id:S.stamp,face:faceOf(S.stamp,S.style),style:S.style,col:S.color,r:S.ssize*DPR,fs:S.fscale,seed:S.seed});
+const look=(q,rot)=>({s:q.fs,v:q.seed,r:rot||0});
+function stampSprite(q){const k=[q.id,q.face,q.style,q.col,q.r,q.fs,q.seed,LV()].join('|');if(!gsp||gsp.k!==k){
+ if(!SD.ready(q.id,q.r,q.style))SD.load(q.id).then(()=>{gsp=null;gk=null}); // the detailed map is still on its way: soft version for now
+ gsp={k,s:SD.sprite(q.id,q.r,q.face,q.style,q.col,look(q))}}return gsp.s}
+function stampGhost(q,x,y,rot){const X=Math.round(x),Y=Math.round(y),sp=stampSprite(q),k='s'+gsp.k;
+ if(gk!==k){if(sp){const c=gplace(X,Y,sp.E);c.drawImage(sp.cv,gE-sp.E,gE-sp.E)}
+  else{const E=SD.stampExt(q.id,q.r,q.style),c=gplace(X,Y,E,.5);drawStyled(c,q.id,gE,gE,q.r,q.face,q.style,q.col,look(q))} // giant: half resolution
+  gk=k}
+ gmove(X,Y,rot)}
 function ghost(p){if(!p){oclear();return}
  if(S.tool==='hole'){eatCore=false;holeDraw(p.x,p.y,0);return}
  if(S.tool==='chomp'){const k='c'+S.csize+SD_CHOMPER.isPhoto();if(gk!==k){chompDraw(p.x,p.y,.35,0);gk=k}else gmove(p.x,p.y-SD_CHOMPER.up(chompH()));return}
  gh.style.opacity=S.tool==='stamp'?(act===null?.45:.9):1;
- if(S.tool==='stamp'){const X=Math.round(p.x),Y=Math.round(p.y),sp=stampSprite(),k='s'+gsp.k;
-  if(gk!==k){if(sp){const c=gplace(X,Y,sp.E);c.drawImage(sp.cv,gE-sp.E,gE-sp.E)}
-   else{const E=SD.stampExt(S.stamp,S.ssize*DPR,S.style),c=gplace(X,Y,E,.5);drawStyled(c,S.stamp,gE,gE,S.ssize*DPR,S.face,S.style,S.color,look())} // giant: half resolution
-   gk=k}
-  gmove(X,Y);return}
+ if(S.tool==='stamp'){const h=act===null&&LAST?zone(p):'';over.style.cursor=h==='ring'?'grab':'';if(h==='ring')oclear();else stampGhost(stampNow(),p.x,p.y,PR&&act!==null?PR.rot:S.rot);return}
  const r=S.tool==='spray'?S.psize*DPR:wid(p)/2,k='r'+Math.round(r*2);
  if(gk!==k){const c=gplace(p.x,p.y,r+3*DPR);c.beginPath();c.arc(gE,gE,r,0,7);c.lineWidth=3*DPR;c.strokeStyle='rgba(255,255,255,.6)';c.stroke();c.lineWidth=1.5*DPR;c.strokeStyle='rgba(27,31,59,.75)';c.stroke();gk=k}
  gmove(p.x,p.y)}
-function placeStamp(x,y){const sp=stampSprite(),X=Math.round(x),Y=Math.round(y);faceRec(X,Y);
- if(sp){ctx.drawImage(sp.cv,X-sp.E,Y-sp.E);grow(X,Y,sp.E)}
- else grow(X,Y,drawStyled(ctx,S.stamp,X,Y,S.ssize*DPR,S.face,S.style,S.color,look()));
+// paint stamp q at x,y, turned by rot. under: the picture without the stamp that is being turned
+function paintStamp(q,x,y,rot,under){const X=Math.round(x),Y=Math.round(y),sp=stampSprite(q);faceRec(q,X,Y,rot,under);
+ if(sp&&!rot){ctx.drawImage(sp.cv,X-sp.E,Y-sp.E);grow(X,Y,sp.E)}
+ else grow(X,Y,drawStyled(ctx,q.id,X,Y,q.r,q.face,q.style,q.col,look(q,rot)))}
+function placeStamp(x,y,rot){const q=stampNow(),X=Math.round(x),Y=Math.round(y),E=SD.stampExt(q.id,q.r,q.style)+1;
+ const ux=Math.max(0,X-E),uy=Math.max(0,Y-E),uw=Math.min(base.width,X+E)-ux,uh=Math.min(base.height,Y+E)-uy;
+ LAST=null;let u=null;if(uw>0&&uh>0){u=document.createElement('canvas');u.width=uw;u.height=uh;u.getContext('2d').drawImage(base,ux,uy,uw,uh,0,0,uw,uh)}
+ paintStamp(q,X,Y,rot);
+ if(u)LAST={q,x:X,y:Y,rot,u,ux,uy,R:reach(q),rev:-1};
  S.seed=1+(Math.random()*2e9|0)} // the next one gets a slightly different face
+
+/* ---------- turning stamps ----------
+ Press and hold: the new stamp stays where you pressed and its top follows the pointer. Afterwards a ring with arrows shows around it. Drag the ring, or
+ anywhere near it, and that stamp turns; a tap always puts down a new one. LAST remembers the newest stamp and the picture under it, until
+ something else changes the paper. */
+let LAST=null,PR=null,PRd=false; // PRd: a turn was just painted · PR: the press going on: {m: 'new' | 'ask' | 'turn', x, y, rot, a0, r0}
+const TAU=Math.PI*2,norm=a=>a-TAU*Math.round(a/TAU),magnet=a=>{const q=Math.round(a/(TAU/4))*TAU/4;return norm(Math.abs(a-q)<.07?q:a)}; // straight up, down and sideways hold on a little
+// how far the picture reaches from its middle [paper pixels]
+const RC=new Map();
+function reach(q){const E=SD.stampExt(q.id,q.r,q.style),k=[q.id,q.style,q.face,q.fs].join('|');let v=RC.get(k);
+ if(v===undefined){const N=64,c=document.createElement('canvas'),r=q.r*(ST[q.id].k||1),z=SD.sprite(q.id,Math.min(60,q.r)/(ST[q.id].k||1),q.face,q.style,q.col,look(q));c.width=c.height=N;const t=c.getContext('2d',{willReadFrequently:true});t.drawImage(z.cv,0,0,N,N);const d=t.getImageData(0,0,N,N).data;v=0;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(d[(y*N+x)*4+3]>50)v=Math.max(v,Math.hypot(x+.5-N/2,y+.5-N/2));v=v/N*2;RC.set(k,v);if(RC.size>200)RC.clear()}
+ return v*E}
+const lastOK=()=>!!LAST&&LAST.rev===rev&&!busy;
+const ringR=()=>{const b=orect();return Math.max(32,Math.min(LAST.R/DPR+13,Math.min(b.width,b.height)*.47))};
+// where a press lands, seen from the newest stamp: on the 'ring', 'near' it, or '' (far away)
+function zone(p){if(!lastOK())return'';const d=Math.hypot(p.x-LAST.x,p.y-LAST.y)/DPR,R=ringR();return Math.abs(d-R)<17?'ring':d<R*1.1+(Math.min(orc.width,orc.height)<450?26:60)?'near':''}
+const ring=$('ring');let ringK='';
+function ringUI(){const on=S.tool==='stamp'&&lastOK()&&(act===null||(PR&&PR.m!=='new'));ring.style.display=on?'block':'none';if(!on)return;
+ const R=ringR(),k=Math.round(R);if(ringK!==k){ringK=k;const z=k+16,q=a=>`${(Math.cos(a)*k).toFixed(1)} ${(Math.sin(a)*k).toFixed(1)}`,w=Math.min(.3,17/k);let arc='',tip='';
+  for(let i=0;i<4;i++){const m=i*TAU/4-TAU/8;arc+=`M${q(m-w)}A${k} ${k} 0 0 1 ${q(m+w)}`;
+   for(const s of[-1,1]){const a=m+s*w,e=[Math.cos(a)*k,Math.sin(a)*k],t=[-Math.sin(a)*s,Math.cos(a)*s],n=[Math.cos(a),Math.sin(a)],P=(f,g)=>`${(e[0]+t[0]*f+n[0]*g).toFixed(1)} ${(e[1]+t[1]*f+n[1]*g).toFixed(1)}`;tip+=`M${P(9,0)}L${P(-1,6)}L${P(-1,-6)}z`}}
+  ring.setAttribute('viewBox',`${-z} ${-z} ${2*z} ${2*z}`);ring.style.width=ring.style.height=2*z+'px';ring.style.margin=`${-z}px 0 0 ${-z}px`;
+  const g=c=>`<circle r="${k}" class="${c}d"/><path d="${arc}" class="${c}a"/><path d="${tip}" class="${c}t"/>`;ring.innerHTML=g('o')+g('i')}
+ ring.style.transform=`translate(${LAST.x/DPR}px,${LAST.y/DPR}px) rotate(${PR&&PR.m==='turn'?PR.rot:LAST.rot}rad)`;ring.classList.toggle('on',!!PR&&PR.m==='turn')}
+// lift the stamp off the paper: it turns as a floating picture until it is let go
+function turnStart(p,onRing){PR.ring=!!onRing;PR.m='turn';PR.r0=PR.rot=LAST.rot;PR.a0=Math.atan2(p.y-LAST.y,p.x-LAST.x);over.style.cursor='grabbing';ctx.drawImage(LAST.u,LAST.ux,LAST.uy);gk=null;turnShow()}
+function turnShow(){gh.style.opacity=1;stampGhost(LAST.q,LAST.x,LAST.y,PR.rot);ringUI()}
+function stampDown(p){const z=zone(p);PR={m:z?'ask':'new',x:p.x,y:p.y,rot:S.rot};if(z==='ring')turnStart(p,true);else ghost(p);ringUI()}
+function stampMove(p){if(!PR)return;
+ if(PR.m==='turn'){if(PR.ring&&Math.hypot(p.x-PR.x,p.y-PR.y)<8*DPR)return;PR.ring=false;if(Math.hypot(p.x-LAST.x,p.y-LAST.y)>8*DPR)PR.rot=magnet(PR.r0+Math.atan2(p.y-LAST.y,p.x-LAST.x)-PR.a0);turnShow();return}
+ const dx=p.x-PR.x,dy=p.y-PR.y,d=Math.hypot(dx,dy)/DPR;
+ if(PR.m==='ask'){if(d>12)turnStart(p);return}
+ // eases in between 10 and 34 pixels, so a tap that slips a little stays straight
+ const k=ease((d-10)/24);PR.rot=k?magnet(S.rot+norm(Math.atan2(dx,-dy)-S.rot)*k):S.rot;ghost(PR)}
+function stampUp(ok){const q=PR;PR=null;over.style.cursor='';if(!q)return;
+ if(q.m==='turn'){if(!ok||q.ring||q.rot===LAST.rot){const l=LAST;ctx.drawImage(base,l.ux,l.uy,l.u.width,l.u.height,l.ux,l.uy,l.u.width,l.u.height);
+   if(ok&&q.ring){gk=null;begin();placeStamp(q.x,q.y,S.rot);SFX.boing()}return} // a tap on the ring is a tap like any other: a new stamp
+  begin();LAST.rot=q.rot;FR=FR.filter(f=>f!==LAST.fr);paintStamp(LAST.q,LAST.x,LAST.y,q.rot,LAST);return}
+ if(ok){begin();placeStamp(q.x,q.y,q.rot);SFX.boing()}}
 
 /* ---------- blinking and fidgeting ----------
  Stamps are paint once they land, so a living face needs a little memory: FR keeps, for the latest stamps, the picture under the face.
@@ -703,14 +869,15 @@ function placeStamp(x,y){const sp=stampSprite(),X=Math.round(x),Y=Math.round(y);
 let FR=[],rev=0,newFR=null,frDirty=false,anT=0,anR=0;const an=$('an'),anx=an.getContext('2d');
 const frMax=()=>[[8,1.2e6],[24,5e6],[40,12e6]][LV()];
 function sumOf(q){const d=new Uint32Array(bctx.getImageData(q.x,q.y,q.w,q.h).data.buffer);let h=7;for(let i=0;i<d.length;i++)h=Math.imul(h^d[i],16777619);return h}
-function faceRec(X,Y){newFR=null;if(!blinkOn())return;let l=null;
- try{l=SD.live(S.stamp,X,Y,S.ssize*DPR,S.face,S.style,look(),frMax()[1]/3);if(!l)return;
+function faceRec(q,X,Y,rot,under){newFR=null;if(!blinkOn())return;let l=null;
+ try{l=SD.live(q.id,X,Y,q.r,q.face,q.style,look(q,rot),frMax()[1]/3);if(!l)return;
   const x=Math.max(0,l.x),y=Math.max(0,l.y),w=Math.min(base.width,l.x+l.w)-x,h=Math.min(base.height,l.y+l.h)-y;if(w<8||h<8)return;
-  const mk=()=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;return cv},u=mk(),c=u.getContext('2d',{willReadFrequently:true});c.drawImage(base,x,y,w,h,0,0,w,h);c.drawImage(l.under,l.x-x,l.y-y);
+  const mk=()=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;return cv},u=mk(),c=u.getContext('2d',{willReadFrequently:true});c.drawImage(base,x,y,w,h,0,0,w,h);if(under)c.drawImage(under.u,under.ux-x,under.uy-y);c.drawImage(l.under,l.x-x,l.y-y);
   let o=null;if(l.over){o=mk();o.getContext('2d',{willReadFrequently:true}).drawImage(l.over,l.x-x,l.y-y)}
   newFR={x,y,w,h,u,o,faces:l.faces}}catch(e){newFR=null}}
 function faceKeep(){ // right after the stamp is committed
- if(!newFR)return;const q=newFR;newFR=null;q.sum=sumOf(q);q.rev=rev;q.ok=true;FR.push(q);frDirty=true;const[n,px]=frMax();let t=0;for(const f of FR)t+=f.w*f.h;while(FR.length>n||(t>px&&FR.length>1)){const f=FR.shift();t-=f.w*f.h}
+ if(LAST&&LAST.rev<0||LAST&&PRd)LAST.rev=rev;PRd=false;
+ if(LAST)LAST.fr=newFR;if(!newFR)return;const q=newFR;newFR=null;q.sum=sumOf(q);q.rev=rev;q.ok=true;FR.push(q);frDirty=true;const[n,px]=frMax();let t=0;for(const f of FR)t+=f.w*f.h;while(FR.length>n||(t>px&&FR.length>1)){const f=FR.shift();t-=f.w*f.h}
  animSoon()}
 function animStop(){if(anR){cancelAnimationFrame(anR);anR=0}an.style.visibility='hidden'}
 function animSoon(ms){clearTimeout(anT);if(FR.length&&blinkOn())anT=setTimeout(animGo,ms||(1100+Math.random()*2600)/Math.min(2,Math.sqrt(FR.length)))}
@@ -733,7 +900,7 @@ function animGo(){
  const tick=now=>{anR=0;if(!t0)t0=now;const t=now-t0;if(t>=len){animStop();animSoon();return}
   const p=pose(t),k=JSON.stringify(p,(k,v)=>typeof v==='number'?Math.round(v*60):v); // a pose that is held costs nothing
   if(k!==lastK){lastK=k;anx.setTransform(1,0,0,1,0,0);anx.drawImage(q.u,0,0);anx.setTransform(1,0,0,1,-q.x,-q.y);anx.lineCap=anx.lineJoin='round';
-   q.faces.forEach((f,i)=>SD.face(anx,f.x,f.y,f.r,f.f,f.ink,all||i===who?Object.assign({s:f.v},p):{s:f.v}));anx.setTransform(1,0,0,1,0,0);if(q.o)anx.drawImage(q.o,0,0);an.style.visibility='visible'}
+   q.faces.forEach((f,i)=>SD.face(anx,f.x,f.y,f.r,f.f,f.ink,all||i===who?Object.assign({s:f.v},p,{t:(p.t||0)+(f.t||0),L:f.L}):{s:f.v,t:f.t||0,L:f.L}));anx.setTransform(1,0,0,1,0,0);if(q.o)anx.drawImage(q.o,0,0);an.style.visibility='visible'}
   anR=requestAnimationFrame(tick)};
  anR=requestAnimationFrame(tick)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)animSoon()});
@@ -753,7 +920,7 @@ over.addEventListener('pointerdown',e=>{
  animStop();eatStop();if(S.tool!=='spray')FLY.clear();
  e.preventDefault();act=e.pointerId;try{over.setPointerCapture(e.pointerId)}catch(_){}
  orc=null;const p=pt(e,orect());last=p;lastT=e.timeStamp;
- if(S.tool==='stamp'){ghost(p);return}
+ if(S.tool==='stamp'){stampDown(p);return}
  if(S.tool==='fill')return;
  oclear();
  if(S.tool==='hole'){begin();holeStart(p);return}
@@ -771,7 +938,7 @@ over.addEventListener('pointermove',e=>{
  if(S.tool==='chomp'){last=chompPt(e,r);if(C){C.x=last.x;C.y=last.y}return}
  let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];
  const before=last;
- if(S.tool==='stamp'||S.tool==='fill'){last=pt(evs[evs.length-1],r);if(S.tool==='stamp')ghost(last)}
+ if(S.tool==='stamp'||S.tool==='fill'){last=pt(evs[evs.length-1],r);if(S.tool==='stamp')stampMove(last)}
  else{const pts=evs.map(ev=>{const p=pt(ev,r);p.w=wid(p);return p});
   if(S.tool==='brush'||S.tool==='eraser')line(last,pts);else for(const p of pts){seg(last,p);last=p}
   last=pts[pts.length-1]}
@@ -785,12 +952,12 @@ function end(e){
  if(S.tool==='hole'){full=H&&!H.eat&&H.img;holeStop()}
  if(S.tool==='chomp')chompStop();
  if(S.tool==='spray')sprayStop();
+ if(S.tool==='stamp'){const t=PR&&PR.m==='turn';stampUp(e.type==='pointerup');PRd=t&&!!box}
  if(e.type==='pointerup'&&last){
-  if(S.tool==='stamp'){begin();placeStamp(last.x,last.y);SFX.boing()}
-  else if(S.tool==='fill'){begin();full=flood(last.x,last.y,S.color);if(full)SFX.bloop()}
+  if(S.tool==='fill'){begin();full=flood(last.x,last.y,S.color);if(full)SFX.bloop()}
  }
  commit(full?{full}:null);faceKeep();if(FR.length)animSoon();
- last=null;oclear();soon();
+ last=null;oclear();ringUI();soon();
 }
 over.addEventListener('pointerup',end);
 over.addEventListener('pointercancel',end);
@@ -903,7 +1070,7 @@ function chompDraw(x,y,open,tilt){
  They come out as the finger moves, and also while it holds still; each family looks for a free spot near the finger, so holding on
  fills the paper around it. Drawing is spread over the frames (at most SPRAY_MS each), what is left when the finger lifts lands at once. */
 // "a different face on each" leaves out the ones that could scare a small child
-const SPF=FACES.filter(([k,l])=>!/scary/.test(l)&&!/^(auto|none|zombie|skull)$/.test(k)).map(f=>f[0]);
+const SPF=FACES.filter(([k,l])=>!/scary/.test(l)&&!/^(none|zombie|skull)$/.test(k)).map(f=>f[0]);
 const SPS={can:'can',rasp:'rasp'}; // the brush's sounds in sounds.js: ..Start and ..Stop
 // comets and asteroids on their own never have faces
 const sprayF=()=>O.spo==='rocks'?'none':O.spf;
@@ -981,29 +1148,46 @@ function flood(fx,fy,hex){
 
 /* ---------- UI ---------- */
 const tools=$('tools'),colors=$('colors'),cats=$('cats'),stamps=$('stamps'),faces=$('faces'),styles=$('styles');
-tools.innerHTML=TOOLS.map(([id,l,p])=>`<button class="tool" data-t="${id}" aria-pressed="false">${SV}${p}</svg>${l}</button>`).join('');
-tools.onclick=e=>{const b=e.target.closest('.tool');if(b)setTool(b.dataset.t)};
+tools.insertAdjacentHTML('afterbegin',TOOLS.map(([id,l,p])=>`<button class="tool" data-t="${id}" aria-pressed="false">${SV}${p}</svg>${l}</button>`).join('')); // Undo and Redo are already there, they come last
+tools.onclick=e=>{const b=e.target.closest('.tool[data-t]');if(b)setTool(b.dataset.t==='erase'?S.er:b.dataset.t)};
+$('emode').innerHTML=ERASERS.map(([id,l,p])=>`<button data-e="${id}" aria-pressed="false">${SV}${p}</svg>${l}</button>`).join('');
+$('emode').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.er=b.dataset.e;lset('spacedoodles.eraser',S.er);setTool(S.er)};
 colors.innerHTML=COLORS.map(c=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="Color ${c}" aria-pressed="false"></button>`).join('')+'<button class="sw pick" id="pickb" aria-label="Pick any color" title="Pick any color" aria-pressed="false"><b>+</b><i></i></button>';
 colors.onclick=e=>{const b=e.target.closest('.sw[data-c]');if(b)setColor(b.dataset.c);else if(e.target.closest('#pickb'))openPicker()};
-cats.innerHTML=CATS.map(([k,l])=>`<button class="cat" data-k="${k}" aria-label="${l}" title="${l}" aria-pressed="false"><canvas></canvas></button>`).join('');
+// the first row of groups; Space opens into its own groups right behind it (S.open)
+const catBtn=([k,l],sub)=>`<button class="cat" data-${k==='space'?'g':'k'}="${k}" aria-label="${l}" title="${l}" aria-pressed="false"><canvas></canvas></button>`;
+cats.innerHTML=GROUPS.map(g=>catBtn(g)+(g[0]==='space'?`<div class="subs" id="subs" role="group" aria-label="Space">${CATS.filter(c=>c[6]===g[0]).map(c=>catBtn(c)).join('')}</div>`:'')).join('');
+const catAll=[...cats.querySelectorAll('.cat')],inSpace=k=>CATS.some(c=>c[0]===k&&c[6]==='space');
+function catsUI(){const sp=inSpace(S.cat);for(const b of catAll)b.setAttribute('aria-pressed',b.dataset.g?sp:b.dataset.k===S.cat);const g=catAll[0];g.setAttribute('aria-expanded',S.open);$('subs').hidden=!S.open;catIcons()}
 const inCat=(s,k)=>s.cat===k||s.also===k; // the biggest asteroids are in two groups
-cats.onclick=e=>{const b=e.target.closest('.cat');if(!b)return;S.cat=b.dataset.k;press(cats,'k',S.cat);const first=Object.values(ST).find(s=>inCat(s,S.cat));if(!inCat(ST[S.stamp],S.cat)&&first)S.stamp=first.id;rows();buildStamps();thumbsF();thumbsY();dot()};
+cats.onclick=e=>{const b=e.target.closest('.cat');if(!b)return;const g=b.dataset.g;
+ if(g&&inSpace(S.cat)){S.open=!S.open;catsUI();if(S.open)cats.scrollTo({left:0,top:0,behavior:'smooth'});edges();return}
+ S.cat=g?S.sub:b.dataset.k;const sp=inSpace(S.cat);S.open=sp;if(sp)S.sub=S.cat;catsUI();if(g)cats.scrollTo(0,0);else b.scrollIntoView({inline:'center',block:'nearest'});
+ const first=catList()[0];if(!inCat(ST[S.stamp],S.cat)&&first)S.stamp=first.id;rows();buildStamps();thumbsF();thumbsY();dot()};
+$('mtab').onclick=()=>{S.sty=!S.sty;rows()};
 faces.innerHTML=FACES.map(([k,l])=>`<button class="fc" data-f="${k}" aria-label="${l}" title="${l}" aria-pressed="false"><canvas></canvas></button>`).join('');
-// the spray brush uses the same row: "stamp's own" goes, "a different face on each" comes
+// the spray brush uses the same row, plus "a different face on each"
 faces.firstChild.insertAdjacentHTML('afterend',`<button class="fc" data-f="mix" aria-label="A different face on each" title="A different face on each" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><rect x="3.500" y="3.500" width="17" height="17" rx="4" fill="#fff" stroke="#1b1f3b" stroke-width="1.500"/><path d="M8 8h.01M16 8h.01M8 16h.01M16 16h.01M12 12h.01" stroke="#1b1f3b" stroke-width="3.200"/></svg></button>`);
 styles.innerHTML=STYLES.map(([k,l])=>`<button class="sty" data-y="${k}" aria-label="Art style: ${l}" title="${l}" aria-pressed="false"><canvas></canvas></button>`).join('');
 stamps.onclick=e=>{const b=e.target.closest('.stp');if(!b)return;S.stamp=b.dataset.s;press(stamps,'s',S.stamp);rows();thumbsF();thumbsY();dot()};
-faces.onclick=e=>{const b=e.target.closest('.fc');if(!b)return;if(S.tool==='spray'){O.spf=b.dataset.f;saveOpts();press(faces,'f',O.spf);dot();return}S.face=b.dataset.f;press(faces,'f',S.face);rows();thumbsS();thumbsY();dot()};
+faces.onclick=e=>{const b=e.target.closest('.fc');if(!b)return;if(S.tool==='spray'){O.spf=b.dataset.f;saveOpts();press(faces,'f',O.spf);dot();return}const s=ST[S.stamp];if(s.dflt)S.faces[s.cat]=b.dataset.f;else S.face=b.dataset.f;rows();thumbsS();thumbsY();dot()};
 styles.onclick=e=>{const b=e.target.closest('.sty');if(!b)return;S.style=b.dataset.y;press(styles,'y',S.style);rows();thumbsS();thumbsF();dot()};
 function press(root,key,val){for(const b of root.children)if(b.dataset[key]!==undefined)b.setAttribute('aria-pressed',b.dataset[key]===val)}
-function buildStamps(){stamps.innerHTML=Object.values(ST).filter(s=>inCat(s,S.cat)).map(s=>`<button class="stp" data-s="${s.id}" aria-label="${s.label}" title="${s.label}" aria-pressed="${s.id===S.stamp}"><canvas></canvas></button>`).join('');stamps.scrollLeft=stamps.scrollTop=0;thumbsS();edge(stamps)}
+const catList=()=>Object.values(ST).filter(s=>inCat(s,S.cat));
+// the average color of each world with moons in the stamp box, mixed into the buttons' blue (#222f6e)
+const WORLD={Moon:'#4a78b4',Mars:'#c8643c',Jupiter:'#d99a5c',Saturn:'#e8d27c',Uranus:'#9adfe4',Neptune:'#3f63e6',Pluto:'#cbae90',Orcus:'#8e8e96',Salacia:'#6e6660',Haumea:'#dfe3ea',Quaoar:'#a8573f',Gonggong:'#b0402e',Eris:'#e6e9ee'};
+const moonBg=s=>{const w=WORLD[(s.label.split(' · ')[1]||s.label).split(' ')[0]];return w&&'#'+['222f6e',w.slice(1)].map(h=>[0,2,4].map(i=>parseInt(h.substr(i,2),16))).reduce((a,b)=>a.map((v,i)=>Math.round(v*.72+b[i]*.28).toString(16).padStart(2,'0'))).join('')};
+const qt=t=>t.replace(/&/g,'&amp;').replace(/"/g,'&quot;'); // names with quotation marks must not end the attribute early
+function buildStamps(){stamps.innerHTML=catList().map(s=>`<button class="stp" data-s="${s.id}"${S.cat==='planets'&&s.kind?` data-w="${s.kind}"`:''}${S.cat==='moons'&&moonBg(s)?` data-o style="--o:${moonBg(s)}"`:s.tile?` data-o style="--o:${s.tile}"`:''} aria-label="${qt(s.label)}" title="${qt(s.label)}" aria-pressed="${s.id===S.stamp}"><canvas></canvas></button>`).join('');stamps.scrollLeft=stamps.scrollTop=0;thumbsS();edge(stamps)}
 /* Thumbnails are the heaviest part of the menus. Each one is drawn once per look and kept (TC);
    rows that are hidden wait until they show, and the rest are drawn a few per frame, visible ones first. */
 const TC=new Map(),TQ=new Map();let tqRaf=0,thumbsOK=false;
 // CPU canvases: painted with the page like a picture, instead of each being its own layer on the graphics chip
 const c2d=cv=>cv.getContext('2d',{willReadFrequently:true});
+// drawn as sharp as they are shown: a button's real size in screen pixels. Slow devices make do with fewer
+const tMax=()=>[1,2,3][LV()],tScale=(cv,px)=>{const w=cv.clientWidth||px;return Math.max(.5,w/px*Math.min(tMax(),Math.max(1,window.devicePixelRatio||1)))};
 function thumb(cv,args){
- const k=args.join('|');if(cv.dataset.k===k)return;const hit=TC.get(k);
+ args=args.slice();args[6]=tScale(cv,args[2]).toFixed(2);const k=args.join('|');if(cv.dataset.k===k)return;const hit=TC.get(k);
  if(hit){cv.width=hit.width;cv.height=hit.height;c2d(cv).drawImage(hit,0,0);cv.dataset.k=k;TQ.delete(cv);return}
  cv.dataset.w=k;TQ.set(cv,args);if(!tqRaf)tqRaf=requestAnimationFrame(runThumbs)}
 function runThumbs(){
@@ -1013,14 +1197,14 @@ function runThumbs(){
   const r=cv.getBoundingClientRect(),rr=row.getBoundingClientRect();(r.right>rr.left-60&&r.left<rr.right+60&&r.bottom>rr.top-60&&r.top<rr.bottom+60?vis:rest).push([cv,args])}
  for(const[cv,args]of vis.concat(rest)){
   if(args[3]==='real'&&!SD.ready(args[0],0,'real')){TQ.delete(cv);SD.load(args[0]).then(()=>{if(cv.isConnected&&cv.dataset.w===args.join('|')){TQ.set(cv,args);if(!tqRaf)tqRaf=requestAnimationFrame(runThumbs)}});cv.dataset.w=args.join('|');continue} // its map is still loading
-  const k=args.join('|');if(!TC.has(k)){const c=document.createElement('canvas');c2d(c);drawThumb(c,...args);TC.set(k,c);if(TC.size>240)TC.delete(TC.keys().next().value)}
+  const k=args.join('|');if(!TC.has(k)){const c=document.createElement('canvas');c2d(c);drawThumb(c,args[0],args[1],args[2],args[3],args[4],{d:+args[6]});TC.set(k,c);if(TC.size>240)TC.delete(TC.keys().next().value)}
   const hit=TC.get(k);cv.width=hit.width;cv.height=hit.height;c2d(cv).drawImage(hit,0,0);cv.dataset.k=k;TQ.delete(cv);
   if(performance.now()-t0>8)break}
  if(vis.length+rest.length>0&&TQ.size)tqRaf=requestAnimationFrame(runThumbs)}
-function thumbsS(){for(const b of stamps.children)thumb(b.firstChild,[b.dataset.s,S.face,56,S.style,S.color])}
+function thumbsS(){for(const b of stamps.children)thumb(b.firstChild,[b.dataset.s,faceOf(b.dataset.s,S.style),56,S.style,S.color])}
 function thumbsF(){const sp=S.tool==='spray';for(const b of faces.children)if(b.dataset.f!=='mix')thumb(b.firstChild,sp?['moon',b.dataset.f,42,O.spy,'']:[S.stamp,b.dataset.f,42,S.style,S.color])}
-function thumbsY(){for(const b of styles.children)thumb(b.firstChild,[S.stamp,S.face,42,b.dataset.y,S.color])}
-function catIcons(){for(const b of cats.children){const c=CATS.find(x=>x[0]===b.dataset.k);thumb(b.firstChild,[c[2],c[3],38,c[4],c[5]])}}
+function thumbsY(){for(const b of styles.children)thumb(b.firstChild,[S.stamp,faceOf(S.stamp,b.dataset.y),42,b.dataset.y,S.color])}
+function catIcons(){for(const b of catAll){const c=GROUPS.concat(CATS).find(x=>x[0]===(b.dataset.g||b.dataset.k));thumb(b.firstChild,[c[2],c[3],38,c[4],c[5]])}}
 function setColor(c){
  S.color=c;press(colors,'c',c);const pk=$('pickb'),custom=!COLORS.includes(c);pk.setAttribute('aria-pressed',custom);pk.lastChild.style.background=c;
  tools.style.setProperty('--paint',c);
@@ -1033,8 +1217,8 @@ const SZ={brush:[.35,160,.535],stamp:[4,150,1],hole:[18,150,1],chomp:[20,105,1],
 const toSize=(t,[lo,hi,k])=>lo*Math.pow(hi/lo,Math.pow(t/1000,k)),
  fromSize=(v,[lo,hi,k])=>Math.round(1000*Math.pow(Math.min(1,Math.max(0,Math.log(v/lo)/Math.log(hi/lo))),1/k));
 // silhouettes show the colours instead of faces; parts have no face to change
-function rows(){const st=S.tool==='stamp',sp=S.tool==='spray',rk=sp&&O.spo==='rocks';document.body.classList.toggle('st',st);cats.parentNode.hidden=stamps.parentNode.hidden=$('stylem').hidden=!st;$('mods').hidden=!st&&(!sp||rk);colors.hidden=(st&&S.style!=='shadow')||sp;$('spm').hidden=$('spdr').hidden=!sp;const nof=S.style==='shadow'||ST[S.stamp].cat==='parts';$('facem').hidden=nof&&!sp;for(const b of faces.children)if(b.dataset.f==='auto'||b.dataset.f==='mix')b.hidden=(b.dataset.f==='mix')!==sp;press(faces,'f',sp?O.spf:S.face);
- $('fsizer').hidden=!st||nof;$('fsizer').classList.toggle('off',S.face==='none'||(S.face==='auto'&&!ST[S.stamp].dflt));$('hmode').hidden=S.tool!=='hole';
+function rows(){const st=S.tool==='stamp',sp=S.tool==='spray',rk=sp&&O.spo==='rocks';er=isEr(S.tool),bc=document.body.classList;bc.toggle('st',st);bc.toggle('sp',sp);bc.toggle('nar',!st&&!sp);$('emode').hidden=!er;cats.parentNode.hidden=stamps.parentNode.hidden=$('stylem').hidden=!st;$('mods').hidden=!st&&(!sp||rk);colors.hidden=(st&&S.style!=='shadow')||sp||er;$('spm').hidden=$('spdr').hidden=!sp;const hasFace=ST[S.stamp].face&&ST[S.stamp].face!=='none',nof=S.style==='shadow'||(ST[S.stamp].cat==='parts'&&!ST[S.stamp].face);$('facem').hidden=nof&&!sp;$('mtab').hidden=!st;$('mtab').disabled=nof;bc.toggle('ysty',st&&(nof||!!S.sty));for(const b of faces.children)if(b.dataset.f==='mix')b.hidden=!sp;press(faces,'f',sp?O.spf:faceOf(S.stamp,S.style));
+ $('fsizer').hidden=!st||nof;$('fsizer').classList.toggle('off',faceOf(S.stamp,S.style)==='none'&&!hasFace);$('hmode').hidden=S.tool!=='hole';
  // Realistic is only offered where there is a realistic version; other stamps show as cartoon meanwhile
  const rl=SD.canReal(S.stamp);for(const b of styles.children)if(b.dataset.y==='real')b.hidden=!rl;press(styles,'y',S.style==='real'&&!rl?'cartoon':S.style);edges()}
 let spT=0;
@@ -1048,14 +1232,18 @@ $('spd').value=O.spv;$('spd').addEventListener('input',e=>{O.spv=+e.target.value
 function hmodeUI(){press($('hmode'),'m',S.hmode)}
 $('hmode').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.hmode=b.dataset.m;lset('spacedoodles.hole',S.hmode);hmodeUI()};hmodeUI();
 // face size: a quarter of normal, normal two thirds along, and at the end big enough to poke over the edge
-$('fsz').addEventListener('input',e=>{const t=+e.target.value;S.fscale=Math.abs(t-667)<28?1:.25*Math.pow(8,t/1000);dot()});
+const wedge=()=>{for(const k of['sz','fsz'])$(k).parentNode.style.setProperty('--v',$(k).value/1000)};
+$('fsz').addEventListener('input',e=>{const t=+e.target.value;wedge();S.fscale=Math.abs(t-667)<28?1:.25*Math.pow(8,t/1000);dot()});
 /* scroll hints: each row's wrapper gets .l / .r when there is more to scroll that way */
 const ARW=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 // a row scrolls sideways in the dock and up and down in the side panel; the CSS decides, by overflow-y
 const vert=r=>getComputedStyle(r).overflowY==='auto';
 function edge(r){const w=r.parentNode,v=vert(r),at=v?r.scrollTop:r.scrollLeft,m=v?r.scrollHeight-r.clientHeight:r.scrollWidth-r.clientWidth;w.classList.toggle('v',v);w.classList.toggle('l',at>2);w.classList.toggle('r',at<m-2)}
 const nudge=(r,d)=>r.scrollBy({[vert(r)?'top':'left']:d*.7*(vert(r)?r.clientHeight:r.clientWidth),behavior:'smooth'});
-function edges(){for(const r of[cats,stamps,faces,styles])edge(r);if(TQ.size&&!tqRaf)tqRaf=requestAnimationFrame(runThumbs)}
+// a bigger or smaller window (or a zoomed page) can change the size of the buttons
+let tsK='';
+function edges(){const b=stamps.firstChild,q=S.tool==='stamp'&&b?tScale(b.firstChild,56).toFixed(2)+LV():'';if(q&&q!==tsK){if(tsK){thumbsS();thumbsF();thumbsY();catIcons()}tsK=q}
+ if(S.tool==='stamp')dot();for(const r of[cats,stamps,faces,styles])edge(r);if(TQ.size&&!tqRaf)tqRaf=requestAnimationFrame(runThumbs)}
 for(const r of[cats,stamps,faces,styles]){
  const w=r.parentNode;w.insertAdjacentHTML('beforeend',`<button class="sca l" tabindex="-1" aria-hidden="true">${ARW('M15 5l-7 7 7 7')}</button><button class="sca r" tabindex="-1" aria-hidden="true">${ARW('M9 5l7 7-7 7')}</button>`);
  w.querySelector('.sca.l').onclick=()=>nudge(r,-1);
@@ -1064,17 +1252,27 @@ for(const r of[cats,stamps,faces,styles]){
 }
 if(window.ResizeObserver){const ro=new ResizeObserver(edges);for(const r of[cats,stamps,faces,styles])ro.observe(r)}
 function setTool(t){
- const sw=(S.tool==='spray')!==(t==='spray');S.tool=t;press(tools,'t',t);const st=t==='stamp';
+ const sw=(S.tool==='spray')!==(t==='spray');S.tool=t;press(tools,'t',isEr(t)?'erase':t);press($('emode'),'e',t);const st=t==='stamp';
  rows();if(sw){faces.scrollLeft=faces.scrollTop=0;thumbsF()}
  $('sz').value=st?fromSize(S.ssize,SZ.stamp):t==='hole'?fromSize(S.hsize,SZ.hole):t==='chomp'?fromSize(S.csize,SZ.chomp):t==='spray'?fromSize(S.psize,SZ.spray):fromSize(S.size,SZ.brush);
- $('szl').textContent=st?'Stamp':t==='hole'?'Pull':t==='chomp'?'Bite':'Size';dot();if(t==='spray')sprayLoad(99);
+ wedge();ringUI();$('szl').textContent=st?'Stamp':t==='hole'?'Pull':t==='chomp'?'Bite':'Size';dot();if(t==='spray')sprayLoad(99);
 }
-$('sz').addEventListener('input',e=>{const v=+e.target.value;if(S.tool==='stamp')S.ssize=toSize(v,SZ.stamp);else if(S.tool==='hole')S.hsize=toSize(v,SZ.hole);else if(S.tool==='chomp')S.csize=toSize(v,SZ.chomp);else if(S.tool==='spray')S.psize=toSize(v,SZ.spray);else S.size=toSize(v,SZ.brush);dot()});
+$('sz').addEventListener('input',e=>{const v=+e.target.value;wedge();if(S.tool==='stamp')S.ssize=toSize(v,SZ.stamp);else if(S.tool==='hole')S.hsize=toSize(v,SZ.hole);else if(S.tool==='chomp')S.csize=toSize(v,SZ.chomp);else if(S.tool==='spray')S.psize=toSize(v,SZ.spray);else S.size=toSize(v,SZ.brush);dot()});
+/* the dial sets how new stamps are turned from the start */
+const dial=$('dial');let dl=null;
+function setRot(a){S.rot=magnet(norm(a));dial.style.setProperty('--r',S.rot+'rad');dial.setAttribute('aria-valuenow',Math.round(S.rot*360/TAU));dot()}
+const dialAt=e=>{const b=dial.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;return{a:Math.atan2(x,-y),d:Math.hypot(x,y)/b.width}};
+dial.addEventListener('pointerdown',e=>{e.preventDefault();dial.focus({preventScroll:true});dial.setPointerCapture(e.pointerId);const q=dialAt(e);dl={mid:q.d<.3,x:e.clientX,y:e.clientY};if(!dl.mid)setRot(q.a)});
+dial.addEventListener('pointermove',e=>{if(!dl)return;if(dl.mid&&Math.hypot(e.clientX-dl.x,e.clientY-dl.y)<10)return;dl.mid=false;const q=dialAt(e);if(q.d>.12)setRot(q.a)});
+dial.addEventListener('pointerup',()=>{if(dl&&dl.mid)setRot((Math.round(S.rot/(TAU/8))+1)*TAU/8);dl=null});
+dial.addEventListener('pointercancel',()=>dl=null);
+dial.addEventListener('keydown',e=>{const k={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(k){e.preventDefault();setRot(S.rot+k*TAU/24)}else if(e.key==='Home'){e.preventDefault();setRot(0)}});
 let dotCv=null;
-function dot(){const el=$('dot');
+function dot(){const el=$('dot'),tile=S.tool==='stamp'&&ST[S.stamp].tile||'';for(const e of[faces,styles])e.style.setProperty('--tile',tile||'var(--pan2)');for(const e of[el,dial])e.style.background=tile;
  if(S.tool==='stamp'){if(!dotCv||dotCv.parentNode!==el){el.innerHTML='';dotCv=document.createElement('canvas');c2d(dotCv);dotCv.style.width=dotCv.style.height='42px';el.appendChild(dotCv)}
-  const k=[S.stamp,S.face,S.style,S.color,S.fscale].join('|');if(dotCv.dataset.k!==k){if(!SD.ready(S.stamp,0,S.style))SD.load(S.stamp).then(()=>{if(S.tool==='stamp'){if(dotCv)dotCv.dataset.k='';dot()}});else{drawThumb(dotCv,S.stamp,S.face,42,S.style,S.color,{s:S.fscale});dotCv.dataset.k=k}}
-  dotCv.style.transform=`scale(${.12+.88*fromSize(S.ssize,SZ.stamp)/1000})`;return}
+  const dw=tScale(dotCv,42),fc=faceOf(S.stamp,S.style),k=[S.stamp,fc,S.style,S.color,S.fscale,LV(),dial.clientWidth].join('|');if(dotCv.dataset.k!==k){if(!SD.ready(S.stamp,0,S.style))SD.load(S.stamp).then(()=>{if(S.tool==='stamp'){if(dotCv)dotCv.dataset.k='';dot()}});else{drawThumb(dotCv,S.stamp,fc,42,S.style,S.color,{s:S.fscale,up:true,d:dw});dotCv.dataset.k=k}}
+  const tf=`rotate(${S.rot}rad) scale(${.12+.88*fromSize(S.ssize,SZ.stamp)/1000})`;dotCv.style.transform=tf;const dc=dial.firstChild;dc.style.transform=tf;
+  if(dotCv.dataset.k===k&&dc.dataset.k!==k&&dial.offsetParent){drawThumb(c2d(dc).canvas,S.stamp,fc,64,S.style,S.color,{s:S.fscale,up:true,d:tScale(dc,64)});dc.dataset.k=k}return}
  dotCv=null;
  if(S.tool==='chomp'){el.innerHTML='<canvas width="92" height="92" style="width:46px;height:46px"></canvas>';const h=30+56*fromSize(S.csize,SZ.chomp)/1000;SD_CHOMPER.draw(c2d(el.firstChild),43,46+h*.36,h,.5,0);return}
  if(S.tool==='spray'){el.innerHTML='<canvas></canvas>';const c=el.firstChild,z=16+30*fromSize(S.psize,SZ.spray)/1000,id=O.spo==='rocks'?'halebopp':'saturn',put=()=>{c2d(c);drawThumb(c,id,sprayF()==='mix'?'happy':sprayF(),46,O.spy);c.style.width=c.style.height=z+'px'};if(SD.ready(id,0,O.spy))put();else SD.load(id).then(put);return}
@@ -1084,7 +1282,7 @@ function dot(){const el=$('dot');
 /* long-press (or hover with a mouse) on a stamp, face, style or group shows its name */
 {
  const dock=document.querySelector('.dock'),tip=$('tip');let lp=null,hideT=0;
- const show=b=>{const r=b.getBoundingClientRect();tip.textContent=b.getAttribute('aria-label').replace(/^Art style: /,'');tip.hidden=false;
+ const show=b=>{const r=b.getBoundingClientRect();tip.textContent=b.getAttribute('aria-label').replace(/^Art style: /,'');tip.style.left='0px';tip.hidden=false;
   const w=tip.offsetWidth/2,x=Math.min(innerWidth-w-6,Math.max(w+6,r.left+r.width/2));tip.style.left=x+'px';tip.style.top=(r.top>tip.offsetHeight+12?r.top-8:r.bottom+8+tip.offsetHeight)+'px';clearTimeout(hideT)};
  const hide=ms=>{clearTimeout(hideT);hideT=setTimeout(()=>tip.hidden=true,ms)};
  dock.addEventListener('pointerdown',e=>{const b=e.target.closest('.cat,.stp,.fc,.sty');if(!b||e.pointerType==='mouse')return;lp={b,x:e.clientX,y:e.clientY,fired:false};lp.t=setTimeout(()=>{lp.fired=true;show(b)},450)});
@@ -1147,7 +1345,7 @@ function cpUI(){
 }
 /* ---------- settings sheet ---------- */
 let kid='',installEvt=null,tryT=0; // kid: whose photo and voice this copy has (private/name.txt)
-function applyOpts(){SD_SOUNDS.volume(O.vol/100);Object.assign(SD_SOUNDS.opt,{real:O.real,voice:O.voice,robot:O.robot,ha:O.ha,hee:O.hee,ho:O.ho,gasp:O.gasp,pitch:O.pitch/100,crunch:O.crunch});if(SD_CHOMPER.hasPhoto())SD_CHOMPER.choose(O.photo);RL.setLevel(LV())}
+function applyOpts(){SD_SOUNDS.volume(O.vol/100);Object.assign(SD_SOUNDS.opt,{real:O.real,voice:O.voice,robot:O.robot,ha:O.ha,hee:O.hee,ho:O.ho,gasp:O.gasp,pitch:O.pitch/100,crunch:O.crunch});if(SD_CHOMPER.hasPhoto())SD_CHOMPER.choose(O.photo);RL.setLevel(LV());SD_COLORING.level=LV()}
 function saveOpts(){lset('spacedoodles.opts',JSON.stringify(O));applyOpts()}
 const recLaugh=()=>SFX.laughs.length>0,robotOn=()=>O.robot===null?!(recLaugh()&&O.real):O.robot;
 function fingUI(){if(!$('stov').hidden)setUI()}
@@ -1164,7 +1362,7 @@ function setUI(){
   +'<h3>Graphics</h3>'+seg('gfx','Detail',O.gfx,[['auto','Auto'],[0,'Low'],[1,'Medium'],[2,'High']],'Auto picked '+['Low','Medium','High'][autoLevel]+' for this device. Used by realistic stamps and the black hole.')
   +sw('blink','Faces blink and fidget',blinkOn())+sw('fly','Spray shoots and shakes',flyOn())
   +'<h3>Drawing</h3>'+sw('fingers','Draw with fingers',S.fingers,'Turn off when using a pen')+(installEvt?'<div class="op"><span>Keep it on this device</span><button id="inst">Install app</button></div>':'')
-  +'<p class="credit">Planet maps: Solar System Scope (CC BY 4.0), changed. Moon maps: NASA / JPL / USGS.</p>'}
+  +'<p class="credit">Planet maps: Solar System Scope (CC BY 4.0), changed. Moon maps: NASA / JPL / USGS. Spacecraft: NASA 3D models. Galaxies and nebulae: NASA, ESA, Hubble and Webb teams (Pinwheel and Horsehead: CC BY 4.0); Andromeda: Adam Evans (CC BY 2.0). Black hole photos: EHT Collaboration (CC BY 4.0). Animals and plants: public domain photos (iNaturalist, Wikimedia Commons, US agencies and others). All cut out and changed. NASA and ESA do not endorse this app.</p>'}
 function tryLaugh(){clearTimeout(tryT);if(SFX.ch)SFX.chompStop();SFX.nl=0;SFX.turn='laugh';SFX.brisk=true;SFX.chompStart();const iv=setInterval(()=>SFX.chomp(true),205);const stop=()=>{clearInterval(iv);clearTimeout(tryT);SFX.chompStop();SFX.brisk=false;tryStop=null};tryStop=stop;tryT=setTimeout(stop,6500)}
 let tryStop=null;const setClose=()=>{$('stov').hidden=true;if(tryStop)tryStop()};
 $('set').onclick=()=>{setUI();$('stov').hidden=false};$('stx').onclick=setClose;
@@ -1272,47 +1470,67 @@ async function delItem(it,btn){
   if(S.cur&&S.cur.id===it.id)S.cur=null;toast('Deleted');
  }catch(e){btn.disabled=false;toast("Couldn't delete that one")}
 }
+/* ---------- coloring page: the drawing as clean lines (coloring.js) ---------- */
+let PG=null,pgOn=false; // PG: {rev, cv, blob} of the last one made
+const SVB=['sv','svnew','dlb','shb','pghere'];
+async function pgMake(){
+ if(PG&&PG.rev===rev)return PG;const w=base.width,h=base.height,at=rev;
+ const im=await SD_COLORING.make(bctx.getImageData(0,0,w,h).data,w,h,{bg:bgPx,n:bgN,stars:bgT.stars||[],s:DPR});
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').putImageData(im,0,0);
+ return PG={rev:at,cv,blob:await new Promise(r=>cv.toBlob(r,'image/png'))}}
+function saveUI(){$('pgsw').setAttribute('aria-checked',pgOn);$('pgview').hidden=!pgOn;$('pghere').hidden=!pgOn;$('svnew').hidden=!S.cur||pgOn;$('sv').textContent=pgOn?'Save coloring page':S.cur?'Update this drawing':'Save'}
+$('pgsw').onclick=async()=>{pgOn=!pgOn;saveUI();const st=$('svst');st.textContent='';if(!pgOn)return;
+ for(const b of SVB)$(b).disabled=true;$('pgview').classList.add('wait');st.textContent='Drawing the lines…';
+ try{const c=await pgMake(),v=$('pgcv');v.width=c.cv.width;v.height=c.cv.height;v.getContext('2d').drawImage(c.cv,0,0);st.textContent=''}
+ catch(e){pgOn=false;saveUI();st.textContent="Couldn't make the coloring page."}
+ $('pgview').classList.remove('wait');for(const b of SVB)$(b).disabled=false};
+// put the coloring page on the paper, as one step that Undo takes back
+$('pghere').onclick=()=>{if(!PG||act!==null||busy)return;const gb=S.bg;begin();setBg('#ffffff');paintBg(ctx,0,0,paper.width,paper.height);ctx.drawImage(PG.cv,0,0);growAll();commit({gb,ga:S.bg});S.cur=null;$('svov').hidden=true;
+ setTool('fill');if(rgb(S.color).every(v=>v>235))setColor('#3557d6');toast('Tap to fill it in! Undo brings your drawing back')};
+// what the Save sheet hands out: the drawing, or its coloring page
+const outBlob=()=>pgOn&&PG?Promise.resolve(PG.blob):toBlob();
 const canShare=()=>!!AND||!inClaude&&navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/png'})],'a.png',{type:'image/png'})]});
 function openSave(){
  $('nm').value=S.cur?S.cur.name:'Drawing '+new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'});
- $('sv').textContent=S.cur?'Update this drawing':'Save';$('svnew').hidden=!S.cur;$('svst').textContent='';
+ pgOn=false;saveUI();$('svst').textContent='';
  $('dlb').hidden=inClaude&&!DL;if(AND)$('dlb').textContent='Save to Pictures';try{$('shb').hidden=!canShare()}catch(e){$('shb').hidden=true}
- for(const b of['sv','svnew','dlb','shb'])$(b).disabled=false;$('svov').hidden=false;
+ for(const b of SVB)$(b).disabled=false;$('svov').hidden=false;
 }
 $('save').onclick=openSave;
 $('svx').onclick=()=>$('svov').hidden=true;
 $('sv').onclick=()=>doSave(false);
 $('svnew').onclick=()=>doSave(true);
 async function doSave(asNew){
- const name=$('nm').value.trim()||'My drawing',st=$('svst');
- for(const b of['sv','svnew','dlb','shb'])$(b).disabled=true;st.textContent='Saving…';
+ const cp=pgOn&&PG,name=($('nm').value.trim()||'My drawing')+(cp?' (coloring page)':''),st=$('svst'),bg=cp?'#ffffff':S.bg,keep=S.cur;if(cp)asNew=true; // the drawing itself stays the one being worked on
+ for(const b of SVB)$(b).disabled=true;st.textContent='Saving…';
  await Promise.race([ready,wait(8000)]);
  try{
-  const blob=await toBlob(),at=Date.now();
+  const blob=await outBlob(),at=Date.now();
   if(mode==='cloud'){
    const up=await AS.upload(blob,{type:'image/png'});
    if(S.cur&&!asNew&&S.cur.mode==='cloud'){const old=S.cur.img;await DB.doc('drawings/'+S.cur.id).set({name,img:up.id,at,bg:S.bg});S.cur={...S.cur,name,img:up.id};if(old&&old!==up.id)AS.delete(old).catch(()=>{})}
-   else{const id=newId();await DB.doc('drawings/'+id).set({name,img:up.id,at,bg:S.bg});S.cur={id,name,img:up.id,mode}}
+   else{const id=newId();await DB.doc('drawings/'+id).set({name,img:up.id,at,bg});S.cur={id,name,img:up.id,mode}}
   }else{
    const id=S.cur&&!asNew&&S.cur.mode==='idb'?S.cur.id:newId();
-   let thumb=null;try{thumb=await thumbOf(paper)}catch(e){}
-   await idb('drawings','readwrite',s=>s.put({id,name,at,blob,thumb,bg:S.bg}));S.cur={id,name,mode};await loadIdb();
+   let thumb=null;try{thumb=await thumbOf(cp?PG.cv:paper)}catch(e){}
+   await idb('drawings','readwrite',s=>s.put({id,name,at,blob,thumb,bg}));S.cur={id,name,mode};await loadIdb();
   }
-  $('svov').hidden=true;toast('Saved!');SFX.boing();
+  if(cp)S.cur=keep;
+  $('svov').hidden=true;toast(cp?'Coloring page saved!':'Saved!');SFX.boing();
  }catch(e){
   const c=e&&e.code;
   st.textContent=c==='quota_or_state'||(e&&e.name==='QuotaExceededError')?'Storage is full. Delete an old drawing and try again.':c==='rate_limited'?'Too fast! Wait a moment and try again.':"Couldn't save. Try again in a moment.";
-  for(const b of['sv','svnew','dlb','shb'])$(b).disabled=false;
+  for(const b of SVB)$(b).disabled=false;
  }
 }
-const fname=()=>($('nm').value.trim()||'drawing').replace(/[^\w\- ]+/g,'').trim()||'drawing';
+const fname=()=>(($('nm').value.trim()||'drawing')+(pgOn?' coloring page':'')).replace(/[^\w\- ]+/g,'').trim()||'drawing';
 $('dlb').onclick=async()=>{
- const st=$('svst');const blob=await toBlob(),fn=fname()+'.png';
+ const st=$('svst');const blob=await outBlob(),fn=fname()+'.png';
  if(AND){try{st.textContent=AND.savePicture(await b64(blob),fn)?'Saved to your Pictures.':"Couldn't save the picture."}catch(e){st.textContent="Couldn't save the picture."}return}
  if(inClaude){if(!DL)return;try{await DL.save({filename:fn,data:blob});st.textContent='Downloaded.'}catch(e){const c=e&&e.code;if(c==='declined')return;st.textContent=c==='host_unavailable'?"This app can't save files. Open the page in a browser to download.":"Couldn't download the picture."}return}
  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},2000);st.textContent='Downloaded.';
 };
-$('shb').onclick=async()=>{try{const blob=await toBlob();if(AND){AND.sharePicture(await b64(blob),fname()+'.png');return}await navigator.share({files:[new File([blob],fname()+'.png',{type:'image/png'})],title:$('nm').value})}catch(e){}};
+$('shb').onclick=async()=>{try{const blob=await outBlob();if(AND){AND.sharePicture(await b64(blob),fname()+'.png');return}await navigator.share({files:[new File([blob],fname()+'.png',{type:'image/png'})],title:$('nm').value})}catch(e){}};
 $('gal').onclick=()=>{$('gov').hidden=false};
 $('gx').onclick=()=>$('gov').hidden=true;
 $('stov').addEventListener('click',e=>{if(e.target.id==='stov')setClose()});
@@ -1348,7 +1566,7 @@ async function start(data){
  setBg(d?dbg||'#ffffff':ldraft?lget('spacedoodles.draftbg')||'#ffffff':S.bg);
  if(isDark(S.bg))S.color='#ffd23f';
  fit();paintBg(ctx,0,0,paper.width,paper.height);
- setTool('brush');setColor(S.color);press(cats,'k',S.cat);buildStamps();press(faces,'f',S.face);thumbsF();press(styles,'y',S.style);thumbsY();catIcons();btns();applyOpts();
+ setTool('brush');setColor(S.color);catsUI();buildStamps();press(faces,'f',faceOf(S.stamp,S.style));thumbsF();press(styles,'y',S.style);thumbsY();btns();applyOpts();
  // thumbnails wait for the font (two of them have letters), but not for long
  // the private photo face and recorded chomps: only looked for where they can exist (the Android app, or testing on this computer)
  if(AND||location.hostname==='localhost'){SD_CHOMPER.usePhoto().then(ok=>{if(ok){SD_CHOMPER.choose(O.photo);dot();fingUI()}});SD_SOUNDS.useVoice().then(fingUI);fetch('private/name.txt').then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(/^[\p{L} '-]{1,20}$/u.test(t)){kid=t;fingUI()}}).catch(()=>{})}
