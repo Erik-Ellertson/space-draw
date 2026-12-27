@@ -1,4 +1,4 @@
-/* Space Doodles chomper: a puppet face with a hinged jaw, like a marionette, that bites pieces out of the drawing.
+/* Scribble Space chomper: a puppet face with a hinged jaw, like a marionette, that bites pieces out of the drawing.
    The face is two pictures, a head and a jaw, on the same FW x FH frame. The jaw slides up and down behind the head.
    - Everywhere: a cartoon boy, drawn below in code.
    - Private builds: private/face-top.webp and private/face-jaw.webp, when the app asks for them with usePhoto().

@@ -1,4 +1,4 @@
-/* Space Doodles: simple shapes and a few everyday things. Loaded after stamps.js.
+/* Scribble Space: simple shapes and a few everyday things. Loaded after stamps.js.
    The star, heart, flower, pumpkin and the toy rocket, galaxy and satellite are drawn in stamps.js and listed here at the end. */
 (function(){
 const SD=window.SD_STAMPS,{ST,def,fillStroke,OUT,LW,heart}=SD.kit,P=Math.PI;

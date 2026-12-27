@@ -1,4 +1,4 @@
-/* Space Doodles hungry black hole ("Swallow"): the whole picture is cut into jagged pieces that all feel the pull.
+/* Scribble Space hungry black hole ("Swallow"): the whole picture is cut into jagged pieces that all feel the pull.
    - Outside the ring the pieces hang together and creep closer, weaker with the square of the distance, like real gravity.
    - A piece that reaches the ring breaks off, shows space behind it, falls straight in faster and faster, gets stretched long and thin,
      shrinks and is gone. Nothing comes back. Some pieces break into shards, some are ground to dust, right away or on the way down.

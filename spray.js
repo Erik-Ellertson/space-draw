@@ -1,4 +1,4 @@
-/* Space Doodles spray brush: which world comes out next, how big it is, and where its moons go. The brush itself is in index.html; the worlds are the
+/* Scribble Space spray brush: which world comes out next, how big it is, and where its moons go. The brush itself is in index.html; the worlds are the
    stamps from stamps.js, so load this after it.
    const g=SD_SPRAY.next(order,r): the next world, order 'sun' (nearest to the Sun first, then out to the stars), 'mix' (shuffled; every world once before any
    comes back) or 'rocks' (only comets and asteroids, shuffled, in all sizes), at brush size r. g = {F, list:[{id,r,x,y}, ..]}: the world and then its moons, placed around 0,0; F = how much room the whole family takes.

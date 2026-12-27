@@ -1,4 +1,4 @@
-/* Space Doodles spray animation: a spray can next to the finger, worlds that shoot out of it and slam onto the paper, a burst of dust and a little shake.
+/* Scribble Space spray animation: a spray can next to the finger, worlds that shoot out of it and slam onto the paper, a burst of dust and a little shake.
    Everything here is a small picture floating over the paper and moved by the graphics chip (Web Animations), so the paper itself is only painted once
    per world, when it lands.
    const F=SD_FLY(stage,paper,DPR): F.show/aim/hide = the can, F.launch(f,landed) = one family {cv,X,Y,E,R,tail}: picture cv, half-size E, middle X,Y, R = its

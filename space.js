@@ -1,4 +1,4 @@
-/* Space Doodles: real things found in space. Loaded after stamps.js.
+/* Scribble Space: real things found in space. Loaded after stamps.js.
    Every one has a cartoon version, drawn here, and a realistic one: a see-through picture in space/ (where they come from: README, Credits).
    Rockets stand upright on the paper; their menu pictures lean over, so the thin ones are easier to see. */
 (function(){

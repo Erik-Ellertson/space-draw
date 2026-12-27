@@ -1,4 +1,4 @@
-/* Space Doodles realistic look: planets, moons and stars as lit, textured globes. Loaded before stamps.js, which calls it for the "Realistic" style.
+/* Scribble Space realistic look: planets, moons and stars as lit, textured globes. Loaded before stamps.js, which calls it for the "Realistic" style.
    - Worlds that spacecraft have mapped use a real map from maps/ (credits: README).
    - Everything else is made up from what is known about it: colour, temperature, clouds, craters, lava...
    Each globe is worked out pixel by pixel once, at one of a few sizes (SIZES), and then copied. */

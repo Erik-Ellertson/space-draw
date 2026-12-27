@@ -1,4 +1,4 @@
-/* Space Doodles sounds: all made with Web Audio, no sound files. The one exception is private: see useVoice. */
+/* Scribble Space sounds: all made with Web Audio, no sound files. The one exception is private: see useVoice. */
 (function(){
 const SND={enabled:()=>true}; // the app swaps this for its Sounds on/off switch
 let AC=null;

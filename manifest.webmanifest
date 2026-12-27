@@ -1,6 +1,6 @@
 {
-  "name": "Space Doodles",
-  "short_name": "Doodles",
+  "name": "Scribble Space",
+  "short_name": "Scribble Space",
   "description": "A drawing app for kids with planet, animal and monster stamps.",
   "start_url": "./",
   "scope": "./",

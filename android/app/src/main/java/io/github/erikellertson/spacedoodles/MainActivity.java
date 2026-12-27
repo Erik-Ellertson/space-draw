@@ -34,7 +34,7 @@ import java.io.OutputStream;
 import java.util.Collections;
 
 /**
- * Hosts the Space Doodles web app from the APK's own assets. Nothing is loaded from the network
+ * Hosts the Scribble Space web app from the APK's own assets. Nothing is loaded from the network
  * (the app has no INTERNET permission). Assets are served on the special
  * https://appassets.androidplatform.net origin so IndexedDB storage works normally.
  */
@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
 
     /** Called from the page as window.SpaceDoodlesAndroid. */
     final class Bridge {
-        /** Saves a PNG into Pictures/Space Doodles, where the phone's gallery finds it. */
+        /** Saves a PNG into Pictures/Scribble Space, where the phone's gallery finds it. */
         @JavascriptInterface
         public boolean savePicture(String base64, String fileName) {
             try {
@@ -179,7 +179,7 @@ public class MainActivity extends Activity {
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.Images.Media.DISPLAY_NAME, safeName(fileName));
                 v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
-                v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Space Doodles");
+                v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Scribble Space");
                 v.put(MediaStore.Images.Media.IS_PENDING, 1);
                 Uri uri = cr.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
                 if (uri == null) return false;
