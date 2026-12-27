@@ -7,7 +7,7 @@ val webRoot = rootProject.projectDir.parentFile
 val webAssets = layout.buildDirectory.dir("webassets")
 val copyWeb by tasks.registering(Sync::class) {
     from(webRoot) {
-        include("index.html", "real.js", "stamps.js", "sounds.js", "chomper.js", "devour.js", "spray.js", "fly.js", "maps/*.webp", "manifest.webmanifest", "icon-192.png", "fonts/*.woff2")
+        include("index.html", "real.js", "stamps.js", "shapes.js", "space.js", "photos.js", "coloring.js", "sounds.js", "chomper.js", "devour.js", "spray.js", "fly.js", "maps/*.webp", "space/*.webp", "photos/*.webp", "manifest.webmanifest", "icon-192.png", "fonts/*.woff2")
         // the photo face and recorded voice for the chomper: only on the computer that has them, never in git
         include("private/face-*.webp", "private/chomp-*.ogg", "private/laugh-*.ogg", "private/villain-*.ogg", "private/raspberry*", "private/name.txt")
     }
@@ -25,8 +25,8 @@ android {
         applicationId = "io.github.erikellertson.spacedoodles"
         minSdk = 29
         targetSdk = 36
-        versionCode = 18
-        versionName = "1.10.1"
+        versionCode = 19
+        versionName = "1.11"
     }
 
     signingConfigs {

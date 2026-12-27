@@ -4,7 +4,7 @@ A drawing app for kids. It runs fully on the phone, works offline, and keeps dra
 
 There are two ways to run it, built from the same files:
 
-- **Android app** (recommended): an APK of about 1 MB with everything inside it. It has no internet permission at all. See [android/README.md](android/README.md).
+- **Android app** (recommended): an APK of about 4 MB with everything inside it. It has no internet permission at all. See [android/README.md](android/README.md).
 - **Web app**: served from GitHub Pages and installable from Chrome. Details below.
 
 Undo has no step limit. Each step stores only the area it changed, compressed. The history is kept with the current picture, so undo still works after the app is closed and opened again. "New picture" is a step too, so undo brings the old picture back. As a safety net for phone storage, the oldest steps are dropped once the history passes about 200 MB.
@@ -38,8 +38,14 @@ Then open the site in Chrome on the phone and tap **Install app** (in Settings: 
 ## Files
 
 - `index.html` – the app
-- `stamps.js` – all stamps and faces, drawn in code (no images)
+- `stamps.js` – most stamps and all faces, drawn in code, and the art styles
+- `space.js` – real things in space: rockets, spacecraft, galaxies, black holes, nebulae (cartoon in code, realistic from `space/`)
+- `shapes.js` – simple shapes and everyday things
+- `photos.js` – the realistic pictures of animals, balls, shapes and things (from `photos/`)
+- `coloring.js` – finds the lines for coloring pages, for single stamps and for whole drawings
 - `real.js` – the Realistic look: planets, moons and stars shaded pixel by pixel
+- `space/` – see-through pictures for the realistic rockets, spacecraft, galaxies and nebulae (see Credits)
+- `photos/` – see-through pictures for the realistic animals, balls, shapes and things (see Credits)
 - `maps/` – surface maps for the real planets and moons (see Credits)
 - `devour.js` – the black hole's "Swallow" mode (WebGL, with a plain canvas fallback)
 - `fly.js` – the Spray brush's animation: the can, the flight, the dust and the shake
@@ -57,6 +63,28 @@ Then open the site in Chrome on the phone and tap **Install app** (in Settings: 
 - Drawings stay on this device. Uninstalling the app or clearing Chrome's site data removes them, so use **Download picture** for keepers.
 - To publish an update, bump `V` in `sw.js` so phones pick up the new files.
 - Testing on your computer: run `python3 -m http.server` in this folder and open http://localhost:8000.
+
+## Stamp groups
+
+The first row has Space, Shapes, Things, Animals, Balls, Monsters and Parts. Space opens into its own groups right behind it: planets, moons, stars, comets, asteroids, galaxies and black holes, nebulae, rockets, and satellites and spaceships. Tap Space again to fold them away. `GROUPS` and `CATS` in `stamps.js` say what sits where.
+
+Everything in Space has a Realistic style. The rockets there have their real proportions, so some are very thin; the cartoon ones are chubbier. Colours of galaxies and nebulae are those of the published pictures: some show light that eyes cannot see.
+
+In Planets, dwarf planets (and what nearly is one) sit on a greyer blue and planets of other stars on a purple one. In Moons, the buttons take on a little of the color of the world the moon goes around.
+
+Animals, balls, shapes and things have a Realistic style too (`photos.js`). Monsters, heads and face parts do not.
+
+**Faces:** stamps start with no face, except animals and monsters, which start with one that suits them (`dflt` in `stamps.js`). A face picked for animals or monsters stays with that group; everything else shares one choice. Realistic animals start without a drawn face. Pick one and it lands on the animal's own eyes and mouth (`HEAD` in `photos.js` says where they are). An animal seen from the side gets its second eye floating beside its head, the way a cubist would paint it.
+
+**Turning:** keep holding while you place a stamp and move: it turns until you let go. After that a dotted ring sits around the newest stamp; drag on or near it to turn that stamp again. A tap always places a new one, and so does a drag that starts far away. Where there is room, the dial next to the size sliders turns all stamps placed from then on.
+
+## Coloring pages
+
+**Save** has a switch that turns the drawing into black lines on white paper: starry paper becomes white with small black stars. The coloring page is saved as a copy, so the drawing stays as it was. "Color it now" puts the lines on the paper instead and picks the Fill tool (one undo step). The Coloring page style of the stamps uses the same line finder, on the flat version of the stamp.
+
+The lines are thin pencil strokes, not pixels: `coloring.js` wears every line down to its middle, follows it from end to end and draws it as a smooth curve. A stamp is looked at once and the same strokes are used at every size, so the button shows what will land on the paper. Every area of one color gets a closed border, so Fill stays inside it.
+
+Eraser, black hole and Chomper share one button, **Erasers**, which remembers the last one used.
 
 ## Comets and asteroids
 
@@ -94,11 +122,24 @@ The Android app can use a photo instead. Put two pictures, both 520 x 740 with a
 
 - Maps of Mercury, Venus, Earth, the Moon, Mars, Jupiter, Saturn and Neptune: [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Scaled down and recompressed.
 - Maps of the other moons and small worlds: NASA / JPL / USGS Astrogeology, public domain. Scaled down, with unmapped areas filled in.
+- Realistic spacecraft, Saturn V, Space Shuttle and Juno I (`space/`): rendered from [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources), free of copyright. SLS, Falcon 9, Starship, Soyuz, Ariane 5 and the flying saucer were modelled for this app (the rockets from their published sizes).
+- Galaxies, nebulae and black holes (`space/`), all cut out of their background, scaled down and partly brightened:
+  - Public domain: Milky Way (artist's view, NASA / JPL-Caltech / R. Hurt), Whirlpool, Sombrero, NGC 1300, Hoag's Object, Pillars of Creation (NASA, ESA, Hubble Heritage Team), Crab (NASA, ESA, J. Hester, A. Loll), Orion (NASA, ESA, M. Robberto), Cat's Eye (NASA, J. P. Harrington, K. J. Borkowski), Butterfly (NASA, ESA, Hubble SM4 ERO Team), Helix (NASA / STScI, PIA18164), Ring (NASA, Webb), black hole with glowing disk (simulation, NASA's Scientific Visualization Studio)
+  - [Andromeda Galaxy](https://commons.wikimedia.org/wiki/File:Andromeda_Galaxy_(with_h-alpha).jpg): Adam Evans, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
+  - Pinwheel (ESA & NASA, STScI-PRC2006-10a) and Horsehead (NASA / ESA / Hubble Heritage Team): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - M87* and Sagittarius A*: Event Horizon Telescope Collaboration, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Animals and plants (`photos/`), all public domain or CC0, cut out of their background:
+  - [iNaturalist](https://www.inaturalist.org) observations (CC0): cat 24766035, bunny 147698249, lion 95286309, penguin 161220293, clownfish 344338622, octopus 184933472, chick 325281639, pumpkin 289068724, oak tree 290855825
+  - Wikimedia Commons: koala (Sklmsta, CC0), red-eyed tree frog (Carey James Balboa), sea turtle (Randall Ruiz, CC0), sunflower (George Chernilevsky)
+  - US government: grizzly bear (National Park Service), owl (US Fish and Wildlife Service), piglet (USDA)
+  - rawpixel (CC0): puppy, mouse, monkey. StockSnap (CC0): panda
+- Balls, wooden blocks, rainbow, house, boat, crown, present and the other things in `photos/`: 3D models made for this app.
+- NASA, ESA and the agencies above do not endorse this app.
 - Font: Baloo 2, SIL Open Font License.
 
 ## Testing stamps and sounds
 
-`dev/lab.html` is a test page for working on stamps and sounds. It loads the real `stamps.js` and `sounds.js`, and it is not part of the app (the Android build and the offline cache leave it out).
+`dev/lab.html` is a test page for working on stamps and sounds. It loads the real `stamps.js`, `shapes.js`, `space.js`, `photos.js`, `coloring.js` and `sounds.js`, and it is not part of the app (the Android build and the offline cache leave it out).
 
 - **Stamps:** every stamp in any face and art style, on any paper. One stamp at all sizes, styles and faces, plus how it looks in the menu. Stamps that throw an error, draw nothing, or reach the edge of the area they may cover are flagged (those get cut off in previews and art styles, and undo can leave bits behind).
 - **Sounds:** play every sound, hold the eraser and black hole sounds, and a sketchpad that turns sliders into code in the same shape as `sounds.js`, ready to paste.
