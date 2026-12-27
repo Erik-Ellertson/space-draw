@@ -1,4 +1,4 @@
-/* Space Doodles stamp library: every stamp is drawn with canvas code, no images. */
+/* Scribble Space stamp library: every stamp is drawn with canvas code, no images. */
 (function(){
 const OUT='#1b1f3b',P=Math.PI;
 // [key, label, icon: stamp id, face, art style, colour for the silhouette style, the group it sits in (none: a group of its own)]
@@ -14,14 +14,16 @@ const STYLES=[['cartoon','Cartoon'],['real','Realistic'],['flat','Flat'],['stick
 const rng=s=>()=>(s=(s*16807)%2147483647)/2147483647;
 const LW=r=>Math.max(1.5,r*.05);
 let FLAT=false; // flat art styles skip the glossy shading
-const RL=window.SD_REAL||null;let REAL=false,CUR=''; // REAL: the realistic style is on for the stamp being drawn (CUR), see real.js
+let PIX=0; // the pixel style is on: the size of its blocks
+let PEN=false; // drawing for a coloring page: thick dark lines are traced along their middle, so thin ones come out cleaner
+const RL=window.SD_REAL||null;let REAL=false,VAR=0,CUR=''; // REAL: the realistic style is on for the stamp being drawn (CUR), see real.js. VAR: which of its pictures (look.n)
 let BODIES=null; // every ball a stamp draws, so the smaller ones can get faces too
 // each outline also carries its measurements (g), which the realistic style needs
 function circ(c,x,y,r){const f=()=>{c.beginPath();c.arc(x,y,r,0,7)};f.g={rx:r,ry:r};return f}
 function oval(c,x,y,rx,ry,rot){const f=()=>{c.beginPath();c.ellipse(x,y,rx,ry,rot||0,0,7)};f.g={rx,ry,rot:rot||0};return f}
 function shape(c,path,x,y,r,col,detail,soft){
  if(BODIES)BODIES.push([x,y,r]);
- if(REAL&&path.g){const g=path.g;RL.body(c,CUR,x,y,r,{rx:g.rx/r,ry:g.ry/r,rot:g.rot||0,k:g.k||null,key:[(g.rx/r).toFixed(2),(g.ry/r).toFixed(2),g.seed||''].join(',')},BODIES?BODIES.length-1:0);return}
+ if(REAL&&path.g&&RL.W[CUR]){const g=path.g;RL.body(c,CUR,x,y,r,{rx:g.rx/r,ry:g.ry/r,rot:g.rot||0,k:g.k||null,key:[(g.rx/r).toFixed(2),(g.ry/r).toFixed(2),g.seed||''].join(',')},BODIES?BODIES.length-1:0);return}
  path();c.fillStyle=col;c.fill();
  c.save();path();c.clip();if(detail)detail();
  if(FLAT){c.restore();path();c.lineWidth=LW(r);c.strokeStyle=OUT;c.stroke();return}
@@ -47,7 +49,8 @@ function nose(c,x,y,r,col){c.beginPath();c.ellipse(x,y,r*.13,r*.09,0,0,7);c.fill
 
 /* ---------- faces ----------
  v: {s: seed, b: blink 0..1, gx, gy: where the eyes look, t: head tilt, m: mouth wiggle}. With a seed every face comes out a little
- different: eyes, look, brows and mouth shift by a few percent, never enough to change the mood. Seed 0 = the plain face (menus). */
+ different: eyes, look, brows and mouth shift by a few percent, never enough to change the mood. Seed 0 = the plain face (menus).
+ bk: it has a beak, or its own mouth is open in the photo. That is its mouth, so mild smiles and frowns are left out; only wide open mouths, tongues and teeth still show. */
 /* A face on a real head: L says where the animal's own eyes and mouth are, measured from x,y in canvas pixels.
    e: [[x, y, radius], ..] left and right eye, m: [x, y, half width, turn], k: face size, air: which eye (0 or 1) floats beside the head */
 function onHead(c,x,y,f,ink,v){
@@ -59,7 +62,7 @@ function face(c,x,y,r,f,ink,v){
  if(!f||f==='none')return;ink=ink||OUT;v=v||{};if(v.L)return onHead(c,x,y,f,ink,v);const K=v.K;
  const Q=v.s?rng(v.s%2147483646+1):null;if(Q){Q();Q()}const j=a=>Q?(Q()*2-1)*a:0;
  let lw=K?K.lw:Math.max(1.5,r*.07);const tilt=j(K?0:.055)+(v.t||0),ex=r*.36*(1+j(.075)),ey=y-r*(.1+j(.022)),er=r*.16*(1+j(.07))*(K?K.er:1),MOUTH='#5a1a2a';
- const EV=[[1+j(.1),j(.13)],[1+j(.1),j(.13)]],gx=j(.2)+(v.gx||0),gy=j(.12)+(v.gy||0),vg=j(.05),BJ=[j(.3),j(.3),j(.16)],BL=v.b||0;
+ const BK=!!v.bk,EV=[[1+j(.1),j(.13)],[1+j(.1),j(.13)]],gx=j(.2)+(v.gx||0),gy=j(.12)+(v.gy||0),vg=j(.05),BJ=[j(.3),j(.3),j(.16)],BL=v.b||0;
  const MJ=[j(.085),1+j(.1),1+j(.14)+(v.m||0),j(.03)];
  // from here on the mouth is drawn, on its own slightly shifted, turned and stretched grid
  const M=()=>{if(K){c.restore();c.save();lw/=K.mouth();c.lineWidth=lw;c.strokeStyle=ink;c.lineCap=c.lineJoin='round'}c.translate(x+r*MJ[3],y+r*.3);c.rotate(MJ[0]);c.scale(MJ[1],MJ[2]);c.translate(-x,-(y+r*.3))};
@@ -70,7 +73,7 @@ function face(c,x,y,r,f,ink,v){
   const px=cx+er*s*Math.max(-.36,Math.min(.36,gx+(cx<x?vg:-vg))),py=cy+er*s*Math.max(-.3,Math.min(.36,.15+gy));
   c.beginPath();c.arc(cx,cy,er*s,0,7);c.fillStyle='#fff';c.fill();c.stroke();c.beginPath();c.arc(px,py,er*.55*s,0,7);c.fillStyle=OUT;c.fill();c.beginPath();c.arc(px-er*.22*s,py-er*.23*s,er*.2*s,0,7);c.fillStyle='#fff';c.fill();c.restore()};
  const cheeks=()=>{c.fillStyle='rgba(255,90,140,.5)';for(const s of[-1,1]){if(K&&K.air===(s<0?0:1))continue;c.beginPath();if(K)c.ellipse(x+s*(ex+er*.9),ey+er*1.75,er*.8,er*.5,0,0,7);else c.ellipse(x+s*r*.58,y+r*.2,r*.14,r*.09,0,0,7);c.fill()}};
- const smile=(w,dy)=>{c.beginPath();c.arc(x,y+r*dy,r*w,.18*P,.82*P);c.stroke()};
+ const smile=(w,dy)=>{if(BK)return;c.beginPath();c.arc(x,y+r*dy,r*w,.18*P,.82*P);c.stroke()};
  const brows=()=>{for(const s of[-1,1]){c.beginPath();const b=BJ[s<0?0:1],h=BJ[2]*er;c.moveTo(x+s*(ex+er*1.2),ey-er*(1.75+b)+h);c.lineTo(x+s*(ex-er*1.2),ey-er*(1.05-b*.4)+h);c.stroke()}};
  switch(f){
   case 'happy':eye(x-ex);eye(x+ex);cheeks();M();smile(.36,.1);break;
@@ -79,15 +82,15 @@ function face(c,x,y,r,f,ink,v){
    c.save();c.clip();c.beginPath();c.arc(x+r*.1,y+r*.44,r*.18,0,7);c.fillStyle='#ff6f91';c.fill();c.restore();
    c.beginPath();c.arc(x,y+r*.14,r*.34,0,P);c.closePath();c.stroke();break;
   case 'sleepy':for(const s of[-1,1]){c.beginPath();c.arc(x+s*ex,ey,er,.15*P,.85*P);c.stroke()}
-   M();c.beginPath();c.ellipse(x,y+r*.32,r*.08,r*.1,0,0,7);c.fillStyle=MOUTH;c.fill();c.stroke();
+   M();if(!BK){c.beginPath();c.ellipse(x,y+r*.32,r*.08,r*.1,0,0,7);c.fillStyle=MOUTH;c.fill();c.stroke()}
    c.fillStyle='#fff';c.strokeStyle=OUT;c.lineWidth=lw*.9;c.textAlign='center';c.textBaseline='middle';
    for(const[dx,dy,k]of[[.62,-.62,1],[.95,-1,.7]]){c.font=`800 ${r*.42*k}px 'Baloo 2',sans-serif`;c.strokeText('z',x+r*dx,y+r*dy);c.fillText('z',x+r*dx,y+r*dy)}break;
   case 'wow':eye(x-ex,1.35);eye(x+ex,1.35);M();c.beginPath();c.ellipse(x,y+r*.38,r*.12,r*.16,0,0,7);c.fillStyle=MOUTH;c.fill();c.stroke();break;
   case 'cool':for(const s of[-1,1]){rrect(c,x+s*ex-r*.23,ey-r*.14,r*.46,r*.3,r*.1);c.fillStyle=OUT;c.fill();c.stroke();c.beginPath();c.moveTo(x+s*ex-r*.12,ey-r*.06);c.lineTo(x+s*ex-r*.02,ey-r*.06);c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=lw*.7;c.stroke();c.strokeStyle=ink;c.lineWidth=lw}
    c.beginPath();c.moveTo(x-ex+r*.2,ey-r*.04);c.lineTo(x+ex-r*.2,ey-r*.04);c.stroke();
-   M();c.beginPath();c.arc(x+r*.06,y+r*.1,r*.3,.2*P,.62*P);c.stroke();break;
+   M();if(!BK){c.beginPath();c.arc(x+r*.06,y+r*.1,r*.3,.2*P,.62*P);c.stroke()}break;
   case 'love':for(const s of[-1,1]){heart(c,x+s*ex,ey,er*1.35);c.fillStyle='#ff4d6d';c.fill();c.stroke()}cheeks();M();smile(.38,.1);break;
-  case 'grumpy':eye(x-ex);eye(x+ex);brows();M();c.beginPath();c.arc(x,y+r*.6,r*.28,1.22*P,1.78*P);c.stroke();break;
+  case 'grumpy':eye(x-ex);eye(x+ex);brows();M();if(!BK){c.beginPath();c.arc(x,y+r*.6,r*.28,1.22*P,1.78*P);c.stroke()}break;
   case 'fangs':eye(x-ex);eye(x+ex);brows();
    M();c.beginPath();c.moveTo(x-r*.4,y+r*.12);c.quadraticCurveTo(x,y+r*.66,x+r*.4,y+r*.12);c.closePath();c.fillStyle=MOUTH;c.fill();c.stroke();
    for(const s of[-1,1]){tri(c,[x+s*r*.3,y+r*.13],[x+s*r*.12,y+r*.13],[x+s*r*.21,y+r*.36]);c.fillStyle='#fff';c.fill();c.lineWidth=lw*.6;c.stroke();c.lineWidth=lw}break;
@@ -95,7 +98,7 @@ function face(c,x,y,r,f,ink,v){
    M();c.beginPath();c.arc(x,y+r*.18,r*.36,.15*P,.85*P);c.closePath();c.fillStyle=MOUTH;c.fill();c.stroke();
    c.save();c.clip();c.fillStyle='#fff';c.fillRect(x-r*.4,y+r*.3,r*.8,r*.08);c.restore();break;
   case 'threeeye':eye(x-ex*1.05,.9);eye(x+ex*1.05,.9);eye(x,.85,y-r*.45);M();smile(.34,.12);
-   c.beginPath();c.arc(x,y+r*.12,r*.34,.3*P,.7*P);c.stroke();break;
+   if(!BK){c.beginPath();c.arc(x,y+r*.12,r*.34,.3*P,.7*P);c.stroke()}break;
   case 'zigzag':{eye(x-ex,1.25);eye(x+ex,.8);M();const x0=x-r*.42,w=r*.84,y0=y+r*.12,h=r*.32,n=5;
    rrect(c,x0,y0,w,h,r*.08);c.fillStyle=MOUTH;c.fill();c.save();c.clip();c.fillStyle='#fff';
    for(let i=0;i<n;i++){tri(c,[x0+i*w/n,y0],[x0+(i+1)*w/n,y0],[x0+(i+.5)*w/n,y0+h*.48]);c.fill();tri(c,[x0+(i-.5)*w/n,y0+h],[x0+(i+.5)*w/n,y0+h],[x0+i*w/n,y0+h*.52]);c.fill()}
@@ -115,16 +118,16 @@ function face(c,x,y,r,f,ink,v){
   case 'angry':eye(x-ex,.95,ey+er*.2);eye(x+ex,.95,ey+er*.2);c.lineWidth=lw*1.6;for(const s of[-1,1]){c.beginPath();const b=BJ[s<0?0:1],h=BJ[2]*er;c.moveTo(x+s*(ex+er*1.3),ey-er*(1.6+b)+h);c.lineTo(x+s*(ex-er*1.4),ey-er*(.5-b*.35)+h);c.stroke()}c.lineWidth=lw;
    M();rrect(c,x-r*.34,y+r*.24,r*.68,r*.22,r*.06);c.fillStyle='#fff';c.fill();c.stroke();c.lineWidth=lw*.5;c.beginPath();c.moveTo(x-r*.34,y+r*.35);c.lineTo(x+r*.34,y+r*.35);for(let i=1;i<5;i++){c.moveTo(x-r*.34+i*r*.136,y+r*.24);c.lineTo(x-r*.34+i*r*.136,y+r*.46)}c.stroke();break;
   case 'cry':eye(x-ex);eye(x+ex);c.fillStyle='rgba(90,180,255,.85)';for(const s of[-1,1]){rrect(c,x+s*ex-er*.4,ey+er*.7,er*.8,r*.62,er*.4);c.fill()}
-   M();c.beginPath();c.arc(x,y+r*.62,r*.26,1.2*P,1.8*P);c.stroke();break;
+   M();if(!BK){c.beginPath();c.arc(x,y+r*.62,r*.26,1.2*P,1.8*P);c.stroke()}break;
   case 'wink':eye(x-ex);c.beginPath();c.arc(x+ex,ey+er*.5,er,1.15*P,1.85*P);c.stroke();cheeks();M();
    c.beginPath();c.arc(x,y+r*.1,r*.34,.15*P,.85*P);c.stroke();c.beginPath();c.ellipse(x+r*.12,y+r*.44,r*.1,r*.13,0,0,P);c.fillStyle='#ff6f91';c.fill();c.stroke();break;
   case 'kawaii':for(const s of[-1,1]){if(BL>.4){c.beginPath();c.arc(x+s*ex*.9,ey+er*.2,er*.5,.1*P,.9*P);c.stroke();continue}c.beginPath();c.ellipse(x+s*ex*.9,ey+er*.4,er*.5,er*.65,0,0,7);c.fillStyle=OUT;c.fill();c.beginPath();c.arc(x+s*ex*.9-er*.15,ey+er*.15,er*.18,0,7);c.fillStyle='#fff';c.fill()}cheeks();M();
-   c.lineWidth=lw*.8;for(const s of[-1,1]){c.beginPath();c.arc(x+s*r*.07,y+r*.2,r*.07,0,P);c.stroke()}break;
+   c.lineWidth=lw*.8;if(!BK)for(const s of[-1,1]){c.beginPath();c.arc(x+s*r*.07,y+r*.2,r*.07,0,P);c.stroke()}break;
   case 'derp':c.beginPath();c.arc(x-ex,ey,er*1.3,0,7);c.fillStyle='#fff';c.fill();c.stroke();c.beginPath();c.arc(x-ex-er*.6,ey-er*.5,er*.5,0,7);c.fillStyle=OUT;c.fill();
    c.beginPath();c.arc(x+ex,ey+er*.2,er*.85,0,7);c.fillStyle='#fff';c.fill();c.stroke();c.beginPath();c.arc(x+ex+er*.35,ey+er*.55,er*.4,0,7);c.fillStyle=OUT;c.fill();
    M();c.beginPath();c.moveTo(x-r*.35,y+r*.28);c.quadraticCurveTo(x,y+r*.5,x+r*.38,y+r*.2);c.stroke();c.beginPath();c.ellipse(x+r*.05,y+r*.45,r*.11,r*.15,.2,0,P);c.fillStyle='#ff6f91';c.fill();c.stroke();break;
   case 'dizzy':for(const s of[-1,1]){c.beginPath();for(let t=0;t<=1;t+=.02){const a=t*5*P,d=er*1.2*t;c.lineTo(x+s*ex+Math.cos(a)*d*s,ey+Math.sin(a)*d)}c.stroke()}
-   M();c.beginPath();for(let i=0;i<=16;i++)c.lineTo(x-r*.34+i*r*.0425,y+r*.36+Math.sin(i*1.2)*r*.05);c.stroke();break;
+   M();if(BK)break;c.beginPath();for(let i=0;i<=16;i++)c.lineTo(x-r*.34+i*r*.0425,y+r*.36+Math.sin(i*1.2)*r*.05);c.stroke();break;
   case 'stars':for(const s of[-1,1]){starPath(c,x+s*ex,ey,er*1.5,er*.7,5);c.fillStyle='#ffd23f';c.fill();c.stroke()}
    M();c.beginPath();c.arc(x,y+r*.12,r*.34,0,P);c.closePath();c.fillStyle=MOUTH;c.fill();c.stroke();break;
   case 'skull':for(const s of[-1,1]){c.beginPath();c.ellipse(x+s*ex,ey,er*1.35,er*1.25,0,0,7);c.fillStyle='#0b0b10';c.fill()}
@@ -135,7 +138,7 @@ function face(c,x,y,r,f,ink,v){
    M();c.beginPath();c.moveTo(x-r*.38,y+r*.34);c.lineTo(x+r*.36,y+r*.3);for(let i=0;i<5;i++){const xx=x-r*.3+i*r*.15;c.moveTo(xx,y+r*.24);c.lineTo(xx+r*.02,y+r*.42)}c.stroke();break;
   case 'robotf':for(const s of[-1,1]){rrect(c,x+s*ex-er*1.1,ey-er*.8,er*2.2,er*1.6,er*.3);c.fillStyle='#0c1424';c.fill();c.stroke();c.fillStyle='#57f2ff';rrect(c,x+s*ex-er*.7,ey-er*.4,er*1.4,er*.8,er*.2);c.fill()}
    M();rrect(c,x-r*.36,y+r*.24,r*.72,r*.2,r*.05);c.fillStyle='#0c1424';c.fill();c.stroke();c.fillStyle='#57f2ff';for(let i=0;i<5;i++){c.fillRect(x-r*.3+i*r*.13,y+r*.29,r*.08,r*.1)}break;
-  case 'mustache':eye(x-ex);eye(x+ex);M();c.beginPath();c.arc(x,y+r*.3,r*.12,.2*P,.8*P);c.stroke();
+  case 'mustache':eye(x-ex);eye(x+ex);M();if(!BK){c.beginPath();c.arc(x,y+r*.3,r*.12,.2*P,.8*P);c.stroke()}
    for(const s of[-1,1]){c.beginPath();c.ellipse(x+s*r*.19,y+r*.17,r*.21,r*.09,s*-.25,0,7);c.fillStyle='#3b2a1a';c.fill();c.stroke();c.beginPath();c.arc(x+s*r*.42,y+r*.1,r*.06,0,7);c.fill();c.stroke()}break;
  }
  c.restore();
@@ -516,15 +519,39 @@ def('octopus','Octopus','animals',(c,x,y,r)=>{for(let i=0;i<6;i++){const sx=x+(i
  shape(c,oval(c,x,y-r*.15,r*.88,r*.82),x,y,r,'#b06ad9',()=>dots(c,x,y-r*.6,r*.5,321,'#c68ee6',6,.05,.06),true);return{f:[x,y-r*.1,r*.8]}},{th:.32});
 
 /* Balls */
-def('soccer','Soccer ball','balls',(c,x,y,r)=>{globe(c,x,y,r,'#fafafa',()=>{for(let i=0;i<5;i++){const a=-P/2+i*2*P/5;c.beginPath();for(let k=0;k<5;k++){const b=a+k*2*P/5;c.lineTo(x+Math.cos(a)*r*.92+Math.cos(b)*r*.3,y+Math.sin(a)*r*.92+Math.sin(b)*r*.3)}c.closePath();c.fillStyle='#222';c.fill()}});return F(x,y,r,.85)});
+/* Balls with their real seams: panels lie on a sphere that is turned a little (yaw, pitch) and seen from the front.
+   Points are unit vectors: x right, y up, z towards us. What lies behind the edge is pushed outside the circle, where the ball's clip hides it. The pattern
+   is drawn a tenth too big: panels that only just peek round the edge would be specks on a coloring page */
+const BALL={};
+function turned(yaw,pitch){const a=Math.cos(yaw),b=Math.sin(yaw),e=Math.cos(pitch),f=Math.sin(pitch);return([x,y,z])=>{const l=Math.hypot(x,y,z),X=(x*a+z*b)/l,Z=(z*a-x*b)/l;y/=l;return[X,y*e-Z*f,y*f+Z*e]}}
+function panel(c,x,y,r,P,col,open){if(!P.some(p=>p[2]>.3))return;c.beginPath();for(const p of P){const k=p[2]>0?1.1:1.3/Math.hypot(p[0],p[1]);c.lineTo(x+p[0]*k*r,y-p[1]*k*r)}if(!open){c.closePath();c.fillStyle=col;c.fill()}c.stroke()}
+const between=(a,b,n)=>Array.from({length:n},(_,i)=>a.map((v,k)=>v+(b[k]-v)*i/n)); // n points on the way from a to b, without b
+// a soccer ball is an icosahedron with its 12 corners cut off: those are the black pentagons, and what is left of each edge is a seam
+function soccerBall(){const g=(1+Math.sqrt(5))/2,V=[],T=turned(0,-.76);for(const s of[-1,1])for(const t of[-1,1])V.push([0,s,t*g],[s,t*g,0],[t*g,0,s]);
+ const near=(a,b)=>a!==b&&Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<2.1,cut=(a,b)=>a.map((v,k)=>(2*v+b[k])/3),pent=[],seam=[];
+ for(const a of V){const N=V.filter(b=>near(a,b)),R=[N[0]];while(R.length<5)R.push(N.find(b=>!R.includes(b)&&near(b,R[R.length-1])));const C=R.map(b=>cut(a,b));pent.push(C.flatMap((p,i)=>between(p,C[(i+1)%5],4)).map(T));
+  for(const b of N)if(V.indexOf(a)<V.indexOf(b))seam.push([...between(cut(a,b),cut(b,a),4),cut(b,a)].map(T))}
+ return{pent,seam}}
+def('soccer','Soccer ball','balls',(c,x,y,r)=>{globe(c,x,y,r,'#fafafa',()=>{const B=BALL.s||(BALL.s=soccerBall());c.strokeStyle=OUT;c.lineWidth=r*.045;for(const q of B.seam)panel(c,x,y,r,q,'',true);for(const q of B.pent)panel(c,x,y,r,q,'#222')});return F(x,y,r,.85)});
 def('basketball','Basketball','balls',(c,x,y,r)=>{globe(c,x,y,r,'#f07c22',()=>{c.strokeStyle=OUT;c.lineWidth=r*.05;c.beginPath();c.moveTo(x,y-r);c.lineTo(x,y+r);c.moveTo(x-r,y);c.lineTo(x+r,y);c.stroke();c.beginPath();c.arc(x-r*1.25,y,r*.95,-.7,.7);c.stroke();c.beginPath();c.arc(x+r*1.25,y,r*.95,P-.7,P+.7);c.stroke()});return F(x,y,r,.85)});
 def('baseball','Baseball','balls',(c,x,y,r)=>{globe(c,x,y,r,'#fbf8f0',()=>{c.strokeStyle='#d62828';c.lineWidth=r*.04;for(const s of[-1,1]){const cx=x+s*r*1.45;c.beginPath();c.arc(cx,y,r*1.05,s<0?-.75:P-.75,s<0?.75:P+.75);c.stroke();for(let t=-.65;t<=.65;t+=.13){const a=(s<0?0:P)+t,px=cx+Math.cos(a)*r*1.05,py=y+Math.sin(a)*r*1.05;c.beginPath();c.moveTo(px-Math.cos(a)*r*.06+Math.sin(a)*r*.04,py-Math.sin(a)*r*.06-Math.cos(a)*r*.04);c.lineTo(px+Math.cos(a)*r*.06,py+Math.sin(a)*r*.06);c.stroke()}}});return F(x,y,r,.8)});
 def('tennis','Tennis ball','balls',(c,x,y,r)=>{globe(c,x,y,r,'#d6ea3c',()=>{c.strokeStyle='#fff';c.lineWidth=r*.08;c.beginPath();c.arc(x-r*1.3,y,r*.9,-.9,.9);c.stroke();c.beginPath();c.arc(x+r*1.3,y,r*.9,P-.9,P+.9);c.stroke()});return F(x,y,r,.8)});
 def('beachball','Beach ball','balls',(c,x,y,r)=>{globe(c,x,y,r,'#fff',()=>{const cols=['#e8452c','#fff','#3557d6','#ffd23f','#fff','#2e9e5b'];cols.forEach((col,i)=>{c.beginPath();c.moveTo(x,y);c.arc(x,y,r*1.2,-P/2+i*P/3,-P/2+(i+1)*P/3);c.closePath();c.fillStyle=col;c.fill()})});return F(x,y,r,.85)});
 def('bowling','Bowling ball','balls',(c,x,y,r)=>{globe(c,x,y,r,'#2b2f6b',()=>{c.strokeStyle='#4a50a8';c.lineWidth=r*.1;c.beginPath();c.arc(x-r*.3,y+r*.2,r*.7,.2,2);c.stroke();for(const[dx,dy]of[[.3,-.55],[.56,-.3],[.18,-.28]]){c.beginPath();c.arc(x+dx*r,y+dy*r,r*.09,0,7);c.fillStyle='#11142e';c.fill()}});return{f:[x-r*.1,y+r*.14,r*.74],ink:'#fff'}});
-def('football','Football','balls',(c,x,y,r)=>{const rot=-.35;shape(c,oval(c,x,y,r*1.25,r*.78,rot),x,y,r,'#9a5a2e',()=>{c.save();c.translate(x,y);c.rotate(rot);c.fillStyle='#fff';for(const s of[-1,1])c.fillRect(s*r*.85-r*.05,-r,r*.1,r*2);c.strokeStyle='#fff';c.lineWidth=r*.06;c.beginPath();c.moveTo(-r*.3,-r*.45);c.lineTo(r*.3,-r*.45);c.stroke();for(let i=-2;i<=2;i++){c.beginPath();c.moveTo(i*r*.13,-r*.55);c.lineTo(i*r*.13,-r*.35);c.stroke()}c.restore()});return{f:[x+r*.08,y+r*.12,r*.62]}},{th:.3});
-def('volleyball','Volleyball','balls',(c,x,y,r)=>{globe(c,x,y,r,'#fff',()=>{c.lineWidth=r*.24;c.strokeStyle='#3b7dd8';c.beginPath();c.arc(x-r*.95,y-r*.95,r*1.15,0,P/2);c.stroke();c.strokeStyle='#ffd23f';c.beginPath();c.arc(x+r*1.05,y+r*.1,r*1.15,P*.6,P*1.2);c.stroke();c.lineWidth=r*.035;c.strokeStyle=OUT;for(const[cx,cy,a,b]of[[-.95,-.95,0,P/2],[1.05,.1,P*.6,P*1.2]])for(const k of[1.03,1.27]){c.beginPath();c.arc(x+cx*r,y+cy*r,r*k,a,b);c.stroke()}});return F(x,y,r,.8)});
-def('eightball','8-ball','balls',(c,x,y,r)=>{globe(c,x,y,r,'#1c1c24',()=>{c.beginPath();c.arc(x,y-r*.5,r*.3,0,7);c.fillStyle='#fff';c.fill();c.fillStyle=OUT;c.font=`800 ${r*.42}px 'Baloo 2',sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('8',x,y-r*.47)});return{f:[x,y+r*.2,r*.66],ink:'#fff'}});
+// a football: two shallow arcs that meet in blunt points, 1.8 times as long as it is thick. half(t): how thick at t = -1..1
+const half=t=>{const a=Math.sqrt(4.4944-t*t*3.24)-1.12,e=Math.sqrt(Math.max(0,1-t*t));return Math.max(0,a)*.88+e*.12};
+function spindle(c,x,y,a,b,rot){const f=()=>{const C=Math.cos(rot),S=Math.sin(rot),n=28;c.beginPath();for(let i=0;i<2*n;i++){const u=i/n*P,t=-Math.cos(u),h=half(t)*(i<n?-1:1);c.lineTo(x+t*a*C-h*b*S,y+t*a*S+h*b*C)}c.closePath()};f.g={rx:a,ry:b,rot};return f}
+def('football','Football','balls',(c,x,y,r)=>{const rot=-.35,A=r*1.42,B=r*.79;shape(c,spindle(c,x,y,A,B,rot),x,y,r,'#9a5a2e',()=>{c.save();c.translate(x,y);c.rotate(rot);c.strokeStyle='#fff';c.lineCap='butt';c.lineWidth=r*.12;for(const s of[-1,1]){const X=s*A*.62;c.beginPath();c.moveTo(X,-B);c.quadraticCurveTo(X+s*r*.12,0,X,B);c.stroke()}
+ c.lineCap='round';c.lineWidth=r*.06;c.beginPath();c.moveTo(-r*.36,-r*.45);c.quadraticCurveTo(0,-r*.52,r*.36,-r*.45);c.stroke();for(let i=-2;i<=2;i++){const Y=-r*.485+i*i*r*.008;c.beginPath();c.moveTo(i*r*.15,Y-r*.1);c.lineTo(i*r*.15,Y+r*.1);c.stroke()}c.restore()});return{f:[x+r*.08,y+r*.14,r*.6]}},{th:.29});
+// a volleyball is a blown-up cube: every side has three strips, and neighbouring sides run crosswise
+function volleyBall(){const T=turned(.52,.44),L=[];for(let m=0;m<3;m++)for(const s of[1,-1])for(let k=0;k<3;k++){const a=-1+k*2/3,b=a+2/3,at=(u,v)=>{const p=[0,0,0];p[m]=s;p[(m+1)%3]=u;p[(m+2)%3]=v;return p},C=[at(a,-1),at(b,-1),at(b,1),at(a,1)];
+ L.push([C.flatMap((p,i)=>between(p,C[(i+1)%4],14)).map(T),k===1?'#fff':(m+k+(s>0?0:1))%2?'#ffd23f':'#3b7dd8'])}return L}
+def('volleyball','Volleyball','balls',(c,x,y,r)=>{globe(c,x,y,r,'#fff',()=>{c.strokeStyle=OUT;c.lineWidth=r*.045;for(const[q,col]of BALL.v||(BALL.v=volleyBall()))panel(c,x,y,r,q,col)});return F(x,y,r,.8)});
+// the 8 in chunky blocks: fonts turn to mush at three blocks wide. b: size of a block, the canvas is a grid of them
+function pixelEight(c,x,y,r,b){const m=c.getTransform(),q=m.transformPoint({x,y}),C=m.a,S=m.b,k=Math.hypot(C,S)||1,cx=(Math.floor(q.x/b)+.5)*b,cy=(Math.floor(q.y/b)+.5)*b,n=Math.ceil(r/b)+1;c.save();c.setTransform(1,0,0,1,0,0);
+ for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){if(Math.hypot(i,j)*b>r+b*.1)continue;const u=Math.round((i*C+j*S)/k),v=Math.round((j*C-i*S)/k),on=Math.abs(u)<2&&Math.abs(v)<3&&(u!==0||v%2===0);c.fillStyle=on?OUT:'#fff';c.fillRect(cx+(i-.5)*b,cy+(j-.5)*b,b,b)}c.restore()}
+// its 8 is two rings, so that the holes are big enough to survive every style
+def('eightball','8-ball','balls',(c,x,y,r)=>{globe(c,x,y,r,'#1c1c24',()=>{const Y=y-r*.46,R=r*.38;if(PIX){pixelEight(c,x,Y,Math.max(R,PIX*3.7),PIX);return}c.beginPath();c.arc(x,Y,R,0,7);c.fillStyle='#fff';c.fill();c.strokeStyle=OUT;c.lineWidth=r*(PEN?.045:.085);for(const[d,q]of[[-.105,.1],[.115,.122]]){c.beginPath();c.ellipse(x,Y+r*d,r*q*1.08,r*q,0,0,7);c.stroke()}});return{f:[x,y+r*.26,r*.62],ink:'#fff'}});
 def('golf','Golf ball','balls',(c,x,y,r)=>{globe(c,x,y,r,'#fafafa',()=>{c.fillStyle='#d8dbe2';for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){c.beginPath();c.arc(x+(i+(j%2?.5:0))*r*.24,y+j*r*.22,r*.06,0,7);c.fill()}});return F(x,y,r,.85)});
 
 /* Monsters */
@@ -592,17 +619,17 @@ PT('p_stardust','Stardust',(c,x,y,r)=>{const R=rng(55);for(let i=0;i<9;i++){cons
 PT('p_horns','Horns',(c,x,y,r)=>{for(const s of[-1,1]){c.beginPath();c.moveTo(x+s*r*.25,y+r*.4);c.quadraticCurveTo(x+s*r*1.0,y+r*.3,x+s*r*.9,y-r*.6);c.quadraticCurveTo(x+s*r*.6,y,x+s*r*.7,y+r*.4);c.closePath();fillStroke(c,'#fff5e0',r)}},{th:.38});
 PT('p_antenna','Antennae',(c,x,y,r)=>{c.lineWidth=LW(r);c.strokeStyle=OUT;for(const s of[-1,1]){c.beginPath();c.moveTo(x+s*r*.2,y+r*.7);c.quadraticCurveTo(x+s*r*.2,y-r*.2,x+s*r*.6,y-r*.5);c.stroke();c.beginPath();c.arc(x+s*r*.62,y-r*.55,r*.16,0,7);fillStroke(c,'#ffd23f',r)}},{th:.38});
 
-/* look: {s: face size (1 = normal), v: seed for the small differences, r: turned by this much, clockwise}. part 'body' leaves the faces out (blinking redraws them on top).
+/* look: {s: face size (1 = normal), v: seed for the small differences, r: turned by this much, clockwise, n: which picture of a realistic animal, 0 = the first}. part 'body' leaves the faces out (blinking redraws them on top).
    Returns {faces: [{x,y,r,f,ink,v}], a: the part drawn over the face, like the front of a ring}. */
 function drawStamp(c,id,x,y,r,f,look,part){
- const s=ST[id];if(!s)return{faces:[]};look=look||{};
+ const s=ST[id];if(!s)return{faces:[]};look=look||{};VAR=look.n||0;
  c.save();c.lineJoin='round';c.lineCap='round';
  const fc=f&&f!=='none'?f:s.face||'none',ro=look.r||0,turn=()=>{c.translate(x,y);c.rotate(ro);c.translate(-x,-y)};
  if(ro)turn();
  if(s.tail)aim(look.t!==undefined?look.t:look.v?look.v*.6180339887%1*2*P:AIM0); // look.t: this way; else a random way that belongs to the seed; menus: upper right
  CUR=id;BODIES=[];const o=s.draw(c,x,y,r,fc)||{},bodies=BODIES;BODIES=null;
  const faces=o.f&&fc!=='none'?faceList(o,bodies,r,fc,look,REAL&&RL.dark(id)):[];
- if(part!=='body')for(const q of faces)face(c,q.x,q.y,q.r,q.f,q.ink,{s:q.v,L:q.L});
+ if(part!=='body')for(const q of faces)face(c,q.x,q.y,q.r,q.f,q.ink,{s:q.v,L:q.L,bk:q.bk});
  if(o.a)o.a();
  c.restore();if(!ro)return{faces,a:o.a};
  // turned: say where the faces ended up, for the blinking
@@ -611,7 +638,7 @@ function drawStamp(c,id,x,y,r,f,look,part){
 }
 // the stamp's main face, plus one more on each smaller body as the face size goes past 1: the biggest body first, all of them near the top
 function faceList(o,bodies,r,fc,look,dark){
- const k=look.s||1,v=look.v||0,[fx,fy,fr]=o.f,ink=o.ink||(dark?'#fff':undefined),out=[{x:fx,y:fy,r:fr*k,f:fc,ink,v}];
+ const k=look.s||1,v=look.v||0,[fx,fy,fr]=o.f,ink=o.ink||(dark?'#fff':undefined),out=[{x:fx,y:fy,r:fr*k,f:fc,ink,v,bk:ST[CUR].beak||o.open}];
  if(o.L){out[0].L=Object.assign({k},o.L);out[0].r=fr*Math.max(1,k);return out}
  if(k<=1.1||bodies.length<2)return out;
  let main=0,best=1e9;bodies.forEach((b,i)=>{const d=Math.hypot(b[0]-fx,b[1]-fy)+Math.abs(b[2]-fr);if(d<best){best=d;main=i}});
@@ -621,6 +648,7 @@ function faceList(o,bodies,r,fc,look,dark){
 /* ---------- art styles: draw the stamp once, then restyle its pixels ---------- */
 const ext=(r,s)=>Math.ceil(r*(s&&s.tail?3.2:2.8)+8); // generous half-size that every stamp fits inside; tails reach further, any way they point
 function hash(a,b){let h=(a*374761393+b*668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
+const block=r=>Math.max(2,Math.round(r/12)); // the pixel style's blocks
 const FX={
  outline(cv,c,r){ // coloring page: dark lines on white, ready to fill in
   // a simple stand-in for when coloring.js is missing: see pencil()
@@ -638,7 +666,7 @@ const FX={
    const g=.38+.42*hash(x>>1,y>>1)+.34*hash((x+2*y)>>2,7);d[i+3]*=Math.min(1,g);for(let k=0;k<3;k++)d[i+k]+=(255-d[i+k])*.1}
   c.putImageData(img,0,0)},
  pixel(cv,c,r,col,body){ // chunky blocks; face features and dark ink win their block so faces stay readable
-  const W=cv.width,b=Math.max(2,Math.round(r/12)),n=Math.ceil(W/b),d=c.getImageData(0,0,W,W).data,
+  const W=cv.width,b=block(r),n=Math.ceil(W/b),d=c.getImageData(0,0,W,W).data,
    bd=body&&body.getContext('2d').getImageData(0,0,W,W).data,sm=document.createElement('canvas');sm.width=sm.height=n;
   const sc=sm.getContext('2d'),o=sc.createImageData(n,n),q=o.data,A=new Float64Array(20);
   for(let by=0;by<n;by++)for(let bx=0;bx<n;bx++){A.fill(0);let cnt=0,mx=0;
@@ -667,22 +695,22 @@ const FX={
 const TR=new Map();
 function pencil(cv,c,id,f,r,look){
  const K=window.SD_COLORING,q=[56,80,104][K.level],k=[id,f,q,lk(look)].join('|');let t=TR.get(k);
- if(t===undefined){const E=ext(q,ST[id]),s=document.createElement('canvas');s.width=s.height=E*2;FLAT=true;try{drawStamp(s.getContext('2d',{willReadFrequently:true}),id,E,E,q,f,look)}finally{FLAT=false}t=K.trace(s,q);if(TR.size>=150)TR.delete(TR.keys().next().value)}else TR.delete(k);
+ if(t===undefined){const E=ext(q,ST[id]),s=document.createElement('canvas');s.width=s.height=E*2;FLAT=PEN=true;try{drawStamp(s.getContext('2d',{willReadFrequently:true}),id,E,E,q,f,look)}finally{FLAT=PEN=false}t=K.trace(s,q);if(TR.size>=150)TR.delete(TR.keys().next().value)}else TR.delete(k);
  TR.set(k,t);K.draw(cv,c,t,r)}
 function render(id,f,r,style,col,look){
  const E=ext(r,ST[id]),cv=document.createElement('canvas');cv.width=cv.height=E*2;const c=cv.getContext('2d',{willReadFrequently:true});
  if(style==='outline'&&window.SD_COLORING){pencil(cv,c,id,f,r,look);return cv}
- let body=null;FLAT=style!=='cartoon'&&style!=='sticker';
+ let body=null;FLAT=style!=='cartoon'&&style!=='sticker';PIX=style==='pixel'?block(r):0;
  try{drawStamp(c,id,E,E,r,f,look);
   if(style==='pixel'&&f!=='none'){body=document.createElement('canvas');body.width=body.height=E*2;drawStamp(body.getContext('2d'),id,E,E,r,'none')}}
- finally{FLAT=false}
+ finally{FLAT=false;PIX=0}
  if(FX[style])FX[style](cv,c,r,col,body);return cv;
 }
 const CACHE=new Map();
 // monsters, face parts and heads have no realistic version: they fall back to the cartoon
 const canReal=id=>!!RL&&RL.has(id);
 function plain(c,id,x,y,r,f,style,look,part){REAL=style==='real'&&canReal(id);try{return drawStamp(c,id,x,y,r,f,look,part)}finally{REAL=false}}
-const isPlain=s=>!s||s==='cartoon'||s==='real',cap=(r,style)=>Math.min(r,isPlain(style)?2000:700),lk=l=>l?(l.s||1)+','+(l.v||0)+','+(l.t===undefined?'':l.t)+','+(l.r||0):'';
+const isPlain=s=>!s||s==='cartoon'||s==='real',cap=(r,style)=>Math.min(r,isPlain(style)?2000:700),lk=l=>l?(l.s||1)+','+(l.v||0)+','+(l.t===undefined?'':l.t)+','+(l.r||0)+','+(l.n||0):'';
 /* Draws a stamp in an art style and returns the half-size of the area it may cover. */
 function drawStyled(c,id,x,y,r,f,style,col,look){
  const s=ST[id];if(s&&s.k)r*=s.k; // giant stars land giant
@@ -724,7 +752,7 @@ function stampExt(id,r,style){const s=ST[id];if(s&&s.k)r*=s.k;return ext(cap(r,s
 const TD=Math.min(2,Math.max(1,Math.round(window.devicePixelRatio||1)));
 function drawThumb(cv,id,f,px,style,col,look){
  const D=look&&look.d||TD,s=ST[id],up=look&&look.up;cv.width=cv.height=Math.round(px*D);const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.width);
- if(!s)return;const W=cv.width,k=style==='real'&&RL?RL.fit(id):0,r=W*(k||(up&&s.lean?.22:s.th)),x=W/2+(k?0:W*s.ox),y=W/2+(k?0:W*s.oy);
+ if(!s)return;const W=cv.width,k=style==='real'&&RL?RL.fit(pic(id,look&&look.n)):0,r=W*(k||(up&&s.lean?.22:s.th)),x=W/2+(k?0:W*s.ox),y=W/2+(k?0:W*s.oy);
  if(s.disk){c.beginPath();c.arc(W/2,W/2,W*.44,0,7);c.fillStyle=s.disk;c.fill()}
  if(s.lean&&!up){c.translate(x,y);c.rotate(s.lean);c.translate(-x,-y)} // long thin rockets lean over, corner to corner
  if(isPlain(style))plain(c,id,x,y,r,f,style,look);
@@ -732,10 +760,12 @@ function drawThumb(cv,id,f,px,style,col,look){
 }
 // the realistic style needs its map loaded first: real size in, true when it can be drawn now
 const realSize=(id,r)=>{const s=ST[id];return cap(r*(s&&s.k||1),'real')};
-const ready=(id,r,style)=>style!=='real'||!canReal(id)||RL.ready(id,r?realSize(id,r):0),load=id=>canReal(id)?RL.load(id):Promise.resolve();
+const variants=id=>ST[id]&&ST[id].more?ST[id].more.length+1:1,pic=(id,n)=>n&&ST[id].more&&ST[id].more[n-1]||id;
+const ready=(id,r,style,n)=>style!=='real'||!canReal(id)||RL.ready(pic(id,n),r?realSize(id,r):0),load=(id,n)=>canReal(id)?RL.load(pic(id,n)):Promise.resolve();
 /* Animals and monsters look unfinished without a face, so these start with one that suits them (dflt).
    Realistic animals are photos and have a face already: they start without. */
 for(const k in ST)if(ST[k].cat==='animals')ST[k].dflt='happy';
+for(const k of['chick','owl','penguin'])ST[k].beak=true; // see face()
 for(const[k,f]of Object.entries({blobm:'fangs',furry:'zigzag',horned:'fangs',ghost:'wow',slime:'threeeye',spiky:'grumpy',robot:'happy',alien:'threeeye',oneeye:'cyclops'}))ST[k].dflt=f;
 // the Planets group mixes three kinds of worlds: ours, the dwarf planets (and what nearly is one), and planets of other stars
 for(const k of['vesta','ceres','pallas','hygiea','orcus','pluto','salacia','haumea','quaoar','makemake','gonggong','eris','sedna'])ST[k].kind='dwarf';
@@ -750,6 +780,6 @@ def('i_night','Space','icon',(c,x,y,r)=>{const g=c.createRadialGradient(x,y,r*.2
 def('i_animal','Animals','icon',(c,x,y,r)=>{c.save();c.translate(x,y);c.scale(r,r);const p=new Path2D('M-.36 1C-.62 .62 -.52 .1 -.36 -.14C-.62 -.3 -.7 -.62 -.62 -.86L-.66 -1.3L-.32 -1.06Q-.16 -1.1 0 -1.06L.34 -1.3L.3 -.86C.38 -.62 .3 -.3 .06 -.14C.42 .06 .6 .5 .52 .82C.8 .84 .86 .56 .74 .28C.62 .02 .74 -.3 1 -.28C1.12 -.26 1.1 -.1 1 -.08C.88 -.02 .9 .1 .98 .3C1.14 .74 .94 1.02 .5 1Z');
  c.fillStyle='#f4a340';c.fill(p);c.lineWidth=.09;c.strokeStyle=OUT;c.stroke(p);c.restore();return{}},{th:.37,ox:-.04,oy:.05});
 // what space.js, shapes.js and photos.js need to add their stamps
-const kit={ST,def,OUT,LW,rng,starPath,heart,fillStroke,flat:()=>FLAT,real:()=>REAL,last(id,cat){const s=ST[id];delete ST[id];s.cat=cat;ST[id]=s}};
-window.SD_STAMPS={kit,GROUPS,CATS,FACES,STYLES,ST,drawStamp,drawStyled,drawThumb,sprite,stampExt,starPath,face,live,BLINKS,canReal,firstFace,ready,load};
+const kit={ST,def,OUT,LW,rng,starPath,heart,fillStroke,flat:()=>FLAT,real:()=>REAL,variant:()=>VAR,last(id,cat){const s=ST[id];delete ST[id];s.cat=cat;ST[id]=s}};
+window.SD_STAMPS={kit,GROUPS,CATS,FACES,STYLES,ST,drawStamp,drawStyled,drawThumb,sprite,stampExt,starPath,face,live,BLINKS,canReal,firstFace,ready,load,variants};
 })();

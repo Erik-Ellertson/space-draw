@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Space Doodles lab</title>
+<title>Scribble Space lab</title>
 <link rel="icon" href="../icon-192.png">
 <!-- Test page for stamps and sounds. Not part of the app: the Android build and the offline cache leave it out. -->
 <style>
@@ -86,7 +86,7 @@ addEventListener('error',e=>{LABERR.push(e);if(window.labShowErr)labShowErr(e)})
 </head>
 <body>
 <header>
- <h1>Space Doodles lab</h1>
+ <h1>Scribble Space lab</h1>
  <div class="seg" id="tabs"><button data-tab="stamps">Stamps</button><button data-tab="sounds">Sounds</button></div>
  <span id="watch"></span>
 </header>
@@ -216,11 +216,11 @@ function step(d){const ids=$('stamp').querySelectorAll('option'),list=[...ids].m
 
 /* Draws one stamp into an offscreen canvas covering its whole area, then checks the pixels:
    does the drawing reach the edge of that area? (Then previews and art styles cut it off, and undo can leave bits behind.) */
-function render(id,face,style,r){
+function render(id,face,style,r,n){
  const R=Math.round(r*DPR),E=SD.stampExt(id,R,style),W=E*2;
  const cv=document.createElement('canvas');cv.width=cv.height=W;const c=cv.getContext('2d',{willReadFrequently:true});
- if(style==='real'&&!SD.ready(id,R,style)&&!labWait[id]){labWait[id]=1;SD.load(id).then(()=>{clearTimeout(labWait.t);labWait.t=setTimeout(draw,60)})}
- let err=null;try{SD.drawStyled(c,id,E,E,R,face,style,st.color)}catch(e){err=e;console.error(id,e)}
+ const lw=id+(n||'');if(style==='real'&&!SD.ready(id,R,style,n)&&!labWait[lw]){labWait[lw]=1;SD.load(id,n).then(()=>{clearTimeout(labWait.t);labWait.t=setTimeout(draw,60)})}
+ let err=null;try{SD.drawStyled(c,id,E,E,R,face,style,st.color,{n:n||0})}catch(e){err=e;console.error(id,e)}
  const d=c.getImageData(0,0,W,W).data;let x0=W,y0=W,x1=-1,y1=-1;
  for(let y=0;y<W;y++){const o=y*W*4;for(let x=0;x<W;x++)if(d[o+x*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
  const empty=x1<0,edge=!empty&&(x0<=0||y0<=0||x1>=W-1||y1>=W-1);
@@ -230,7 +230,7 @@ function render(id,face,style,r){
 }
 // a card: the stamp on the chosen paper, cropped close (same scale for every card) or showing its whole area
 function card(id,face,style,r,opt){
- opt=opt||{};const q=render(id,face,style,r),s=ST[id];
+ opt=opt||{};const q=render(id,face,style,r,opt.n),s=ST[id];
  const h=(st.full&&!opt.crop)||q.edge||q.empty?q.E:Math.min(q.E,Math.ceil(Math.max(q.R*1.15,q.reach+4*DPR)));
  const out=document.createElement('canvas');out.width=out.height=h*2;out.className='pic bg-'+st.bg;
  out.style.width=out.style.height=(h*2/DPR)+'px';
@@ -292,6 +292,8 @@ function drawOne(out){
  const sec=(title,tip)=>{const h=document.createElement('h2');h.textContent=title;const g=document.createElement('div');g.className='grid';out.append(h);if(tip){const p=document.createElement('p');p.className='tip';p.textContent=tip;out.append(p)}out.append(g);return g};
  const tasks=[];
  const gs=sec('Sizes a child can pick','The app goes from tiny to giant. Check that outlines and details still read at the small end.');
+ // the other pictures (breeds) of a realistic animal, with the chosen face
+ if(SD.variants(id)>1&&st.style==='real'){const gn=document.createElement('div');gn.className=gs.className;gs.before(gn);for(let n=0;n<SD.variants(id);n++)tasks.push(()=>gn.appendChild(card(id,fa(id),'real',48,{n,name:'picture '+(n+1),id:false})))}
  for(const r of[5,10,20,40,80])tasks.push(()=>gs.appendChild(card(id,fa(id),st.style,r,{name:'size '+r,id:false,crop:true})));
  const gy=sec('Art styles');
  for(const[k,l]of SD.STYLES)tasks.push(()=>gy.appendChild(card(id,fa(id,k),k,34,{name:l,id:false,pick:'style:'+k,sel:k===st.style})));
