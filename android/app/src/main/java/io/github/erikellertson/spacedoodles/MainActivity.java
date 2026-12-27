@@ -35,13 +35,14 @@ import java.util.Collections;
 
 /**
  * Hosts the Scribble Space web app from the APK's own assets. Nothing is loaded from the network
- * (the app has no INTERNET permission). Assets are served on the special
+ * (the app has no INTERNET permission, unless it was built with a printer of its own: see PagePrinter). Assets are served on the special
  * https://appassets.androidplatform.net origin so IndexedDB storage works normally.
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/index.html";
     private WebView web;
+    private PagePrinter printer;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -51,6 +52,7 @@ public class MainActivity extends Activity {
             WebView.setWebContentsDebuggingEnabled(true);
         }
 
+        printer = new PagePrinter(this);
         web = new WebView(this);
         web.setBackgroundColor(0xFF0B1433);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -162,6 +164,7 @@ public class MainActivity extends Activity {
             if (p.endsWith(".png")) return "image/png";
             if (p.endsWith(".webp")) return "image/webp";
             if (p.endsWith(".ogg")) return "audio/ogg";
+            if (p.endsWith(".mp3")) return "audio/mpeg";
             if (p.endsWith(".woff2")) return "font/woff2";
             if (p.endsWith(".webmanifest")) return "application/manifest+json";
             return "application/octet-stream";
@@ -217,6 +220,21 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> startActivity(chooser));
             } catch (Exception ignored) {
             }
+        }
+
+        /** True if this copy sends pages straight to a printer at home, without a print window. */
+        @JavascriptInterface
+        public boolean printsDirect() {
+            return printer.direct();
+        }
+
+        /** Prints a coloring page. The page asks "are you sure?" first. */
+        @JavascriptInterface
+        public void printPage(String base64, String name) {
+            byte[] png = Base64.decode(base64, Base64.DEFAULT);
+            String n = name == null || name.isEmpty() ? "coloring page" : name;
+            new Thread(() -> printer.print(png, n, ok ->
+                    runOnUiThread(() -> web.evaluateJavascript("window.sdPrinted&&sdPrinted(" + ok + ")", null)))).start();
         }
 
         private String safeName(String n) {
