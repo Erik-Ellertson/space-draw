@@ -1584,6 +1584,7 @@ async function delItem(it,btn){
 }
 /* ---------- coloring page: the drawing as clean lines (coloring.js) ---------- */
 let PG=null,pgOn=false; // PG: {rev, cv, blob} of the last one made
+const pgFresh=()=>!!PG&&PG.rev===rev&&PG.cv.width===base.width&&PG.cv.height===base.height; // turning the device changes the paper too
 const SVB=['sv','svnew','dlb','shb','pghere'];
 // the undo history knows which stamp every pixel belongs to: that is how each one gets its own outline. Newest steps first, and it stops after a few seconds
 async function whoDrew(px,w,h){
@@ -1593,7 +1594,7 @@ async function whoDrew(px,w,h){
   O.add(i+1,e.x,e.y,e.w,e.h,d.data)}}catch(e){}
  return O.done()}
 async function pgMake(){
- if(PG&&PG.rev===rev)return PG;const w=base.width,h=base.height,at=rev;
+ if(pgFresh())return PG;const w=base.width,h=base.height,at=rev;
  const px=bctx.getImageData(0,0,w,h).data,im=await SD_COLORING.make(px,w,h,{bg:bgPx,n:bgN,stars:bgT.stars||[],s:DPR,own:await whoDrew(px,w,h),size:hist.slice(0,pos).map(e=>Math.max(e.w,e.h))});
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').putImageData(im,0,0);
  return PG={rev:at,cv,blob:await new Promise(r=>cv.toBlob(r,'image/png'))}}
