@@ -924,23 +924,28 @@ function placeStamp(x,y,rot){const q=stampNow(),X=Math.round(x),Y=Math.round(y);
  of the history remembers the list before and after it. Lines around the stamps show what can be picked up: #sel all of them, #sel2 the one under the pointer and the picked one. */
 const TAU=Math.PI*2,norm=a=>a-TAU*Math.round(a/TAU),magnet=a=>{const q=Math.round(a/(TAU/4))*TAU/4;return norm(Math.abs(a-q)<.07?q:a)}; // straight up, down and sideways hold on a little
 let SEL=null,HOV=null,MV=null,ED=null,KEEP=null,obDirty=false,edT=0; // picked · under the pointer · press going on · being changed in the panel · the Stamps tool's own choices meanwhile
-const obMax=()=>[[12,10e6],[24,28e6],[40,60e6]][LV()]; // how many stamps stay movable, and the memory they may take
+const obMax=()=>[28e6,48e6,80e6][LV()]; // the memory that movable stamps may take, packed: a few hundred of them even on Low. The oldest turn into paint first
+const weigh=l=>l.reduce((a,q)=>a+SD_MOVE.bytes(q),0);
 function objCommit(en,o,nob,bi,ai){let L=OBJ;
  if(o.gb!==undefined)L=[];
  else if(o.kill)L=L.filter(q=>q.bx>en.x+en.w||q.by>en.y+en.h||q.bx+q.w<en.x||q.by+q.h<en.y||SD_MOVE.state(q,bctx)[0]>.5); // swallowed or bitten: what is left is no stamp any more
  else if(nob){if(nob.list)L=nob.list;let b=bi;
   if(nob.under){const c=cvOf(bi);c.getContext('2d').drawImage(nob.under,nob.old.bx-en.x,nob.old.by-en.y);b=pxOf(c)}
-  const n=SD_MOVE.record(nob.rec,en.x,en.y,b,ai),[most,room]=obMax();nob.done=n;if(n)ALV.set(n,{rev,ok:true});
-  if(n&&SD_MOVE.bytes(n)<room/2){L=[...L,n];let t=L.reduce((a,q)=>a+SD_MOVE.bytes(q),0);while(L.length>most||t>room){t-=SD_MOVE.bytes(L[0]);L=L.slice(1)}}}
- en.ob=[OBJ,L];if(L!==OBJ)obDirty=true;OBJ=L;
+  const n=SD_MOVE.record(nob.rec,en.x,en.y,b,ai),room=obMax();nob.done=n;if(n)ALV.set(n,{rev,ok:true});
+  if(n){L=[...L,n];if(weigh(L)>room){L=L.filter(alive);let t=weigh(L),i=0;while(t>room&&i<L.length-1)t-=SD_MOVE.bytes(L[i++]);L=L.slice(i)}}}
+ {const s=new Set(L);en.ob=[OBJ,L];en.lost=L===OBJ?0:weigh(OBJ.filter(q=>!s.has(q)))} // lost: what only undo still needs
+ if(L!==OBJ){obDirty=true;warm(300)}OBJ=L;
  // older steps let go of their stamps when it gets too much
- const seen=new Set(),room=obMax()[1]*2;let t=0;for(let i=hist.length-1;i>=0;i--){const h=hist[i];if(!h.ob)break;for(const l of h.ob)for(const q of l)if(!seen.has(q)){seen.add(q);t+=SD_MOVE.bytes(q)}if(t>room){h.ob=null;break}}}
+ const room=obMax()*.4;let t=en.lost;for(let i=hist.length-1;i>=0;i--){const h=hist[i];if(!h.ob)break;t+=h.lost;if(t>room){h.ob=null;break}}}
 // still on the paper? Mostly erased or painted over beyond recognition does not count
 const ALV=new WeakMap(),CHG=[]; // what is known about each stamp · where the paper changed lately: only stamps right there are looked at again
 function touched(x,y,w,h){CHG.push({rev,bx:x,by:y,w,h});if(CHG.length>80)CHG.shift()}
 function alive(o){let a=ALV.get(o);if(a&&a.rev!==rev){const n=rev-a.rev,l=CHG.slice(-n);if(l.length===n&&l[0].rev===a.rev+1&&!l.some(c=>SD_MOVE.meets(c,o)))a.rev=rev;else a=null}
  if(!a){const[same,gone]=SD_MOVE.state(o,bctx);ALV.set(o,a={rev,ok:same>.03&&gone<.7})}return a.ok}
 const movable=()=>OBJ.filter(alive);
+// the lines around the stamps are worked out a few at a time while nothing else goes on, so Move and Turn are there at once
+let wmT=0;function warm(ms){clearTimeout(wmT);wmT=setTimeout(()=>{if(act!==null||busy||MV||ED)return warm(300);const t=performance.now();
+ for(let i=OBJ.length-1;i>=0;i--){const o=OBJ[i],a=ALV.get(o);if(a&&(!a.ok||SHP.has(o)))continue;if(alive(o))outl(o);if(performance.now()-t>6)return warm(40)}},ms)}
 /* The line around a stamp: {d, path, R: how far it reaches, rot: how the stamp lay when it was made} in screen pixels from the stamp's middle.
    For a stamp on the paper it comes from its record. One that is being moved or changed keeps its line, bigger or smaller;
    only a look with another silhouette (another picture, realistic, sticker) is drawn once to find out */
@@ -948,7 +953,7 @@ const SHP=new WeakMap(),OL=new Map();
 function lined(L,rot){let R=8;for(const P of L)for(let i=0;i<P.length;i+=2)R=Math.max(R,Math.hypot(P[i],P[i+1]));
  const d=L.map(P=>{let t='';for(let i=0;i<P.length;i+=2)t+=(t?'L':'M')+P[i].toFixed(1)+' '+P[i+1].toFixed(1);return t+'z'}).join('');return{L,d,R,rot,path:new Path2D(d)}}
 function outl(o){
- if(o.u){let v=SHP.get(o);if(!v||v.D!==DPR){v=lined(SD_MOVE.shape(o,6*DPR).map(P=>P.map(c=>c/DPR)),o.rot);v.D=DPR;SHP.set(o,v)}return v}
+ if(o.z){let v=SHP.get(o);if(!v||v.D!==DPR){v=lined(SD_MOVE.shape(o,6*DPR).map(P=>P.map(c=>c/DPR)),o.rot);v.D=DPR;SHP.set(o,v)}return v}
  const q=o.q,b=o.o.q;if(q===b)return outl(o.o);
  const own=s=>s==='real'||s==='sticker'?s:'',far=own(q.style)!==own(b.style)||(q.n||0)!==(b.n||0),k=far?[q.id,q.style,q.face,Math.round(q.r),q.n||0].join('|'):'';let v=far?OL.get(k):null;if(v)return v;
  if(!far){const z=q.r/b.r,v=outl(o.o);return Math.abs(z-1)<.004?v:lined(v.L.map(P=>P.map(c=>c*z)),v.rot)}
@@ -986,9 +991,9 @@ const loadObjs=l=>Promise.all((l||OBJ).filter(o=>!rdy(o)).map(o=>SD.load(o.q.id,
 function hover(p){const o=p&&act===null&&!ED?pickAt(p):null;over.style.cursor=mvr()?S.tool==='move'?GLOVE:o?'grab':'':'';if(o!==HOV){HOV=o;marks()}}
 // lift stamp o off the paper; it floats (gh) until it is put down
 // stamp o alone, painted exactly the way paintStamp did it: other ways round the edges a tiny bit differently, and that leaves a rim behind
-const SOLO=new WeakMap();
+const SOLO=SD_MOVE.store(16e6);
 function solo(o){let a=SOLO.get(o);if(a)return a;a=document.createElement('canvas');a.width=o.w;a.height=o.h;const c=a.getContext('2d'),q=o.q,sp=!o.deco&&!o.rot&&stampSprite(q);c.translate(-o.bx,-o.by);
- if(sp)c.drawImage(sp.cv,o.x-sp.E,o.y-sp.E);else{drawStyled(c,q.id,o.x,o.y,q.r,q.face,q.style,q.col,look(q,o.rot));if(o.deco)SD_MOVE.dress(c,o.deco,o.x,o.y,o.rot,q.r)}SOLO.set(o,a);return a}
+ if(sp)c.drawImage(sp.cv,o.x-sp.E,o.y-sp.E);else{drawStyled(c,q.id,o.x,o.y,q.r,q.face,q.style,q.col,look(q,o.rot));if(o.deco)SD_MOVE.dress(c,o.deco,o.x,o.y,o.rot,q.r)}return SOLO.put(o,a,o.w*o.h*4)}
 function liftOff(o){const n=bgN,B=new Uint32Array(bgPx.buffer,bgPx.byteOffset,n*n),L=SD_MOVE.lift(o,bctx,OBJ,solo,(x,y)=>B[(y%n)*n+x%n]);animStop();ctx.drawImage(L.under,o.bx,o.by);gk=null;return L}
 function floatAt(m){gh.style.opacity=1;const q=m.q,d=m.deco;if(!d){stampGhost(q,m.x,m.y,m.rot);return}
  const k='d'+[q.id,q.face,q.style,q.col,q.r,q.fs,q.seed,q.n||0].join('|');if(gk!==k){const E=SD.stampExt(q.id,q.r,q.style)+1,c=gplace(m.x,m.y,E,E>420?.5:1);drawStyled(c,q.id,gE,gE,q.r,q.face,q.style,q.col,look(q));SD_MOVE.dress(c,d,gE,gE,0,q.r);gk=k}
@@ -1027,9 +1032,14 @@ function flushEdit(){clearTimeout(edT);const e=ED;if(!e)return;ED=null;
  oclear();marks();if(FR.length)animSoon()}
 // the glove as a mouse pointer: a little see-through, so the line around the stamp peeks through
 const GLOVE=`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".78">${TOOLS.find(t=>t[0]==='move')[2]}</svg>`)}") 20 5,grab`;
-// they stay movable after a restart (the newest ones, if there are many)
-function objsSave(){if(!obDirty)return;obDirty=false;let t=0;const l=[];for(let i=OBJ.length-1;i>=0;i--){t+=SD_MOVE.bytes(OBJ[i]);if(t>16e6)break;l.unshift(OBJ[i])}idb('meta','readwrite',s=>s.put(l,'objs')).catch(()=>{})}
-async function objsLoad(){try{const l=await idb('meta','readonly',s=>s.get('objs'));if(l&&!OBJ.length&&l.every(o=>ST[o.q.id])){OBJ=l;marks();setTimeout(loadObjs,500)}}catch(e){}}
+// they stay movable after a restart. Each has a row of its own ('o:...'), written once, as a record never changes; 'objs' is their order
+const OID=new WeakMap();let oSaved=new Set(),oN=0;
+function objsSave(){if(!obDirty)return;obDirty=false;const was=oSaved,ids=OBJ.map(o=>{let k=OID.get(o);if(!k)OID.set(o,k='o:'+Date.now().toString(36)+'-'+(++oN));return k}),now=new Set(ids),l=OBJ;oSaved=now;
+ idb('meta','readwrite',s=>{ids.forEach((k,i)=>{if(!was.has(k))s.put({k,o:l[i]},k)});for(const k of was)if(!now.has(k))s.delete(k);s.put(ids,'objs')}).catch(()=>{oSaved=was;obDirty=true})}
+async function objsLoad(){try{const l=await idb('meta','readonly',s=>s.get('objs'));if(!l)return;const M=new Map((await idb('meta','readonly',s=>s.getAll(IDBKeyRange.bound('o:','o;')))).map(r=>[r.k,r.o]));for(const k of M.keys())oSaved.add(k);
+ if(OBJ.length)return;const old=l.some(k=>typeof k!=='string'),L=[];for(const k of l){const o=typeof k==='string'?M.get(k):SD_MOVE.adopt(k);if(!o||!ST[o.q.id])continue;if(typeof k==='string')OID.set(o,k);L.push(o)}
+ OBJ=L;if(old){obDirty=true;dirty=true;soon()}marks();setTimeout(loadObjs,500);
+ warm(900)}catch(e){}}
 
 /* ---------- blinking and fidgeting ----------
  Stamps are paint once they land, so a living face needs a little memory: FR keeps, for the latest stamps, the picture under the face.

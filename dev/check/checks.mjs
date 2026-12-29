@@ -119,6 +119,24 @@ export const CHECKS=[
  await p.wait(4500);if(await p.sum()===s0)bad.push('a drag before the photo was there is lost');
  return bad.length?bad:'clean, paint moves along, survives a restart'})},
 
+{name:'many',what:'On Low, a full-size Sun and 60 stamps on top all stay movable, also after a restart and an update from 1.13, until the memory for them is full',files:/^(index\.html|movers|stamps|real)/,run:k=>using(k,{size:[1100,800,1.5],go:false},async p=>{const bad=[],N=60,rings=()=>p.ev("document.querySelectorAll('#sel g').length");
+ await p.call('Page.addScriptToEvaluateOnNewDocument',{source:"try{localStorage.setItem('spacedoodles.auto2','0')}catch(e){}"});await p.load(k.url+'?check');
+ const size=v=>p.ev(`(()=>{const e=document.getElementById('sz');e.value=${v};e.dispatchEvent(new Event('input'))})()`);await p.ev("(()=>{const r=SD_MOVE.record;window.RAW=0;window.PACK=0;SD_MOVE.record=(...a)=>{const o=r(...a);if(o){RAW+=o.w*o.h*8;PACK+=SD_MOVE.bytes(o)}return o}})()");
+ await p.stamp('sun','stars','real');const[l,t,w,h]=await p.box();await size(1000);await p.tap([w*.4,h*.5]);await p.tool('turn');if(await rings()!==1)bad.push('a full-size Sun cannot be turned');
+ await p.stamp('jupiter','planets','real');await size(480);await p.wait(300);const at=i=>[w*(.07+.095*(i%10)),h*(.1+.16*(i/10|0))];
+ // straight taps, without the waiting that p.tap does
+ for(let i=0;i<N;i++){const[x,y]=at(i);for(const type of['mousePressed','mouseReleased'])await p.call('Input.dispatchMouseEvent',{type,x:l+x,y:t+y,button:'left',buttons:type==='mousePressed'?1:0,clickCount:1})}await p.wait(400);
+ await p.tool('turn');await p.wait(200);let n=await rings();if(n!==N+1)bad.push(`${N+1} stamps, but ${n} can be turned`);const[raw,pack]=JSON.parse(await p.ev('JSON.stringify([RAW,PACK])'));if(pack>raw/3)bad.push(`packed stamps take ${pack} bytes of ${raw}`);
+ // the Sun, with a pile on it, there and back: exactly the same picture
+ await p.tool('move');await p.wait(300);const s0=await p.sum();await p.drag([w*.4,h*.5+h*.08],[w*.5,h*.5+h*.08]);if(await p.sum()===s0)bad.push('the Sun under the pile cannot be moved');await p.click('#undo');await p.wait(200);if(await p.sum()!==s0)bad.push('undo after moving the Sun is not exact');
+ const again=async what=>{await p.ev("dispatchEvent(new Event('pagehide'))");await p.wait(900);await p.reload();await p.tool('turn');await p.wait(200);const n=await rings();if(n!==N+1)bad.push(`${what}: ${n} of ${N+1} can still be turned`)};await again('after a restart');
+ // the way 1.13 saved them: plain pixels, all in one row
+ const left=await p.ev(`(async()=>{const d=await new Promise(r=>{const q=indexedDB.open('spacedoodles');q.onsuccess=()=>r(q.result)}),s=d.transaction('meta','readwrite').objectStore('meta'),g=q=>new Promise(r=>q.onsuccess=()=>r(q.result)),R=IDBKeyRange.bound('o:','o;'),M=new Map((await g(s.getAll(R))).map(r=>[r.k,r.o])),im=(o,a)=>new ImageData(new Uint8ClampedArray(a.slice().buffer),o.w,o.h),l=(await g(s.get('objs'))).map(k=>{const{z,...o}=M.get(k),f=SD_MOVE.full(M.get(k));return{...o,u:im(o,f.u),p:im(o,f.p)}});s.delete(R);await g(s.put(l,'objs'));d.close();return l.length})()`);if(left!==N+1)bad.push(`${left} stamps were saved`);
+ await p.reload();await p.tool('turn');await p.wait(200);n=await rings();if(n!==N+1)bad.push(`after an update from 1.13: ${n} of ${N+1} can still be turned`);
+ // memory full: the oldest go, the newest stay
+ await p.ev('SD_MOVE.bytes=()=>28e6/10.5');await p.stamp('mars','planets','real');await p.tap([w*.5,h*.95]);await p.tool('turn');await p.wait(200);n=await rings();if(n!==10)bad.push(`room for 10 stamps, but ${n} are kept`);bad.push(...p.errors);
+ return bad.length?bad:`${N+1} stamps, ${(raw/1e6).toFixed(1)} MB packed to ${(pack/1e6).toFixed(1)} MB`})},
+
 {name:'breeds',what:'Realistic animals: each stamp lands the next picture, and moving one keeps its picture',files:/^(index\.html|photos|stamps|movers)/,run:k=>using(k,{size:[1100,800,1]},async p=>{const bad=[],near=(a,b)=>a.filter((v,i)=>Math.abs(v-b[i])>30).length<a.length*.04;await p.stamp('cat','animals','real');const L=[];for(let i=0;i<3;i++){await p.wait(500);await p.tap([300,300]);L.push(await p.colors(240,230,120,140));if(i<2){await p.click('#undo');await p.wait(150)}}
  if(near(L[0],L[1])||near(L[1],L[2]))bad.push('the same picture landed twice in a row');await p.tool('move');await p.wait(900);await p.drag([300,300],[600,450]);if(!near(await p.colors(540,380,120,140),L[2]))bad.push('a moved animal turned into another one');
  // tapping Realistic again on a picked animal: the next breed, as one step
