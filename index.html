@@ -51,6 +51,7 @@ h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;fo
 #over{position:absolute;inset:0;touch-action:none}
 #gh{pointer-events:none;visibility:hidden;will-change:transform}
 #an{pointer-events:none;visibility:hidden}
+#alv{position:absolute;inset:0;overflow:hidden;pointer-events:none}#alv canvas{opacity:0}#alv canvas.on{opacity:1;transition:opacity .9s}
 #stage canvas.eat{pointer-events:none}
 /* the lines around stamps that can be moved or turned. #sel: all of them, thin light blue dashes that slowly fade in and out
    together, so they can be found on a full picture too. The whole layer fades at once: that costs no redrawing.
@@ -86,7 +87,7 @@ h1{display:flex;align-items:center;gap:6px;margin:0 auto 0 2px;font-size:22px;fo
 #fly .mist{width:40px;height:40px;border-radius:50%;opacity:0}
 #stage::after{content:'';position:absolute;inset:1px;border-radius:20px;box-shadow:inset 0 0 0 3px #2a3a85,0 0 0 30px var(--bg);pointer-events:none}
 </style>
-<main id="stage"><canvas id="paper" width="1" height="1"></canvas><canvas id="an" width="16" height="16"></canvas><canvas id="gh" width="16" height="16"></canvas><svg id="sel" aria-hidden="true"></svg><svg id="sel2" aria-hidden="true"></svg><svg id="sel3" aria-hidden="true"></svg><div id="over" role="img" aria-label="Drawing paper"></div></main>
+<main id="stage"><canvas id="paper" width="1" height="1"></canvas><div id="alv" aria-hidden="true"></div><canvas id="an" width="16" height="16"></canvas><canvas id="gh" width="16" height="16"></canvas><svg id="sel" aria-hidden="true"></svg><svg id="sel2" aria-hidden="true"></svg><svg id="sel3" aria-hidden="true"></svg><div id="over" role="img" aria-label="Drawing paper"></div></main>
 
 <style>
 .dock{display:grid;gap:7px;padding:8px 8px 10px}
@@ -615,6 +616,7 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 <script src="spray.js"></script>
 <script src="fly.js"></script>
 <script src="coloring.js"></script>
+<script src="alive.js"></script>
 <script src="tint.js"></script>
 <script src="movers.js"></script>
 <script src="select.js"></script>
@@ -658,7 +660,7 @@ const lset=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return fal
 const S={tool:'brush',color:'#3557d6',bg:lget('spacedoodles.bg')||'stars',size:14,ssize:50,hsize:60,csize:46,psize:26,hmode:lget('spacedoodles.hole')==='eat'?'eat':'swirl',fscale:1,seed:1+(Math.random()*2e9|0),fmode:lget('spacedoodles.fill')==='tint'?'tint':'fill',mmode:lget('spacedoodles.move')==='lasso'?'lasso':'hand',er:isEr(lget('spacedoodles.eraser'))?lget('spacedoodles.eraser'):'eraser',cat:'planets',sub:'planets',open:true,stamp:'earth',face:'none',faces:{},style:'cartoon',rot:0,fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
 /* ---------- settings (tap the title) ----------
  null = automatic. Kept in one little JSON note on the device. */
-const O=Object.assign({vol:80,real:true,voice:true,robot:null,ha:true,hee:false,ho:true,gasp:false,pitch:35,crunch:true,photo:true,spo:'sun',spy:'cartoon',spf:'none',sps:'can',spv:500,gfx:'auto',blink:null,fly:null},(()=>{try{return JSON.parse(lget('spacedoodles.opts')||'{}')}catch(e){return{}}})());
+const O=Object.assign({vol:80,real:true,voice:true,robot:null,ha:true,hee:false,ho:true,gasp:false,pitch:35,crunch:true,photo:true,spo:'sun',spy:'cartoon',spf:'none',sps:'can',spv:500,gfx:'auto',blink:null,fly:null,spin:null,flare:null},(()=>{try{return JSON.parse(lget('spacedoodles.opts')||'{}')}catch(e){return{}}})());
 /* how much this device can take: 0 low, 1 medium, 2 high. Measured once with a bit of real planet drawing (a new PC needs about 2 ms, an old tablet 10 or more) */
 const autoLevel=(()=>{let v=lget('spacedoodles.auto2');if(v===null||!/^[012]$/.test(v)){const ms=RL.bench(),mem=navigator.deviceMemory||4,cores=navigator.hardwareConcurrency||4;v=ms>GFX_SLOW||mem<=2||cores<=2?0:ms>GFX_MID||mem<4||cores<=4?1:2;lset('spacedoodles.auto2',v)}return+v})();
 const LV=()=>O.gfx==='auto'?autoLevel:+O.gfx,calm=matchMedia('(prefers-reduced-motion:reduce)').matches,blinkOn=()=>O.blink===null?!calm:O.blink,flyOn=()=>O.fly===null?!calm:O.fly;
@@ -756,7 +758,7 @@ let hist=[],pos=0,box=null,busy=false,seq=0,rawBytes=0,chain=Promise.resolve();
 const RAW_MAX=24e6,HOT=2,DISK_MAX=200e6;let diskBytes=0;
 function syncBase(){if(base.width!==paper.width||base.height!==paper.height){base.width=paper.width;base.height=paper.height}bctx.drawImage(paper,0,0)}
 function begin(){box=null}
-function grow(x,y,r){const a=x-r,b=y-r,c=x+r,d=y+r;if(!box)box=[a,b,c,d];else{if(a<box[0])box[0]=a;if(b<box[1])box[1]=b;if(c>box[2])box[2]=c;if(d>box[3])box[3]=d}}
+function grow(x,y,r){if(AL.length)alHide(x-r,y-r,2*r,2*r);const a=x-r,b=y-r,c=x+r,d=y+r;if(!box)box=[a,b,c,d];else{if(a<box[0])box[0]=a;if(b<box[1])box[1]=b;if(c>box[2])box[2]=c;if(d>box[3])box[3]=d}}
 function growAll(){FLY.clear();box=[0,0,paper.width,paper.height]}
 /* o.full: a full-canvas ImageData that already holds the result (fill, black hole), so the paper isn't read back.
    o.src: another canvas that already looks the way the paper will. o.g: steps with the same number are undone and redone in one go.
@@ -927,10 +929,10 @@ function ghost(p){if(!p){oclear();return}
  if(gk!==k){const c=gplace(p.x,p.y,r+3*DPR);c.beginPath();c.arc(gE,gE,r,0,7);c.lineWidth=3*DPR;c.strokeStyle='rgba(255,255,255,.6)';c.stroke();c.lineWidth=1.5*DPR;c.strokeStyle='rgba(27,31,59,.75)';c.stroke();gk=k}
  gmove(p.x,p.y)}
 // stamp o, with what was painted on it, on a canvas of its own. A stretched one is painted the plain way first and that picture is stretched, along with its turn
-function draw1(c,o){const q=o.q,m=q.m;
- if(m){const E=SD.stampExt(q.id,q.r,q.style)+1,t=document.createElement('canvas');t.width=t.height=2*E;drawStyled(t.getContext('2d'),q.id,E,E,q.r,q.face,q.style,q.col,look(q,o.rot));
+function draw1(c,o,part){const q=o.q,m=q.m;
+ if(m){const E=SD.stampExt(q.id,q.r,q.style)+1,t=document.createElement('canvas');t.width=t.height=2*E;drawStyled(t.getContext('2d'),q.id,E,E,q.r,q.face,q.style,q.col,look(q,o.rot),part);
   c.save();c.translate(o.x,o.y);c.rotate(o.rot);c.transform(m[0],m[1],m[2],m[3],0,0);c.rotate(-o.rot);c.imageSmoothingQuality='high';c.drawImage(t,-E,-E);c.restore()}
- else drawStyled(c,q.id,o.x,o.y,q.r,q.face,q.style,q.col,look(q,o.rot));
+ else drawStyled(c,q.id,o.x,o.y,q.r,q.face,q.style,q.col,look(q,o.rot),part);
  if(o.deco)SD_MOVE.dress(c,o.deco,o.x,o.y,o.rot,q.r,m)}
 // paint stamp q at x,y, turned by rot. under: the paper without the stamp that is being moved. deco: what was painted on it
 function paintStamp(q,x,y,rot,under,deco){const X=Math.round(x),Y=Math.round(y);
@@ -963,7 +965,7 @@ function objCommit(en,o,nob,bi,ai){let L=OBJ;
  const room=obMax()*.4;let t=en.lost;for(let i=hist.length-1;i>=0;i--){const h=hist[i];if(!h.ob)break;t+=h.lost;if(t>room){h.ob=null;break}}}
 // still on the paper? Mostly erased or painted over beyond recognition does not count
 const ALV=new WeakMap(),CHG=[]; // what is known about each stamp · where the paper changed lately: only stamps right there are looked at again
-function touched(x,y,w,h){CHG.push({rev,bx:x,by:y,w,h});if(CHG.length>80)CHG.shift()}
+function touched(x,y,w,h){alHide(x,y,w,h);alSoon();CHG.push({rev,bx:x,by:y,w,h});if(CHG.length>80)CHG.shift()}
 function alive(o){let a=ALV.get(o);if(a&&a.rev!==rev){const n=rev-a.rev,l=CHG.slice(-n);if(l.length===n&&l[0].rev===a.rev+1&&!l.some(c=>SD_MOVE.meets(c,o)))a.rev=rev;else a=null}
  if(!a){const[same,gone]=SD_MOVE.state(o,bctx);ALV.set(o,a={rev,ok:same>.03&&gone<.7})}return a.ok}
 const movable=()=>OBJ.filter(alive);
@@ -1020,16 +1022,16 @@ function hover(p){const h=p&&act===null&&!ED&&FM?SD_SELECT.hit(FM.H,p.x/DPR,p.y/
 const SOLO=SD_MOVE.store(16e6);
 function solo(o){let a=SOLO.get(o);if(a)return a;a=document.createElement('canvas');a.width=o.w;a.height=o.h;const c=a.getContext('2d'),q=o.q,sp=!o.deco&&!o.rot&&!q.m&&stampSprite(q);c.translate(-o.bx,-o.by);
  if(sp)c.drawImage(sp.cv,o.x-sp.E,o.y-sp.E);else draw1(c,o);return SOLO.put(o,a,o.w*o.h*4)}
-function liftOff(o){const n=bgN,B=new Uint32Array(bgPx.buffer,bgPx.byteOffset,n*n),L=SD_MOVE.lift(o,bctx,OBJ,solo,(x,y)=>B[(y%n)*n+x%n]);keepSolo(OBJ,L.list,o);animStop();ctx.drawImage(L.under,o.bx,o.by);gk=null;return L}
+function liftOff(o){const n=bgN,B=new Uint32Array(bgPx.buffer,bgPx.byteOffset,n*n),L=SD_MOVE.lift(o,bctx,OBJ,solo,(x,y)=>B[(y%n)*n+x%n]);keepSolo(OBJ,L.list,o);alHide(o.bx,o.by,o.w,o.h);animStop();ctx.drawImage(L.under,o.bx,o.by);gk=null;return L}
 // the stamps on top got new records, but look the same
-function keepSolo(a,b,o){let i=0;for(const q of a){if(q===o)continue;const n=b[i++];if(n!==q&&SOLO.get(q))SOLO.put(n,SOLO.get(q),n.w*n.h*4)}}
+function keepSolo(a,b,o){let i=0;for(const q of a){if(q===o)continue;const n=b[i++];if(n!==q&&n.q===q.q&&SOLO.get(q))SOLO.put(n,SOLO.get(q),n.w*n.h*4)}}
 function floatAt(m){gh.style.opacity=1;const q=m.q,d=m.deco;if(!d){stampGhost(q,m.x,m.y,m.rot);return}
  const k='d'+[q.id,q.face,q.style,q.col,q.r,q.fs,q.seed,q.n||0,q.tint||''].join('|');if(gk!==k){const E=SD.stampExt(q.id,q.r,q.style)+1,c=gplace(m.x,m.y,E,E>420?.5:1);drawStyled(c,q.id,gE,gE,q.r,q.face,q.style,q.col,look(q));SD_MOVE.dress(c,d,gE,gE,0,q.r);gk=k}
  gmove(Math.round(m.x),Math.round(m.y),m.rot,q.m)}
 // put it down again, as one step of the history
 function land(o,L,m){const X=Math.round(m.x),Y=Math.round(m.y),rec={q:m.q,x:X,y:Y,rot:m.rot};if(m.deco)rec.deco=m.deco;begin();ctx.drawImage(L.under,o.bx,o.by);grow(o.bx,o.by,0);grow(o.bx+o.w,o.by+o.h,0);
  paintStamp(m.q,X,Y,m.rot,{u:L.under,ux:o.bx,uy:o.by},m.deco);const nob=NOB={rec,old:o,under:L.under,list:L.list};commit(null);faceKeep();return OBJ.includes(nob.done)?nob.done:null}
-function putBack(o){ctx.drawImage(base,o.bx,o.by,o.w,o.h,o.bx,o.by,o.w,o.h)}
+function putBack(o){alSoon();ctx.drawImage(base,o.bx,o.by,o.w,o.h,o.bx,o.by,o.w,o.h)}
 function mvDown(p,e){flushEdit();MV=null;const mv=S.tool==='move',add=mv&&e.shiftKey,l=chosen(),h=mv&&FM&&SD_SELECT.hit(FM.H,p.x/DPR,p.y/DPR,e.pointerType==='mouse'?15:25);
  if(h){HOV=null;TF={l,k:h.k,p0:p,F:FM.F,G:SD_SELECT.I};marks();return}
  let o=pickAt(p);HOV=o;
@@ -1079,10 +1081,10 @@ function bxUp(ok){const b=BX;BX=null;HOV=null;if(!ok)marks();else if(!b.on)tappe
 /* The picked ones leave the paper all together: topmost first, on a copy (W) of the paper. base stays as it was, so letting go of the idea is free */
 function liftAll(l){const W=document.createElement('canvas');W.width=base.width;W.height=base.height;const wc=W.getContext('2d',{willReadFrequently:true}),n=bgN,B=new Uint32Array(bgPx.buffer,bgPx.byteOffset,n*n),items=[];wc.drawImage(base,0,0);let L=OBJ;
  for(const o of OBJ.filter(q=>l.includes(q)).reverse()){const r=SD_MOVE.lift(o,wc,L,solo,(x,y)=>B[(y%n)*n+x%n]);keepSolo(L,r.list,o);wc.drawImage(r.under,o.bx,o.by);L=r.list;items.unshift({o,deco:r.deco})}
- animStop();ctx.drawImage(W,0,0);return{W,wc,list:L,items}}
+ for(const o of l)alHide(o.bx,o.by,o.w,o.h);animStop();ctx.drawImage(W,0,0);return{W,wc,list:L,items}}
 // where stamp o reaches on the paper at most: x,y,w,h, cut off at its edges unless all is wanted
 function reach(o,all){const E=SD.stampExt(o.q.id,o.q.r,o.q.style)+1;let a=o.x-E,b=o.y-E,c=o.x+E,d=o.y+E;if(!all){a=Math.max(0,a);b=Math.max(0,b);c=Math.min(base.width,c);d=Math.min(base.height,d)}return[a,b,c-a,d-b]}
-const picOf=(o,[x,y,w,h])=>{const c=document.createElement('canvas');c.width=w;c.height=h;const t=c.getContext('2d');t.translate(-x,-y);draw1(t,o);return c};
+const picOf=(o,[x,y,w,h],part)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const t=c.getContext('2d');t.translate(-x,-y);draw1(t,o,part);return c};
 // all of them on the floating canvas; from then on it only moves
 function floatAll(t){const l=[];let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
  for(const{o,deco}of t.L.items){const cut=o.bx<=0||o.by<=0||o.bx+o.w>=base.width||o.by+o.h>=base.height,own=!cut&&deco===(o.deco||null),b=own?[o.bx,o.by,o.w,o.h]:reach(o,true),c=own?solo(o):picOf({q:o.q,x:o.x,y:o.y,rot:o.rot,deco},b);
@@ -1140,7 +1142,7 @@ function objsSave(){if(!obDirty)return;obDirty=false;const was=oSaved,ids=OBJ.ma
  idb('meta','readwrite',s=>{ids.forEach((k,i)=>{if(!was.has(k))s.put({k,o:l[i]},k)});for(const k of was)if(!now.has(k))s.delete(k);s.put(ids,'objs')}).catch(()=>{oSaved=was;obDirty=true})}
 async function objsLoad(){try{const l=await idb('meta','readonly',s=>s.get('objs'));if(!l)return;const M=new Map((await idb('meta','readonly',s=>s.getAll(IDBKeyRange.bound('o:','o;')))).map(r=>[r.k,r.o]));for(const k of M.keys())oSaved.add(k);
  if(OBJ.length)return;const old=l.some(k=>typeof k!=='string'),L=[];for(const k of l){const o=typeof k==='string'?M.get(k):SD_MOVE.adopt(k);if(!o||!ST[o.q.id])continue;if(typeof k==='string')OID.set(o,k);L.push(o)}
- OBJ=L;if(old){obDirty=true;dirty=true;soon()}marks();setTimeout(loadObjs,500);
+ OBJ=L;alSoon(1500);if(old){obDirty=true;dirty=true;soon()}marks();setTimeout(loadObjs,500);
  warm(900)}catch(e){}}
 
 /* ---------- blinking and fidgeting ----------
@@ -1179,12 +1181,42 @@ function animGo(){
  an.width=q.w;an.height=q.h;an.style.width=q.w/DPR+'px';an.style.height=q.h/DPR+'px';an.style.left=q.x/DPR+'px';an.style.top=q.y/DPR+'px';
  let t0=0,lastK='';
  const tick=now=>{anR=0;if(!t0)t0=now;const t=now-t0;if(t>=len){animStop();animSoon();return}
-  const p=pose(t),k=JSON.stringify(p,(k,v)=>typeof v==='number'?Math.round(v*60):v); // a pose that is held costs nothing
-  if(k!==lastK){lastK=k;anx.setTransform(1,0,0,1,0,0);anx.drawImage(q.u,0,0);anx.setTransform(1,0,0,1,-q.x,-q.y);anx.lineCap=anx.lineJoin='round';
+  const p=pose(t),k=JSON.stringify(p,(k,v)=>typeof v==='number'?Math.round(v*60):v)+(AL.length?alN:''); // a pose that is held costs nothing
+  if(k!==lastK){lastK=k;anx.setTransform(1,0,0,1,0,0);anx.drawImage(q.u,0,0);anx.setTransform(1,0,0,1,-q.x,-q.y);for(const e of AL)if(e.on&&SD_MOVE.meets(e.o,{bx:q.x,by:q.y,w:q.w,h:q.h}))anx.drawImage(e.a.cv,e.o.bx,e.o.by,e.o.w,e.o.h);anx.lineCap=anx.lineJoin='round';
    q.faces.forEach((f,i)=>SD.face(anx,f.x,f.y,f.r,f.f,f.ink,all||i===who?Object.assign({s:f.v},p,{t:(p.t||0)+(f.t||0),L:f.L,bk:f.bk}):{s:f.v,t:f.t||0,L:f.L,bk:f.bk}));anx.setTransform(1,0,0,1,0,0);if(q.o)anx.drawImage(q.o,0,0);an.style.visibility='visible'}
   anR=requestAnimationFrame(tick)};
  anR=requestAnimationFrame(tick)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)animSoon()});
+
+/* ---------- worlds that turn, stars that live ----------
+ Realistic stamps with a globe in them move by themselves (alive.js), each on a canvas of its own in #alv, exactly over the stamp. The paper keeps the still picture,
+ so saving, undo and coloring pages know nothing of it. Whatever draws or changes something calls grow() or touched(): canvases there vanish at once (alHide),
+ and come back when things have been quiet for a moment (alSoon -> alNext, which makes them one after the other, a few milliseconds at a time). */
+let AL=[],alN=0,alT=0,alR=0,alJob=null;
+const spinOn=()=>O.spin===null?!calm&&LV()>0:O.spin,flareOn=()=>O.flare===null?!calm&&LV()>0:O.flare;
+const alMax=()=>[[2,7e4],[7,2.6e5],[16,8e5]][LV()],alInfo=new WeakMap(); // how many, and how many pixels of globe · per stamp: its globes, and what goes on there {t0, state}
+function alHide(x,y,w,h){for(const e of AL)if(x===undefined||(e.o.bx<x+w&&x<e.o.bx+e.o.w&&e.o.by<y+h&&y<e.o.by+e.o.h)){e.a.cv.classList.remove('on');e.on=false;e.old=true}if(alJob)alJob=null}
+function alSoon(ms){clearTimeout(alT);if(spinOn()||flareOn()||AL.length)alT=setTimeout(alNext,ms||700)}
+const quiet=()=>act===null&&!busy&&!ED&&!MV&&!TF&&!document.hidden&&!document.querySelector('.ov:not([hidden])');
+function alList(o){let l=alInfo.get(o);if(!l){const q=o.q;l=SD.globes(q.id,o.x,o.y,q.r,q.face,look(q,o.rot),q.m).slice(0,12);alInfo.set(o,l)}return l}
+function alNext(){if(!quiet()){alSoon(900);return}
+ const[most,room]=alMax(),want=[];let px=0;if(spinOn()||flareOn())for(let i=OBJ.length-1;i>=0&&want.length<most;i--){const o=OBJ[i];if(o.q.style!=='real'||!SD.canReal(o.q.id)||!rdy(o))continue;
+  const l=alList(o).filter(b=>b.T?flareOn():spinOn());if(!l.length||!alive(o))continue;let n=0;for(const b of l)n+=3.2*Math.pow(b.r*Math.max(Math.hypot(b.m.a,b.m.b),Math.hypot(b.m.c,b.m.d)),2);const s=Math.min(1,Math.sqrt(9e4/n));n*=s*s;if(n<500||px+n>room)continue;px+=n;want.push({o,l,s})}
+ AL=AL.filter(e=>{const k=want.some(w=>w.o===e.o);if(!k)e.a.cv.remove();return k});
+ const w=want.find(w=>!AL.some(e=>e.o===w.o&&!e.old));if(!w){if(AL.length&&!alR)alR=requestAnimationFrame(alTick);return}
+ const at=rev,job=alJob=alMake(w);const pump=()=>{if(alJob!==job)return alSoon();if(!quiet()||rev!==at){alJob=null;alSoon();return}const t=performance.now();let r;do r=job.next();while(!r.done&&performance.now()-t<5);if(!r.done){setTimeout(pump,12);return}
+  alJob=null;AL=AL.filter(e=>{if(e.o===w.o){e.a.cv.remove();return false}return true});const a=r.value||{cv:document.createElement('canvas'),frame(){}},e={o:w.o,a,on:!!r.value},k=a.cv;
+  let p=AT.get(w.o.q);if(!p)AT.set(w.o.q,p={t0:performance.now()});if(a.state)p.state=a.state;e.p=p;k.style.cssText=`left:${w.o.bx/DPR}px;top:${w.o.by/DPR}px;width:${w.o.w/DPR}px;height:${w.o.h/DPR}px;z-index:${OBJ.indexOf(w.o)+1}`;a.frame((performance.now()-p.t0)/1000);$('alv').append(k);AL.push(e);k.offsetWidth;if(e.on)k.classList.add('on');if(!alR)alR=requestAnimationFrame(alTick);alSoon(60)};pump()}
+const AT=new WeakMap(); // the clock of each stamp's look: it goes on when the stamp is moved
+function*alMake({o,l,s}){const f=SD_MOVE.full(o),q=o.q,box=[o.bx,o.by,o.w,o.h],n32=c=>new Uint32Array(c.getContext('2d').getImageData(0,0,o.w,o.h).data.buffer),now=new Uint32Array(bctx.getImageData(...box).data.buffer),all=n32(solo(o));yield;const bare=n32(picOf(o,box,'bare'));yield;
+ const gc=document.createElement('canvas');gc.width=o.w;gc.height=o.h;{const c=gc.getContext('2d');RL.globesOnly(c,alList(o),o.bx,o.by);if(q.tint){const i=c.getImageData(0,0,o.w,o.h);SD_TINT.apply(i.data,q.tint,SD.toneFor(q.id,look(q)));c.setTransform(1,0,0,1,0,0);c.putImageData(i,0,0)}}const balls=n32(gc);yield;
+ let calmP=f.p;if(l.some(b=>b.T)){const c=cvOf(new ImageData(new Uint8ClampedArray(f.u.slice().buffer),o.w,o.h));c.getContext('2d').drawImage(RL.still(()=>picOf(o,box)),0,0);calmP=n32(c);yield}
+ return yield*SD_ALIVE.make({w:o.w,h:o.h,x:o.bx,y:o.by,now,was:f.p,all,bare,balls,calm:calmP,list:l,scale:s,tint:q.tint,tone:q.tint&&SD.toneFor(q.id,look(q)),state:AT.get(q)&&AT.get(q).state})}
+// about 15 pictures a second are plenty for something this slow. A device that can't keep up gets fewer
+let alAt=0,alGap=66;
+function alTick(now){alR=0;const on=AL.filter(e=>e.on);if(!on.length||document.hidden)return;alR=requestAnimationFrame(alTick);if(now-alAt<alGap||busy)return;alAt=now;const t=performance.now();alN++;for(const e of on)e.a.frame((t-e.p.t0)/1000);const ms=performance.now()-t;alGap=Math.min(250,Math.max(66,alGap*.8+ms*5*.2))}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)alSoon(300)});
+
 // faces survive a restart together with the picture
 const pxOf=cv=>cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,cv.width,cv.height),cvOf=im=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d',{willReadFrequently:true}).putImageData(im,0,0);return c};
 function facesSave(){if(!frDirty)return;frDirty=false;const l=FR.map(q=>({x:q.x,y:q.y,w:q.w,h:q.h,sum:q.sum,faces:q.faces,u:pxOf(q.u),o:q.o?pxOf(q.o):null}));idb('meta','readwrite',s=>s.put(l,'faces')).catch(()=>{})}
@@ -1199,7 +1231,7 @@ over.addEventListener('pointerdown',e=>{
  if(e.pointerType==='touch'&&S.penSeen&&!S.fingers)return;
  if(act!==null&&!busy&&e.pointerType==='touch'&&actT==='touch'&&twoDown(e)){e.preventDefault();return}
  if(act!==null||busy)return;actT=e.pointerType;
- if(!mvr())animStop();eatStop();if(S.tool!=='spray')FLY.clear();
+ if(!mvr())animStop();if(S.tool==='hole'||S.tool==='chomp'||S.tool==='spray')alHide();eatStop();if(S.tool!=='spray')FLY.clear();
  e.preventDefault();act=e.pointerId;try{over.setPointerCapture(e.pointerId)}catch(_){}
  orc=null;const p=pt(e,orect());last=p;lastT=e.timeStamp;
  if(S.tool==='stamp'){ghost(p);return}
@@ -1671,6 +1703,7 @@ function setUI(){
   +'<div class="op"><span>Hear it</span><button id="tryl">Laugh and chomp</button></div>'
   +'<h3>Graphics</h3>'+seg('gfx','Detail',O.gfx,[['auto','Auto'],[0,'Low'],[1,'Medium'],[2,'High']],'Auto picked '+['Low','Medium','High'][autoLevel]+' for this device. Used by realistic stamps and the black hole.')
   +sw('blink','Faces blink and fidget',blinkOn())+sw('fly','Spray shoots and shakes',flyOn())
+  +sw('spin','Realistic planets turn',spinOn())+sw('flare','Realistic stars flicker and flare',flareOn())
   +'<h3>Drawing</h3>'+sw('fingers','Draw with fingers',S.fingers,'Turn off when using a pen')+(installEvt?'<div class="op"><span>Keep it on this device</span><button id="inst">Install app</button></div>':'')
   +'<p class="credit">Planet maps: Solar System Scope (CC BY 4.0), changed. Moon maps: NASA / JPL / USGS. Spacecraft: NASA 3D models. Galaxies and nebulae: NASA, ESA, Hubble and Webb teams (Pinwheel and Horsehead: CC BY 4.0); Andromeda: Adam Evans (CC BY 2.0). Black hole photos: EHT Collaboration (CC BY 4.0). Animals and plants: public domain photos (iNaturalist, Wikimedia Commons, US agencies and others) and CC BY photos by Алексей Логинов, Andrew Murray, Grete Pasch, froggymum, Rodolfo Salinas Villarreal, W.carter, Marie-Lan Nguyen, Rachel Stringham, Andrew Sebastian, Huey, Michelle W. （鍾偉瑋）, Jim Moore (Maryland), Darren Obbard, Luke Padon, Coen, Peter Crowcroft, Smial, kalyanvarma, Pramod CL, Jay Pruett, Adrienne Pinsoneault, Michael Berardozzi, Matthew Gerke, Donald Hobern, Erin McKittrick, Paolo Gamba, Tim, Sunčana Bradley, Matteo Bellucci. All cut out and changed, three completed by AI. Full list: CREDITS.md in the project on GitHub. NASA and ESA do not endorse this app.</p>'}
 function tryLaugh(){clearTimeout(tryT);if(SFX.ch)SFX.chompStop();SFX.nl=0;SFX.turn='laugh';SFX.brisk=true;SFX.chompStart();const iv=setInterval(()=>SFX.chomp(true),205);const stop=()=>{clearInterval(iv);clearTimeout(tryT);SFX.chompStop();SFX.brisk=false;tryStop=null};tryStop=stop;tryT=setTimeout(stop,6500)}
@@ -1683,11 +1716,13 @@ $('stl').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.d
  else if(k==='fingers')S.fingers=!S.fingers;
  else if(k==='robot')O.robot=!robotOn();
  else if(k==='fly')O.fly=!flyOn();
+ else if(k==='spin'){O.spin=!spinOn();alHide();alSoon()}
+ else if(k==='flare'){O.flare=!flareOn();alHide();alSoon()}
  else if(k==='blink'){O.blink=!blinkOn();animStop();animSoon()}
  else if(k)O[k]=!O[k];
  else if(b.dataset.v!==undefined){const g=b.parentNode.dataset.g,v=b.dataset.v;O[g]=g==='photo'?v==='true':v==='auto'?v:+v}
  const at=document.querySelector('#stov .sheet').scrollTop;saveOpts();setUI();document.querySelector('#stov .sheet').scrollTop=at;
- if(b.dataset.v!==undefined){gsp=null;for(const k of[...TC.keys()])if(k.includes('|real|'))TC.delete(k);gk=null;dot()}};
+ if(b.dataset.v!==undefined){alHide();alSoon();gsp=null;for(const k of[...TC.keys()])if(k.includes('|real|'))TC.delete(k);gk=null;dot()}};
 $('stl').addEventListener('input',e=>{const k=e.target.dataset.r;if(k){O[k]=+e.target.value;saveOpts()}});
 $('stl').addEventListener('change',e=>{if(e.target.dataset.r==='vol')SFX.boing()});
 
@@ -1798,7 +1833,8 @@ async function whoDrew(px,w,h){
 const GLOW={planets:1,moons:1,stars:1,comets:1,galaxies:2,nebulae:2},kindOf=e=>{if(!e.st)return e.st===''?3:undefined;const[id,style]=e.st.split(' ');return style==='real'&&ST[id]&&GLOW[ST[id].cat]||0};
 async function pgMake(){
  if(pgFresh())return PG;const w=base.width,h=base.height,at=rev;
- const px=bctx.getImageData(0,0,w,h).data,im=await SD_COLORING.make(px,w,h,{bg:bgPx,n:bgN,stars:bgT.stars||[],s:DPR,own:await whoDrew(px,w,h),size:hist.slice(0,pos).map(e=>Math.max(e.w,e.h)),kind:hist.slice(0,pos).map(kindOf)});
+ const px=bctx.getImageData(0,0,w,h).data,im=await SD_COLORING.make(px,w,h,{bg:bgPx,n:bgN,stars:bgT.stars||[],s:DPR,own:await whoDrew(px,w,h),size:hist.slice(0,pos).map(e=>Math.max(e.w,e.h)),kind:hist.slice(0,pos).map(kindOf),
+  oval:OBJ.filter(o=>o.q.m&&o.q.style==='real'&&ST[o.q.id]&&GLOW[ST[o.q.id].cat]===1&&alive(o)).map(o=>({m:SD_SELECT.mul(SD_SELECT.turn(o.rot),o.q.m),x:o.bx,y:o.by,w:o.w,h:o.h}))});
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').putImageData(im,0,0);
  return PG={rev:at,cv,sheet:im.sheet,blob:await new Promise(r=>cv.toBlob(r,'image/png'))}}
 function saveUI(){

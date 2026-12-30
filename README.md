@@ -11,6 +11,10 @@ Undo has no step limit. Each step stores only the area it changed, compressed. T
 
 New pictures start on a starry night by default. **New picture** offers other papers (black, night blue, purple, white, cream, sky blue, or any colour). The eraser and the black hole bring back the paper you picked, stars included.
 
+**Move** also picks several stamps at once: pull a box around them, or draw a loop with **Lasso**. Dots at the corners change the size, bars at the sides stretch (pull) or lean (slide along), and the knob turns. On a touch screen two fingers do it too. **Fill** has a second way, **Tint**, that gives a whole stamp or stroke another color and keeps its light and shade.
+
+Realistic planets and moons turn slowly, and realistic stars flicker, get spots and throw flares. The picture itself stays still, so saving, undo and coloring pages are not affected. Settings has a switch for each; they start switched off on Low graphics or when the device asks for less motion.
+
 ## Built for old hardware
 
 The app is tuned to stay smooth on slow phones, tablets and old PCs:
@@ -23,6 +27,7 @@ The app is tuned to stay smooth on slow phones, tablets and old PCs:
 - Settings has a graphics detail level. On "Auto" the app times a bit of drawing once and picks Low, Medium or High.
 - The hungry black hole runs on the graphics chip: the picture is uploaded once, then only the corners of its pieces move.
 - Both black holes grow while you hold on, by the amount of ink they swallow. Bare paper does not count, and the next one starts small again.
+- Turning planets and living stars are drawn on small canvases floating over the paper, at most 15 times a second, only while nobody is drawing on them. How many depends on the graphics level.
 - Blinking faces are drawn on a small canvas floating over the paper, one at a time, and only for the latest stamps.
 - The paper resolution is capped (2 paper pixels per screen pixel, about 3.5 million pixels for the whole screen).
 
@@ -46,6 +51,7 @@ Then open the site in Chrome on the phone and tap **Install app** (in Settings: 
 - `movers.js` – picks a stamp up again: what belongs to it, what lies under it and on it, and the line around it
 - `select.js` – several stamps at once: what a box or loop catches, the frame with its handles, and the matrix math of resizing, stretching, leaning and turning
 - `tint.js` – another color for a whole stamp or stroke, with its light and dark kept
+- `alive.js` – realistic worlds that turn and stars that flicker and flare, on canvases floating over the picture
 - `real.js` – the Realistic look: planets, moons and stars shaded pixel by pixel
 - `space/` – see-through pictures for the realistic rockets, spacecraft, galaxies and nebulae (see Credits)
 - `photos/` – see-through pictures for the realistic animals, balls, shapes and things (see Credits)

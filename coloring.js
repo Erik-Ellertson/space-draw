@@ -140,25 +140,35 @@ function steps(px,W,H,z,s){
 function circle(P,a,b){
  let n=0,x=0,y=0;for(let i=a;i<b;i+=2){x+=P[i];y+=P[i+1];n++}x/=n;y/=n;let uu=0,vv=0,uv=0,p=0,q=0;for(let i=a;i<b;i+=2){const u=P[i]-x,v=P[i+1]-y,k=u*u+v*v;uu+=u*u;vv+=v*v;uv+=u*v;p+=u*k;q+=v*k}
  const d=2*(uu*vv-uv*uv);if(Math.abs(d)<1e-6)return null;const X=(p*vv-q*uv)/d,Y=(q*uu-p*uv)/d,r=Math.sqrt(X*X+Y*Y+(uu+vv)/n);let e=0;for(let i=a;i<b;i+=2)e+=Math.abs(Math.hypot(P[i]-x-X,P[i+1]-y-Y)-r);return[x+X,y+Y,r,e/n]}
+/* A stamp that was stretched is no longer round, but the page is told how it was stretched (matrix m): with that undone it is a circle again.
+   So a circle here is {x, y, r, m, v}: m the stretch, v the way back, both undefined for a plain one */
+const undo=([a,b,c,d])=>{const k=a*d-b*c;return[d/k,-b/k,-c/k,a/k]};
+const rim=(c,t,u)=>{const X=Math.cos(t)*c.r*u,Y=Math.sin(t)*c.r*u,m=c.m;return m?[c.x+m[0]*X+m[1]*Y,c.y+m[2]*X+m[3]*Y]:[c.x+X,c.y+Y]};
+// how far x,y is from its middle, as if it were not stretched
+const deep=(c,x,y)=>{const X=x-c.x,Y=y-c.y,v=c.v;return v?Math.hypot(v[0]*X+v[1]*Y,v[2]*X+v[3]*Y):Math.hypot(X,Y)};
 /* Suns, planets and moons are round, also where a neighbor hides a part of them or their edge drowns in a glow. Pieces of edge that lie on one circle become that circle.
    What it uses up is taken out of e.E -> [{x, y, r, arcs: [[from, to] angles that can be seen]}] */
-function rounds(e,s,skip){
+function rounds(e,s,skip,oval){
  const{G,A,w,h}=e,out=[],none=new Uint8Array(w*h),least=11*s,L=strokes(Uint8Array.from(e.E),none,w,h,s,none),cand=[],first=Uint8Array.from(e.E);let E=e.E;
  for(const P of L)for(const len of[90,200,440,900])for(let a=0;a+44<=P.length;a+=len>>1){const b=Math.min(P.length,a+(len&~1)),c=circle(P,a,b);if(c&&c[3]<.55&&c[2]>least&&c[2]<Math.max(w,h)&&(b-a)/2>c[2]*.3)cand.push(c);if(b===P.length)break}
+ // the same for stretched ones, near where such a stamp is
+ for(const o of oval||[]){const v=undo(o.m);for(const P of L){const Q=new Array(P.length);for(let i=0;i<P.length;i+=2){Q[i]=v[0]*P[i]+v[1]*P[i+1];Q[i+1]=v[2]*P[i]+v[3]*P[i+1]}
+  for(const len of[90,200,440,900])for(let a=0;a+44<=P.length;a+=len>>1){const b=Math.min(P.length,a+(len&~1)),k=a+b>>2<<1;if(P[k]>o.x&&P[k+1]>o.y&&P[k]<o.x+o.w&&P[k+1]<o.y+o.h){const c=circle(Q,a,b);if(c&&c[3]<.7&&c[2]>least&&c[2]<Math.max(o.w,o.h)&&(b-a)/2>c[2]*.25){const x=o.m[0]*c[0]+o.m[1]*c[1],y=o.m[2]*c[0]+o.m[3]*c[1];if(x>o.x&&y>o.y&&x<o.x+o.w&&y<o.y+o.h){c[0]=x;c[1]=y;c.m=o.m;c.v=v;cand.push(c)}}}if(b===P.length)break}}}
  // how much of it is there: for every few pixels along it 2 = an edge, 1 = a hint of one, 0 = nothing, -1 = off the paper or behind another one
- const look=(c,wide)=>{const n=Math.max(24,Math.round(c[2]*2.1)),V=new Int8Array(n),pts=[];let on=0,all=0;for(let i=0;i<n;i++){const t=i/n*2*Math.PI,u=Math.cos(t),o=Math.sin(t);let best=0;const X=c[0]+u*c[2],Y=c[1]+o*c[2];
-   if(X<4||Y<4||X>w-5||Y>h-5){V[i]=-1;continue}const k=t*180/Math.PI%180;
+ const look=(c,wide)=>{const n=Math.max(24,Math.round(c[2]*2.1)),V=new Int8Array(n),pts=[];let on=0,all=0;for(let i=0;i<n;i++){const t=i/n*2*Math.PI;let u=Math.cos(t),o=Math.sin(t),X=c[0]+u*c[2],Y=c[1]+o*c[2],T=t;if(c.m){const m=c.m,v=c.v,a=u,b=o;X=c[0]+(m[0]*a+m[1]*b)*c[2];Y=c[1]+(m[2]*a+m[3]*b)*c[2];u=v[0]*a+v[2]*b;o=v[1]*a+v[3]*b;const k=Math.hypot(u,o);u/=k;o/=k;T=Math.atan2(o,u)+2*Math.PI}let best=0;
+   if(X<4||Y<4||X>w-5||Y>h-5){V[i]=-1;continue}const k=T*180/Math.PI%180;
    for(let d=-wide;d<=wide;d+=.7){const x=Math.round(X+u*d),y=Math.round(Y+o*d),j=y*w+x,q=Math.abs(A[j]-k),v=q>90?180-q:q;if(v>16)continue;if(E[j]){best=2;pts.push(x,y);break}if(G[j]>5)best=1}
-   if(best<2&&out.some(q=>Math.hypot(X-q.x,Y-q.y)<q.r-3)){V[i]=-1;continue}V[i]=best;all++;if(best===2)on++;else if(best===1)on+=.35}
+   if(best<2&&out.some(q=>deep(q,X,Y)<q.r-3)){V[i]=-1;continue}V[i]=best;all++;if(best===2)on++;else if(best===1)on+=.35}
   return{V,on,all,cov:all?on/all:0,pts}};
+ const again=(c,P)=>{if(!c.m)return circle(P,0,P.length);const m=c.m,v=c.v,Q=[];for(let i=0;i<P.length;i+=2)Q.push(v[0]*P[i]+v[1]*P[i+1],v[2]*P[i]+v[3]*P[i+1]);const n=circle(Q,0,Q.length);if(n){const[x,y]=n;n[0]=m[0]*x+m[1]*y;n[1]=m[2]*x+m[3]*y;n.m=m;n.v=v}return n};
  for(let k=0;k<400&&cand.length;k++){let best=null,m=0;for(let i=cand.length-1;i>=0;i--){const c=cand[i],q=c.rev===out.length&&c.l?c.l:c.l=look(c,1.5);c.rev=out.length;if(q.on<c[2]*.7||q.cov<.3){if(q.on<c[2]*.5)cand.splice(i,1);continue}const v=q.cov*Math.sqrt(q.on);if(v>m){m=v;best=c}}
-  if(!best)break;cand.splice(cand.indexOf(best),1);let c=best;for(const t of[2.6,1.8]){const q=look(c,t),n=circle(q.pts,0,q.pts.length);if(!n||Math.abs(n[2]-c[2])>c[2]*.15+3)break;c=n}
+  if(!best)break;cand.splice(cand.indexOf(best),1);let c=best;for(const t of[2.6,1.8]){const q=look(c,t),n=again(c,q.pts);if(!n||Math.abs(n[2]-c[2])>c[2]*.15+3)break;c=n}
   const q=look(c,1.8);if(q.cov<.42||q.on<c[2]*1.1||skip&&skip(c))continue;
-  out.push({x:c[0],y:c[1],r:c[2]});
+  const C={x:c[0],y:c[1],r:c[2],m:c.m,v:c.v};out.push(C);
   // its own shaded rim gives a second line right inside
-  const I=Math.max(4,Math.min(9*s,c[2]*.06)),O=4,R=c[2]+O;for(let y=Math.max(0,c[1]-R|0);y<Math.min(h,c[1]+R+1);y++)for(let x=Math.max(0,c[0]-R|0);x<Math.min(w,c[0]+R+1);x++){const d=Math.hypot(x-c[0],y-c[1])-c[2];if(d>-I&&d<O)E[y*w+x]=0}}
+  const I=Math.max(4,Math.min(9*s,c[2]*.06)),O=4,R=c[2]+O;for(let y=Math.max(0,c[1]-R|0);y<Math.min(h,c[1]+R+1);y++)for(let x=Math.max(0,c[0]-R|0);x<Math.min(w,c[0]+R+1);x++){const D=deep(C,x,y),d=(D-c[2])*(C.m&&D?Math.hypot(x-c[0],y-c[1])/D:1);if(d>-I&&d<O)E[y*w+x]=0}}
  // visible parts: not where another one lies on top. Small gaps are closed, and all of them when most of it is there
- E=first;for(const c of out){c.arcs=[];const q=look([c.x,c.y,c.r],1.8),n=q.V.length,see=new Uint8Array(n),gap=q.cov>.5?n:n*.09;for(let i=0;i<n;i++)see[i]=q.V[i]>0?1:0;
+ E=first;for(const c of out){c.arcs=[];const q=look(Object.assign([c.x,c.y,c.r],{m:c.m,v:c.v}),1.8),n=q.V.length,see=new Uint8Array(n),gap=q.cov>.5?n:n*.09;for(let i=0;i<n;i++)see[i]=q.V[i]>0?1:0;
   for(let i=0;i<n;i++){if(see[i]||!see[(i+n-1)%n])continue;let l=0;while(l<n&&!see[(i+l)%n])l++;for(let j=0;j<l;j++)if(q.V[(i+j)%n]===0?l<=gap:l<5)see[(i+j)%n]=1;i+=l}
   // a hint inside another circle is not enough: short bits there are only its texture
   const from=see.indexOf(0);if(from<0){c.arcs.push([0,2*Math.PI]);continue}
@@ -205,8 +215,8 @@ function page(px,w,h,o){
    if(on>rim*.5)for(const p of L)eyes[p]=1}
   sweep(eyes,w,h,Math.round(1500*s*s),0)}
  const ring=plain?eyes:grow(eyes,w,h,2*s),around=plain?eyes:grow(eyes,w,h,5*s);
- let balls=plain?[]:rounds(ed,s/z,c=>eyes[Math.min(h-1,c[1]*z|0)*w+Math.min(w-1,c[0]*z|0)]);
- const disc=new Uint8Array(ew*eh);for(const c of balls){const Q=c.r-1;for(let y=Math.max(0,Math.ceil(c.y-Q));y<=Math.min(eh-1,c.y+Q);y++){const m=Math.sqrt(Math.max(0,Q*Q-(y-c.y)**2));disc.fill(1,y*ew+Math.max(0,Math.ceil(c.x-m)),y*ew+Math.min(ew,Math.floor(c.x+m)+1))}}
+ let balls=plain?[]:rounds(ed,s/z,c=>eyes[Math.min(h-1,c[1]*z|0)*w+Math.min(w-1,c[0]*z|0)],(o.oval||[]).map(q=>({m:q.m,x:q.x/z,y:q.y/z,w:q.w/z,h:q.h/z})));
+ const disc=new Uint8Array(ew*eh);for(const c of balls){const Q=c.r-1;if(c.m){for(let y=Math.max(0,Math.ceil(c.y-Q));y<=Math.min(eh-1,c.y+Q);y++)for(let x=Math.max(0,Math.ceil(c.x-Q));x<=Math.min(ew-1,c.x+Q);x++)if(deep(c,x,y)<=Q)disc[y*ew+x]=1;continue}for(let y=Math.max(0,Math.ceil(c.y-Q));y<=Math.min(eh-1,c.y+Q);y++){const m=Math.sqrt(Math.max(0,Q*Q-(y-c.y)**2));disc.fill(1,y*ew+Math.max(0,Math.ceil(c.x-m)),y*ew+Math.min(ew,Math.floor(c.x+m)+1))}}
  const sky=plain?{off:new Uint8Array(N),bulk:new Uint8Array(N),mute:new Uint8Array(N),lost:0}:skies(dim,w,h,s,crisp,px,i=>disc[cell(i)],i=>o.own&&o.kind&&o.own[i]&&o.kind[o.own[i]-1]===0),dusk=pl/(n*n)<110,night=dusk||sky.lost>N*.2,soft=night?0:24;
  let V=new Float32Array(N),Y=new Float32Array(N);
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){const c=T32[(y%n)*n+x%n],k=i*4,r=px[k],g=px[k+1],b=px[k+2],far=Math.abs(r-(c&255))+Math.abs(g-(c>>8&255))+Math.abs(b-(c>>16&255));const u=o.own&&o.own[i],kd=u&&o.kind?o.kind[u-1]:0,glow=kd===1||kd===2;fg[i]=ring[i]||!sky.off[i]&&(glow?far>(dusk?75:54)||disc[cell(i)]:far>54||far>soft&&u)?1:0;same[i]=far<9?1:0;Y[i]=r*.3+g*.59+b*.11;V[i]=Math.max(Y[i],.8*Math.max(r,g,b))}
@@ -238,11 +248,11 @@ function page(px,w,h,o){
  for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){const i=y*w+x,a=reg[i];for(const q of[i+1,i+w]){const b=reg[q];if(a===b)continue;const v=hard(i);for(const k of[a,b]){const t=k&&info.get(k);if(t){t.rim=(t.rim||0)+1;if(!v){t.off=(t.off||0)+1;const u=(k===a?i:q)*4,c=((y%n)*n+x%n)*4;if(px[u]>bg[c]-5&&px[u+1]>bg[c+1]-5&&px[u+2]>bg[c+2]-5)t.up=(t.up||0)+1}}}}}
  // space: glowing and round things. New drawings know which stamps these are (o.kind: 1 = this, 2 = a galaxy or nebula: glows but has a shape of its own, 0 = another stamp, 3 = no stamp); in older ones it shows: a photo, and a good part of its border is no edge (on dark paper that is true for black fur as well, but light only adds: a glow is never darker than the paper), or it fills a circle
  for(const t of info.values()){const k=o.kind&&t.k>1?o.kind[t.k-2]:undefined;t.space=k===1||k===undefined&&!t.flat&&(t.shade&&t.off>t.rim*.12&&(!dusk||t.up>t.off*.8)||sky.lost>0&&t.e<t.c*.21&&t.g>t.v*.13&&(t.g<t.v*.6||t.k===1));t.sure=k!==undefined}
- const spot=(c,q,u)=>{const x=Math.round((c.x+Math.cos(q)*c.r*u)*z),y=Math.round((c.y+Math.sin(q)*c.r*u)*z);return x>=0&&y>=0&&x<w&&y<h?info.get(reg[y*w+x]):undefined};
+ const spot=(c,q,u)=>{const[X,Y]=rim(c,q,u),x=Math.round(X*z),y=Math.round(Y*z);return x>=0&&y>=0&&x<w&&y<h?info.get(reg[y*w+x]):undefined};
  const most=c=>{const m=new Map();let n=0;for(const u of[.45,.75,.93])for(let q=0;q<6.28;q+=.2){const t=spot(c,q,u);if(t){n++;m.set(t,(m.get(t)||0)+1)}}let b=null,v=0;for(const[t,k]of m)if(k>v){v=k;b=t}return[b,v/(n||1),m,n]};
- for(const c of balls){const[t,v]=most(c),A=Math.PI*(c.r*z)**2;if(t&&t.k>1&&!t.sure&&!t.flat&&(sky.lost||t.photo&&(dusk||t.off>t.rim*.02))&&v>.6&&t.a>A*.4&&t.a<A*2.2)t.space=true}
+ for(const c of balls){const[t,v]=most(c),A=Math.PI*(c.r*z)**2*(c.m?Math.abs(c.m[0]*c.m[3]-c.m[1]*c.m[2]):1);if(t&&t.k>1&&!t.sure&&!t.flat&&(sky.lost||t.photo&&(dusk||t.off>t.rim*.02))&&v>.6&&t.a>A*.4&&t.a<A*2.2)t.space=true}
  balls=balls.filter(c=>{const[,,m,n]=most(c);let k=0;for(const[t,q]of m)if(t.space||t.k===1&&t.photo)k+=q;return k>n*.6});
- const near=new Uint8Array(ew*eh);for(const c of balls)for(const[a,b]of c.arcs)for(let t=a;t<=b;t+=.7/c.r){const x=Math.round(c.x+Math.cos(t)*c.r),y=Math.round(c.y+Math.sin(t)*c.r);if(x>=0&&y>=0&&x<ew&&y<eh)near[y*ew+x]=1}
+ const near=new Uint8Array(ew*eh);for(const c of balls)for(const[a,b]of c.arcs)for(let t=a;t<=b;t+=.7/c.r){const[X,Y]=rim(c,t,1),x=Math.round(X),y=Math.round(Y);if(x>=0&&y>=0&&x<ew&&y<eh)near[y*ew+x]=1}
  const nearBall=grow(near,ew,eh,Math.max(2,5*s/z)),atBall=i=>nearBall[cell(i)];
  const aura=new Uint8Array(ew*eh);for(const c of balls){const Q=c.r*1.5;for(let y=Math.max(0,c.y-Q|0);y<Math.min(eh,c.y+Q);y++)for(let x=Math.max(0,c.x-Q|0);x<Math.min(ew,c.x+Q);x++)if((x-c.x)**2+(y-c.y)**2<Q*Q)aura[y*ew+x]=1}
  // is this spot a part of something glowing or round? Everything without a history is one thing, so there only what is round and its glow counts
@@ -250,6 +260,10 @@ function page(px,w,h,o){
  // 3. faces on photos were drawn: their dark blue ink and their pure white are easy to tell from fur
  const drawn=new Uint8Array(N),white=new Uint8Array(N),dk=i=>Math.abs(px[i*4]-27)+Math.abs(px[i*4+1]-31)+Math.abs(px[i*4+2]-59);
  for(let i=0;i<N;i++)if(reg[i]&&(info.get(reg[i]).photo||sp(i))){if(dk(i)<16){if(!sky.off[i])drawn[i]=1}else if(px[i*4]>251&&px[i*4+1]>251&&px[i*4+2]>251)white[i]=1}
+ // ink is exactly that blue, except along its rim. The night side of a blue planet only comes close to it
+ {const seen=new Uint8Array(N),q=new Int32Array(N);for(let i=0;i<N;i++){if(!drawn[i]||seen[i])continue;let a=0,b=0,m=0;q[b++]=i;seen[i]=1;
+  while(a<b){const p=q[a++],x=p%w;if(dk(p)<4)m++;if(x&&drawn[p-1]&&!seen[p-1]){seen[p-1]=1;q[b++]=p-1}if(x<w-1&&drawn[p+1]&&!seen[p+1]){seen[p+1]=1;q[b++]=p+1}if(p>=w&&drawn[p-w]&&!seen[p-w]){seen[p-w]=1;q[b++]=p-w}if(p<N-w&&drawn[p+w]&&!seen[p+w]){seen[p+w]=1;q[b++]=p+w}}
+  if(m<b*.15)for(let k=0;k<b;k++)drawn[q[k]]=0}}
  sweep(drawn,w,h,Math.round(9*s*s),1);sweep(white,w,h,Math.round(14*s*s),1);
  const inFace=Uint8Array.from(drawn);sweep(inFace,w,h,Math.round(1500*s*s),0);const nearDrawn=grow(drawn,w,h,1.6*s),rimD=grow(drawn,w,h,1.1),face=grow(drawn,w,h,4*s);for(let i=0;i<N;i++)if(white[i])face[i]=1;
  // 4. ink. Drawn things: their dark lines and areas, black or white and nothing between. Photos: the pen, and the face as it is
@@ -283,7 +297,7 @@ function page(px,w,h,o){
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(edge[i]||line[i]||ink[i]||face[i]||around[i]||!sp(i))taken[Math.min(eh-1,y/z|0)*ew+Math.min(ew-1,x/z|0)]=1}
  const tk=grow(taken,ew,eh,2.5*s/z);for(let i=0;i<E2.length;i++)if(E2[i]&&(tk[i]||nearBall[i]||crowd[i]>.17))E2[i]=0;sweep(E2,ew,eh,Math.round(34*s/z),1);
  const e0=new Uint8Array(ew*eh);rest=strokes(E2,e0,ew,eh,s/z,e0).map(P=>P.map(v=>v*z))}
- const arcs=[];for(const c of balls)for(const[a,b]of c.arcs){const P=[],n=Math.max(8,Math.ceil((b-a)*c.r*z/4));for(let k=0;k<=n;k++){const t=a+(b-a)*k/n;P.push((c.x+.5+Math.cos(t)*c.r)*z,(c.y+.5+Math.sin(t)*c.r)*z)}arcs.push(P)}
+ const arcs=[];for(const c of balls)for(const[a,b]of c.arcs){const P=[],n=Math.max(8,Math.ceil((b-a)*c.r*z/4));for(let k=0;k<=n;k++){const[X,Y]=rim(c,a+(b-a)*k/n,1);P.push((X+.5)*z,(Y+.5)*z)}arcs.push(P)}
  const clear=(L,ball)=>{const out=[];for(const P of L){let a=0;for(let k=0;k<=P.length;k+=2){const i=k<P.length?Math.min(h-1,Math.max(0,P[k+1]|0))*w+Math.min(w-1,Math.max(0,P[k]|0)):-1;if(i<0||(ring[i]||inFace[i])&&sp(i)||ball&&reg[i]&&!sp(i)){if(k-a>=6)out.push(a||k<P.length?P.slice(a,k):P);a=k+2}}}return out};
  const inside=clear(strokes(line,none,w,h,s,none)),long=P=>P.length>260*s&&sp(Math.min(h-1,P[P.length>>1|1]|0)*w+Math.min(w-1,P[(P.length>>1|1)-1]|0));
  return{grey,edges:strokes(edge,none,w,h,s,none).concat(clear(arcs,true),inside.filter(long)),lines:inside.filter(P=>!long(P)).concat(curves,clear(rest)),fills:[],stars:o.stars&&o.stars.length?freeStars(f,w,h,o,s):[]}}

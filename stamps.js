@@ -622,7 +622,7 @@ PT('p_antenna','Antennae',(c,x,y,r)=>{c.lineWidth=LW(r);c.strokeStyle=OUT;for(co
 /* look: {s: face size (1 = normal), v: seed for the small differences, r: turned by this much, clockwise, n: which picture of a realistic animal, 0 = the first, tint: another main colour (tint.js)}. part 'body' leaves the faces out (blinking redraws them on top), 'bare' also what lies over them.
    Returns {faces: [{x,y,r,f,ink,v}], a: the part drawn over the face, like the front of a ring}. */
 function drawStamp(c,id,x,y,r,f,look,part){
- const s=ST[id];if(!s)return{faces:[]};look=look||{};if(look.tint&&!PEN&&window.SD_TINT)return tinted(c,id,x,y,r,f,look,part);VAR=look.n||0;
+ const s=ST[id];if(!s)return{faces:[]};look=look||{};if(look.tint&&!PEN&&window.SD_TINT)return tinted(c,id,x,y,r,f,look,part);VAR=look.n||0;if(RL)RL.vary(REAL&&look.v?look.v%7919:0);
  c.save();c.lineJoin='round';c.lineCap='round';
  const fc=f&&f!=='none'?f:s.face||'none',ro=look.r||0,turn=()=>{c.translate(x,y);c.rotate(ro);c.translate(-x,-y)};
  if(ro)turn();
@@ -723,11 +723,11 @@ const canReal=id=>!!RL&&RL.has(id);
 function plain(c,id,x,y,r,f,style,look,part){REAL=style==='real'&&canReal(id);try{return drawStamp(c,id,x,y,r,f,look,part)}finally{REAL=false}}
 const isPlain=s=>!s||s==='cartoon'||s==='real',cap=(r,style)=>Math.min(r,isPlain(style)?2000:700),lk=l=>l?(l.s||1)+','+(l.v||0)+','+(l.t===undefined?'':l.t)+','+(l.r||0)+','+(l.n||0)+(l.tint||''):'';
 /* Draws a stamp in an art style and returns the half-size of the area it may cover. */
-function drawStyled(c,id,x,y,r,f,style,col,look){
+function drawStyled(c,id,x,y,r,f,style,col,look,part){
  const s=ST[id];if(s&&s.k)r*=s.k; // giant stars land giant
  r=cap(r,style); // restyled stamps are drawn offscreen first: keep that canvas a sane size
  const E=ext(r,s);
- if(isPlain(style)){plain(c,id,x,y,r,f,style,look);return E}
+ if(isPlain(style)){plain(c,id,x,y,r,f,style,look,part);return E}
  const key=[id,f,r,style,style==='shadow'?col:'',lk(look)].join('|');let cv=CACHE.get(key);
  if(cv)CACHE.delete(key);else{cv=render(id,f,r,style,col,look);if(CACHE.size>=4)CACHE.delete(CACHE.keys().next().value)}
  CACHE.set(key,cv);c.drawImage(cv,x-E,y-E);return E;
@@ -756,6 +756,9 @@ function live(id,x,y,r,f,style,look,maxPx){
  let over=null;if(info.a){over=mk(w,h);const oc=over.getContext('2d');oc.translate(-a,-b);const z=go(oc,'body');oc.save();oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,w,h);oc.restore();
   oc.save();oc.lineJoin=oc.lineCap='round';REAL=style==='real'&&canReal(id);CUR=id;FLAT=style==='flat';try{z.a(oc)}finally{REAL=FLAT=false}oc.restore()}
  return{x:a,y:b,w,h,under,over,faces:info.faces}}
+/* The globes in a realistic stamp, for alive.js. m: how it is stretched. [] when it has none */
+function globes(id,x,y,r,f,look,m){if(!canReal(id)||!ST[id])return[];const c=document.createElement('canvas').getContext('2d'),a=look&&look.r||0,l=Object.assign({},look);delete l.tint;if(ST[id].k)r*=ST[id].k;if(m){c.translate(x,y);c.rotate(a);c.transform(m[0],m[1],m[2],m[3],0,0);c.rotate(-a);c.translate(-x,-y)}return RL.tap(()=>plain(c,id,x,y,cap(r,'real'),f,'real',l,'bare'))}
+const toneFor=(id,look)=>{REAL=canReal(id);try{return toneOf(id,look)}finally{REAL=false}};
 const BLINKS=new Set(['happy','silly','wow','grumpy','fangs','cyclops','threeeye','zigzag','clown','angry','cry','wink','kawaii','mustache']);
 // half-size of the area a stamp may cover at this size and style
 function stampExt(id,r,style){const s=ST[id];if(s&&s.k)r*=s.k;return ext(cap(r,style),s)}
@@ -792,5 +795,5 @@ def('i_animal','Animals','icon',(c,x,y,r)=>{c.save();c.translate(x,y);c.scale(r,
  c.fillStyle='#f4a340';c.fill(p);c.lineWidth=.09;c.strokeStyle=OUT;c.stroke(p);c.restore();return{}},{th:.37,ox:-.04,oy:.05});
 // what space.js, shapes.js and photos.js need to add their stamps
 const kit={ST,def,OUT,LW,rng,starPath,heart,fillStroke,flat:()=>FLAT,real:()=>REAL,variant:()=>VAR,last(id,cat){const s=ST[id];delete ST[id];s.cat=cat;ST[id]=s}};
-window.SD_STAMPS={kit,GROUPS,CATS,FACES,STYLES,ST,drawStamp,drawStyled,drawThumb,sprite,stampExt,starPath,face,live,BLINKS,canReal,firstFace,ready,load,variants};
+window.SD_STAMPS={kit,GROUPS,CATS,FACES,STYLES,ST,drawStamp,drawStyled,drawThumb,sprite,stampExt,starPath,face,live,globes,toneFor,BLINKS,canReal,firstFace,ready,load,variants};
 })();

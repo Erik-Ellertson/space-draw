@@ -82,24 +82,16 @@ function globe(id,r,g,sub){
  const max=[2e6,8e6,16e6][level];while(px>max&&CACHE.size>1){const[k,v]=CACHE.entries().next().value;px-=v.cv.width*v.cv.width;CACHE.delete(k)}
  return hit}
 const LX=-.44,LY=.48,LZ=.758; // where the light comes from: up and to the left, like the cartoon shine
-function surface(D,N,E,B,w,g,sub){
+/* What a world looks like at the point q of its globe, without any light: painter(...) -> paint(qx,qy,qz,X,ny,V), X,ny: where that is on the screen.
+   V: red, green, blue, how much it glows by itself, the slope of the crater walls there (a vector: times the light it gives their shading), and shading that does not turn along.
+   surface() lights it for the paper; alive.js paints the whole globe with it once, flat like a map, and then turns that */
+function painter(w,sub,B){
  const m=w.m&&MAPS[w.m]&&!MAPS[w.m].bad?MAPS[w.m]:null,map=m&&(B<=72?m.small:m.big||m.small),M=map&&map.d,mw=map&&map.w,mh=map&&map.h;
- const lon0=(w.lon||0)*P/180+sub*1.7,lat0=(w.lat||0)*P/180,cr=Math.cos(w.roll||0),sr=Math.sin(w.roll||0),cl=Math.cos(lat0),sl=Math.sin(lat0),co=Math.cos(lon0),so=Math.sin(lon0);
  const col=w.col?rgb(w.col):[150,150,150],kind=map?'map':w.t||'rock',S=w.seed+sub*5,oct=B<60?3:B<160?4:5;
- const atm=w.atm&&rgb(w.atm),cols=w.cols&&w.cols.map(rgb),pale=w.pale&&rgb(w.pale),land=w.land&&w.land.map(rgb),sea=w.sea&&rgb(w.sea),lava=w.glow&&rgb(w.glow),two=w.two&&rgb(w.two),pole=w.pole&&rgb(w.pole),warm=w.warm&&rgb(w.warm),hotc=w.hot&&rgb(w.hot),drk=w.dark&&rgb(w.dark),spot=w.spot&&rgb(w.spot[3]),bright=w.bright&&rgb(w.bright[3]),sunc=w.sun?rgb(w.sun):[255,255,255];
+ const cols=w.cols&&w.cols.map(rgb),pale=w.pale&&rgb(w.pale),land=w.land&&w.land.map(rgb),sea=w.sea&&rgb(w.sea),lava=w.glow&&rgb(w.glow),two=w.two&&rgb(w.two),pole=w.pole&&rgb(w.pole),warm=w.warm&&rgb(w.warm),hotc=w.hot&&rgb(w.hot),drk=w.dark&&rgb(w.dark),spot=w.spot&&rgb(w.spot[3]),bright=w.bright&&rgb(w.bright[3]),sunc=w.sun?rgb(w.sun):[255,255,255];
  const gray=map&&w.col;
- // light in the globe's own frame, for crater walls
- const r1x=LX*cr-LY*sr,r1y=LX*sr+LY*cr,ly=r1y*cl+LZ*sl,lz=-r1y*sl+LZ*cl,lbx=r1x*co+lz*so,lbz=-r1x*so+lz*co;
  const CR=[];if(kind==='rock'||(w.rough&&!map)){let s=Math.floor(S*9973)%2147483646+1;const R=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=0;i<(w.cr||16);i++){const z=R()*2-1,a=R()*2*P,q=Math.sqrt(1-z*z),rad=.05+Math.pow(R(),2.6)*(w.big||.24);CR.push([q*Math.cos(a),z,q*Math.sin(a),rad,Math.cos(rad*1.45)])}}
- const Kt=g.k?Float32Array.from({length:361},(_,i)=>g.k(i/360*2*P-P)):null,edge=B*Math.min(g.rx,g.ry);
- for(let j=0;j<N;j++){const dy=(j+.5-E)/(B*g.ry);if(dy<-1.4||dy>1.4)continue;
-  for(let i=0;i<N;i++){let X=(i+.5-E)/(B*g.rx),Y=dy;
-   if(Kt){const k=Kt[Math.round((Math.atan2(Y,X)+P)*57.29578)]||1;X/=k;Y/=k}
-   const d2=X*X+Y*Y;if(d2>1.12)continue;const d=Math.sqrt(d2);let al=(1-d)*edge+.5;if(al<=0)continue;if(al>1)al=1;
-   const o=(j*N+i)*4,nz=d2<1?Math.sqrt(1-d2):0,ny=-Y;let r,gg,b;
-   // screen -> globe
-   const x1=X*cr-ny*sr,y1=X*sr+ny*cr,qy=y1*cl+nz*sl,z2=-y1*sl+nz*cl,qx=x1*co+z2*so,qz=-x1*so+z2*co;
-   let lit=X*LX+ny*LY+nz*LZ,emit=0,rel=0;
+ return{neb:kind==='neb',paint(qx,qy,qz,X,ny,V){let r,gg,b,emit=0,rel=0,vx=0,vy=0,vz=0;
    if(kind==='map'){
     const lon=Math.atan2(qx,qz),lat=Math.asin(qy<-1?-1:qy>1?1:qy);let u=(lon/(2*P)+.5)*mw-.5,v=(.5-lat/P)*mh-.5;if(u<0)u+=mw;if(v<0)v=0;if(v>mh-1.001)v=mh-1.001;
     const ix=u|0,iy=v|0,fx=u-ix,fy=v-iy,ix2=ix+1>=mw?0:ix+1,a0=(iy*mw+ix)*4,a1=(iy*mw+ix2)*4,b0=a0+mw*4,b1=a1+mw*4;
@@ -132,22 +124,39 @@ function surface(D,N,E,B,w,g,sub){
     const n1=fbm(qx*2.6+S,qy*2.6,qz*2.6,oct),n2=fbm(qx*6+S+40,qy*6,qz*6,oct),k=.55+n2*.9;r=col[0]*k;gg=col[1]*k;b=col[2]*k;
     const cr1=1-Math.min(1,Math.abs(n1-.5)*16),cr2=1-Math.min(1,Math.abs(n2-.5)*11),f=Math.max(cr1,cr2*.6*sm(.45,.6,n1),sm(.6,.72,n1));
     r+=(lava[0]*1.1-r)*f;gg+=(lava[1]*(.55+.6*f)-gg)*f;b+=(lava[2]*(.4+1.5*f*f*f)-b)*f;emit=f*.95
-   }else if(kind==='neb'){
-    const f=fbm(qx*3+S,qy*3,qz*3,oct+1),f2=1-Math.abs(fbm(qx*5+S+20,qy*5,qz*5,oct)-.5)*5,q=sm(.3,.75,f+Math.max(0,f2)*.18);const A=cols[0],C=cols[1],F=cols[2];
-    r=A[0]+(C[0]-A[0])*q;gg=A[1]+(C[1]-A[1])*q;b=A[2]+(C[2]-A[2])*q;if(f2>0){const t=f2*f2*.7;r+=(F[0]-r)*t;gg+=(F[1]-gg)*t;b+=(F[2]-b)*t}
-    D[o]=r;D[o+1]=gg;D[o+2]=b;D[o+3]=255*al*sm(1,.72,d+(f-.5)*.4)*(.55+.45*q);continue
    }else{ // rock and ice: blotches, then craters with a lit wall and a shaded wall
     const n1=fbm(qx*2.1+S,qy*2.1,qz*2.1,oct),n2=fbm(qx*11+S,qy*11,qz*11,3);let k=1+(n1-.5)*(w.v===undefined?.55:w.v)*2+(n2-.5)*.22;
     r=col[0];gg=col[1];b=col[2];if(pale){const t=sm(.5,.68,n1);r+=(pale[0]-r)*t;gg+=(pale[1]-gg)*t;b+=(pale[2]-b)*t}
     let dk=0;
     for(let q=0;q<CR.length;q++){const C=CR[q],dt=qx*C[0]+qy*C[1]+qz*C[2];if(dt<C[4])continue;const an=Math.acos(dt>1?1:dt),t=an/C[3];
      const h=t<1?t*t*1.9-(t>.8?(t-.8)*5.5:0):-(1.45-t)*1.5,s=Math.sin(an)||1e-4;
-     rel+=h*((qx-C[0]*dt)*lbx+(qy-C[1]*dt)*ly+(qz-C[2]*dt)*lbz)/s*-.5*(w.deep||1);if(t<.85)dk=Math.max(dk,(1-t)*(drk?1.6:.22))}
+     {const e=h/s*-.5*(w.deep||1);vx+=e*(qx-C[0]*dt);vy+=e*(qy-C[1]*dt);vz+=e*(qz-C[2]*dt)}if(t<.85)dk=Math.max(dk,(1-t)*(drk?1.6:.22))}
     if(w.groove){const s=Math.sin((qx*.8+qy*.6+(n1-.5)*.6)*46),f=sm(.5,.56,fbm(qx*1.6+S+60,qy*1.6,qz*1.6,2));rel+=s*.13*f*w.groove;k*=1+f*.1*w.groove}
     r*=k;gg*=k;b*=k;if(dk>0){if(dk>1)dk=1;if(drk){r+=(drk[0]-r)*dk;gg+=(drk[1]-gg)*dk;b+=(drk[2]-b)*dk}else{r*=1-dk;gg*=1-dk;b*=1-dk}}
     if(spot){const e=Math.hypot(X-w.spot[0]+(n1-.5)*.3,ny-w.spot[1]),t=sm(w.spot[2],w.spot[2]*.6,e)*.85;r+=(spot[0]-r)*t;gg+=(spot[1]-gg)*t;b+=(spot[2]-b)*t}
     if(bright){const e=Math.hypot(X-w.bright[0],(ny-w.bright[1])*1.6),t=sm(.07,.02,Math.abs(e-w.bright[2]))*.9;r+=(bright[0]-r)*t;gg+=(bright[1]-gg)*t;b+=(bright[2]-b)*t}
    }
+   V[0]=r;V[1]=gg;V[2]=b;V[3]=emit;V[4]=vx;V[5]=vy;V[6]=vz;V[7]=rel}}}
+// how the globe is turned towards us, and the light in its own frame, for crater walls
+function stance(w,sub){const lon=(w.lon||0)*P/180+sub*1.7,lat=(w.lat||0)*P/180,cr=Math.cos(w.roll||0),sr=Math.sin(w.roll||0),cl=Math.cos(lat),sl=Math.sin(lat),co=Math.cos(lon),so=Math.sin(lon),r1x=LX*cr-LY*sr,r1y=LX*sr+LY*cr,ly=r1y*cl+LZ*sl,lz=-r1y*sl+LZ*cl;
+ return{cr,sr,cl,sl,co,so,ly,lbx:r1x*co+lz*so,lbz:-r1x*so+lz*co}}
+function surface(D,N,E,B,w,g,sub){
+ const{cr,sr,cl,sl,co,so,ly,lbx,lbz}=stance(w,sub),{neb,paint}=painter(w,sub,B),V=new Float64Array(8),S=w.seed+sub*5,oct=B<60?3:B<160?4:5,atm=w.atm&&rgb(w.atm),hotc=w.hot&&rgb(w.hot),cols=neb&&w.cols.map(rgb);
+ const Kt=g.k?Float32Array.from({length:361},(_,i)=>g.k(i/360*2*P-P)):null,edge=B*Math.min(g.rx,g.ry);
+ for(let j=0;j<N;j++){const dy=(j+.5-E)/(B*g.ry);if(dy<-1.4||dy>1.4)continue;
+  for(let i=0;i<N;i++){let X=(i+.5-E)/(B*g.rx),Y=dy;
+   if(Kt){const k=Kt[Math.round((Math.atan2(Y,X)+P)*57.29578)]||1;X/=k;Y/=k}
+   const d2=X*X+Y*Y;if(d2>1.12)continue;const d=Math.sqrt(d2);let al=(1-d)*edge+.5;if(al<=0)continue;if(al>1)al=1;
+   const o=(j*N+i)*4,nz=d2<1?Math.sqrt(1-d2):0,ny=-Y;let r,gg,b;
+   // screen -> globe
+   const x1=X*cr-ny*sr,y1=X*sr+ny*cr,qy=y1*cl+nz*sl,z2=-y1*sl+nz*cl,qx=x1*co+z2*so,qz=-x1*so+z2*co;
+   let lit=X*LX+ny*LY+nz*LZ;
+   if(neb){
+    const f=fbm(qx*3+S,qy*3,qz*3,oct+1),f2=1-Math.abs(fbm(qx*5+S+20,qy*5,qz*5,oct)-.5)*5,q=sm(.3,.75,f+Math.max(0,f2)*.18);const A=cols[0],C=cols[1],F=cols[2];
+    r=A[0]+(C[0]-A[0])*q;gg=A[1]+(C[1]-A[1])*q;b=A[2]+(C[2]-A[2])*q;if(f2>0){const t=f2*f2*.7;r+=(F[0]-r)*t;gg+=(F[1]-gg)*t;b+=(F[2]-b)*t}
+    D[o]=r;D[o+1]=gg;D[o+2]=b;D[o+3]=255*al*sm(1,.72,d+(f-.5)*.4)*(.55+.45*q);continue
+   }
+   paint(qx,qy,qz,X,ny,V);r=V[0];gg=V[1];b=V[2];const emit=V[3],rel=V[4]*lbx+V[5]*ly+V[6]*lbz+V[7];
    // day side, soft edge to the night side (never quite black, so a face still shows)
    lit+=rel*(lit>0?1:.2);const day=lit<=-.08?0:sm(-.08,1,lit)*.35+Math.max(0,lit)*.78,sh=.13+day*1.02;let f=sh>emit?sh:emit;
    r*=f;gg*=f;b*=f;
@@ -157,9 +166,13 @@ function surface(D,N,E,B,w,g,sub){
    D[o]=r;D[o+1]=gg;D[o+2]=b;D[o+3]=255*al}}
 }
 function put(c,h,x,y,r){const s=r/h.B;c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(h.cv,x-h.E*s,y-h.E*s,h.E*2*s,h.E*2*s)}
+/* For alive.js. TAP: a list; as long as there is one nothing is painted, every globe only says where it is. STILL: no eruptions.
+   VARY: a number that belongs to the stamp: its star has other blotches, and its eruptions stand somewhere else */
+let TAP=null,STILL=false,VARY=0;
 const pix=(c,r)=>{const t=c.getTransform?c.getTransform():null;return r*(t?Math.hypot(t.a,t.b):1)};
 // a planet or moon. g: {rx, ry, k, rot, key}
 function body(c,id,x,y,r,g,sub){
+ if(TAP){TAP.push({id,x,y,r,g,sub:sub||0,m:c.getTransform()});return}
  const w=W[id],h=globe(id,pix(c,r*Math.max(1,g.rx,g.ry)),g,sub);
  if(w.atm&&w.t!=='neb'){const q=w.atm,[R,G,B]=rgb(q),gr=c.createRadialGradient(x,y,r*.97,x,y,r*1.13);gr.addColorStop(0,`rgba(${R},${G},${B},.5)`);gr.addColorStop(1,`rgba(${R},${G},${B},0)`);if(g.rx===1&&g.ry===1){c.fillStyle=gr;c.beginPath();c.arc(x,y,r*1.13,0,7);c.fill()}}
  if(g.rot){c.save();c.translate(x,y);c.rotate(g.rot);put(c,h,0,0,r);c.restore()}else put(c,h,x,y,r)}
@@ -168,11 +181,12 @@ function body(c,id,x,y,r,g,sub){
  Colour follows temperature. Cool ones boil in big blotches, hot ones are smooth; the edge is always darker and redder (limb darkening). */
 const TC={M:['#5e1204','#e2481a','#ffb46a'],K:['#8a3306','#f58a2c','#ffdf9c'],G:['#b05a08','#ffc23c','#fffbe0'],F:['#b08c40','#ffeeb4','#ffffff'],A:['#7f90c0','#e6ecff','#ffffff'],B:['#3f62b8','#a9c6ff','#ffffff'],O:['#2a48a8','#7ea4ff','#f0f5ff']};
 function star(c,x,y,r,T,seed,o){
- o=o||{};const g={rx:o.rx||1,ry:o.ry||1,k:o.k||null},cool=T==='M'||T==='K',B=bucket(pix(c,r)),key=['*',T,seed,o.cells||0,g.rx,B].join('|'),C=TC[T].map(rgb);
+ o=o||{};const vi=VARY%4;if(TAP){TAP.push({T,seed,x,y,r,o,vi,m:c.getTransform()});return}
+ const g={rx:o.rx||1,ry:o.ry||1,k:o.k||null},cool=T==='M'||T==='K',B=bucket(pix(c,r)),key=['*',T,seed,vi,o.cells||0,g.rx,B].join('|'),C=TC[T].map(rgb);
  // corona: a tight bright rim and a wide soft glow, a little uneven
  if(o.glow!==0){const R=r*(o.glow||1.5)*1.12,q=C[1].join(','),gr=c.createRadialGradient(x,y,r*.9,x,y,R);gr.addColorStop(0,`rgba(${C[2].join(',')},.75)`);gr.addColorStop(.12,`rgba(${q},.42)`);gr.addColorStop(.45,`rgba(${q},.13)`);gr.addColorStop(1,`rgba(${q},0)`);c.fillStyle=gr;c.beginPath();c.arc(x,y,R,0,7);c.fill()}
  let h=CACHE.get(key);
- if(!h){const E=Math.ceil(B*Math.max(g.rx,g.ry)*(g.k?1.25:1))+2,N=E*2,cv=document.createElement('canvas');cv.width=cv.height=N;const x2=cv.getContext('2d'),img=x2.createImageData(N,N),D=img.data,S=(seed%97)*1.37+5,oct=B<60?3:5,fr=o.cells?2.3+o.cells*.12:cool?7:10,amt=o.cells?1.05:cool?.75:T==='G'?.5:.22;
+ if(!h){const E=Math.ceil(B*Math.max(g.rx,g.ry)*(g.k?1.25:1))+2,N=E*2,cv=document.createElement('canvas');cv.width=cv.height=N;const x2=cv.getContext('2d'),img=x2.createImageData(N,N),D=img.data,S=(seed%97)*1.37+5+vi*11.3,oct=B<60?3:5,fr=o.cells?2.3+o.cells*.12:cool?7:10,amt=o.cells?1.05:cool?.75:T==='G'?.5:.22;
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){let X=(i+.5-E)/(B*g.rx),Y=(j+.5-E)/(B*g.ry);if(g.k){const k=g.k(Math.atan2(Y,X));X/=k;Y/=k}
    const d2=X*X+Y*Y;if(d2>1.1)continue;const d=Math.sqrt(d2);let al=(1-d)*B*Math.min(g.rx,g.ry)+.5;if(al<=0)continue;if(al>1)al=1;const z=d2<1?Math.sqrt(1-d2):0;
    const n=fbm(X*fr+S,Y*fr,z*fr,oct),fine=vn(X*fr*5+S,Y*fr*5,z*fr*5),big=fbm(X*1.6+S+30,Y*1.6,z*1.6,3);
@@ -184,7 +198,7 @@ function star(c,x,y,r,T,seed,o){
  put(c,h,x,y,r)}
 // glowing arches of gas standing on the edge of a star. at: angle, w: how wide apart the feet are (radians), hgt: height
 function flare(c,x,y,r,at,w,hgt,T,seed){
- const C=TC[T].map(rgb);let s=seed*131+7;const R=()=>(s=(s*16807)%2147483647)/2147483647;c.save();c.globalCompositeOperation='lighter';c.lineCap='round';
+ if(TAP||STILL)return;const own=!TC[T],C=(TC[T]||T).map(rgb);if(!own)at+=VARY*1.9;let s=seed*131+7;const R=()=>(s=(s*16807)%2147483647)/2147483647;c.save();c.globalCompositeOperation='lighter';c.lineCap='round';
  const px=Math.cos(at),py=Math.sin(at),q=c.createRadialGradient(x+px*r,y+py*r,0,x+px*r,y+py*r,r*hgt*1.3);q.addColorStop(0,`rgba(${C[1].join(',')},.55)`);q.addColorStop(1,`rgba(${C[1].join(',')},0)`);c.fillStyle=q;c.beginPath();c.arc(x+px*r,y+py*r,r*hgt*1.3,0,7);c.fill();
  for(let i=0;i<16;i++){const k=.45+R()*.62,a0=at-w*k*(.8+R()*.4),a1=at+w*k*(.8+R()*.4),h=hgt*k*1.42*(.8+R()*.35),hot=i>10;
   c.strokeStyle=`rgba(${(hot?C[2]:C[1]).join(',')},${hot?.5:.3})`;c.lineWidth=r*(hot?.014:.035)*(.6+R());
@@ -193,7 +207,7 @@ function flare(c,x,y,r,at,w,hgt,T,seed){
 
 // an eruption: a wide sheet of glowing gas tearing loose from the edge and leaning over, with blobs thrown clear. hgt: how far it reaches
 function burst(c,x,y,r,at,hgt,T,seed){
- const C=TC[T].map(rgb);let s=seed*173+11;const R=()=>(s=(s*16807)%2147483647)/2147483647,col=(q,a)=>`rgba(${q.join(',')},${a})`,warm=[255,150,50];c.save();c.globalCompositeOperation='lighter';c.lineCap='round';c.translate(x,y);c.rotate(at);
+ if(TAP||STILL)return;const own=!TC[T],C=(TC[T]||T).map(rgb);if(!own)at+=VARY*1.9;let s=seed*173+11;const R=()=>(s=(s*16807)%2147483647)/2147483647,col=(q,a)=>`rgba(${q.join(',')},${a})`,warm=[255,150,50];c.save();c.globalCompositeOperation='lighter';c.lineCap='round';c.translate(x,y);c.rotate(at);
  // threads side by side: rooted along the edge (u = -1..1), drawn together above it, then fanning out and bending sideways
  const pt=(u,t)=>{const w=.15*(1-t)*(1-t)+.05+.2*t*t;return[r*(Math.sqrt(1-Math.pow(u*.15,2))-.015+hgt*t*(1-.12*u*u)),r*(u*w+hgt*.75*Math.pow(t,1.8))]};
  for(let i=0;i<46;i++){const hot=i>30,u=(R()*2-1)*(hot?.55:1),end=.5+R()*.5,ph=R()*6.283,wob=.012+R()*.016;c.beginPath();
@@ -233,7 +247,8 @@ function cloud(c,x,y,r,cols,seed,al,hole,sx,sy){
   x2.putImageData(img,0,0);h={cv,E:B,B};CACHE.set(key,h)}
  c.save();c.globalAlpha=al||1;c.translate(x,y);c.scale(sx||1,sy||1);put(c,h,0,0,r);c.restore()}
 
-window.SD_REAL={addPhoto,photo,fit,burst,has,ready,load,body,star,flare,ring,saturn,cloud,W,
+window.SD_REAL={tap(f){TAP=[];try{f();return TAP}finally{TAP=null}},// nothing but the globes of a tap list, exactly the way they were painted, on c with its corner at x,y
+ globesOnly(c,l,x,y){for(const b of l){const m=b.m;c.setTransform(m.a,m.b,m.c,m.d,m.e-x,m.f-y);if(b.T){VARY=b.vi;star(c,b.x,b.y,b.r,b.T,b.seed,b.o)}else body(c,b.id,b.x,b.y,b.r,b.g,b.sub)}},still(f){STILL=true;try{return f()}finally{STILL=false}},vary(v){VARY=v},inside:{painter,stance,W,TC,fbm,vn,sm,rgb,bucket,light:[LX,LY,LZ]},addPhoto,photo,fit,burst,has,ready,load,body,star,flare,ring,saturn,cloud,W,
  // how dark the middle of a globe is: dark worlds get light face lines
  dark(id){if(PH[id])return!!PH[id].dark;const w=W[id];if(!w)return false;const q=w.col||w.sea||(w.cols&&w.cols[0]);if(!q)return false;const[r,g,b]=rgb(q);return r*.3+g*.59+b*.11<82},
  // how fast this device is at exactly this kind of work, in ms (best of a few tries)
