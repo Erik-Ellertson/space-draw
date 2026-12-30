@@ -5,7 +5,7 @@
    - erased: stays gone, also after the move
    - another stamp on top: stays where it is
    A record is never changed, only replaced, so undo and redo can go back to an older list of records. All positions are in paper pixels.
-   record: {q: the stamp's look, x, y, rot, bx, by, w, h, z: u and p, packed, deco: what stuck to it}. full(record) -> {u, p} as pixels */
+   record: {q: the stamp's look (q.m: how it is stretched, see select.js), x, y, rot, bx, by, w, h, z: u and p, packed, deco: what stuck to it}. full(record) -> {u, p} as pixels */
 (function(){
 const U=im=>new Uint32Array(im.data.buffer),mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const cvOf=im=>{const c=mk(im.width,im.height);c.getContext('2d').putImageData(im,0,0);return c};
@@ -78,15 +78,19 @@ function lift(o,ctx,list,solo,bg){
   c[i]=u[i]}
  let deco=o.deco||null;
  if(any||holes){const D=mk(w,h),dc=D.getContext('2d',{willReadFrequently:true}),E=mk(w,h),ec=E.getContext('2d',{willReadFrequently:true});
-  if(deco){place(dc,deco,'im',o.x-o.bx,o.y-o.by,o.rot,o.q.r);place(ec,deco,'er',o.x-o.bx,o.y-o.by,o.rot,o.q.r)}
+  if(deco){place(dc,deco,'im',o.x-o.bx,o.y-o.by,o.rot,o.q.r,o.q.m);place(ec,deco,'er',o.x-o.bx,o.y-o.by,o.rot,o.q.r,o.q.m)}
   if(holes){const H=cvOf(er);ec.drawImage(H,0,0);dc.globalCompositeOperation='destination-out';dc.drawImage(H,0,0);dc.globalCompositeOperation='source-over'}
   if(any){const N=cvOf(im);dc.drawImage(N,0,0);ec.globalCompositeOperation='destination-out';ec.drawImage(N,0,0)}
-  deco=decoOf(dc.getImageData(0,0,w,h),ec.getImageData(0,0,w,h),{dx:o.x-o.bx,dy:o.y-o.by,rot:o.rot,r:o.q.r})}
+  deco=decoOf(dc.getImageData(0,0,w,h),ec.getImageData(0,0,w,h),Object.assign({dx:o.x-o.bx,dy:o.y-o.by,rot:o.rot,r:o.q.r},o.q.m&&{m:o.q.m}))}
  return{list:forget(list,o,others,solo,cur),under:cvOf(cur),deco}}
 const CV=store(8e6),pic=(d,k)=>{let v=CV.get(d);if(!v){const[e,i]=unpack(d.z,d.w*d.h),c=a=>cvOf(new ImageData(new Uint8ClampedArray(a.buffer),d.w,d.h));v=CV.put(d,{im:c(i),er:c(e)},d.w*d.h*8)}return v[k]};
-function place(c,d,k,x,y,rot,r){c.save();c.translate(x,y);c.rotate(rot-d.rot);const z=r/d.r;c.scale(z,z);c.drawImage(pic(d,k),-d.dx,-d.dy);c.restore()}
+// from how the stamp lay when d was painted on it to how it lies now: the old way undone, then the new one. Without a stretch that is a turn and a size
+function place(c,d,k,x,y,rot,r,m){c.save();c.translate(x,y);const z=r/d.r;
+ if(m||d.m){c.rotate(rot);if(m)c.transform(m[0],m[1],m[2],m[3],0,0);c.scale(z,z);if(d.m){const[a,b,e,f]=d.m,t=a*f-b*e;c.transform(f/t,-b/t,-e/t,a/t,0,0)}c.rotate(-d.rot)}
+ else{c.rotate(rot-d.rot);c.scale(z,z)}
+ c.drawImage(pic(d,k),-d.dx,-d.dy);c.restore()}
 // what stuck to a stamp, on a canvas that holds only that stamp
-function dress(c,d,x,y,rot,r){c.save();c.globalCompositeOperation='destination-out';place(c,d,'er',x,y,rot,r);c.restore();place(c,d,'im',x,y,rot,r)}
+function dress(c,d,x,y,rot,r,m){c.save();c.globalCompositeOperation='destination-out';place(c,d,'er',x,y,rot,r,m);c.restore();place(c,d,'im',x,y,rot,r,m)}
 /* A stamp was taken away: the pictures that the stamps on top of it keep must not show it any more. Their soft edges were mixed with its colours,
    so those pixels are mixed again. Goes up through the pile: was / now = what the next one sees below it, before and after. cur: the paper there, gets the same */
 function forget(list,o,others,solo,cur){
