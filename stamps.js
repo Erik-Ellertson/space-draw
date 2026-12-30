@@ -619,23 +619,34 @@ PT('p_stardust','Stardust',(c,x,y,r)=>{const R=rng(55);for(let i=0;i<9;i++){cons
 PT('p_horns','Horns',(c,x,y,r)=>{for(const s of[-1,1]){c.beginPath();c.moveTo(x+s*r*.25,y+r*.4);c.quadraticCurveTo(x+s*r*1.0,y+r*.3,x+s*r*.9,y-r*.6);c.quadraticCurveTo(x+s*r*.6,y,x+s*r*.7,y+r*.4);c.closePath();fillStroke(c,'#fff5e0',r)}},{th:.38});
 PT('p_antenna','Antennae',(c,x,y,r)=>{c.lineWidth=LW(r);c.strokeStyle=OUT;for(const s of[-1,1]){c.beginPath();c.moveTo(x+s*r*.2,y+r*.7);c.quadraticCurveTo(x+s*r*.2,y-r*.2,x+s*r*.6,y-r*.5);c.stroke();c.beginPath();c.arc(x+s*r*.62,y-r*.55,r*.16,0,7);fillStroke(c,'#ffd23f',r)}},{th:.38});
 
-/* look: {s: face size (1 = normal), v: seed for the small differences, r: turned by this much, clockwise, n: which picture of a realistic animal, 0 = the first}. part 'body' leaves the faces out (blinking redraws them on top).
+/* look: {s: face size (1 = normal), v: seed for the small differences, r: turned by this much, clockwise, n: which picture of a realistic animal, 0 = the first, tint: another main colour (tint.js)}. part 'body' leaves the faces out (blinking redraws them on top), 'bare' also what lies over them.
    Returns {faces: [{x,y,r,f,ink,v}], a: the part drawn over the face, like the front of a ring}. */
 function drawStamp(c,id,x,y,r,f,look,part){
- const s=ST[id];if(!s)return{faces:[]};look=look||{};VAR=look.n||0;
+ const s=ST[id];if(!s)return{faces:[]};look=look||{};if(look.tint&&!PEN&&window.SD_TINT)return tinted(c,id,x,y,r,f,look,part);VAR=look.n||0;
  c.save();c.lineJoin='round';c.lineCap='round';
  const fc=f&&f!=='none'?f:s.face||'none',ro=look.r||0,turn=()=>{c.translate(x,y);c.rotate(ro);c.translate(-x,-y)};
  if(ro)turn();
  if(s.tail)aim(look.t!==undefined?look.t:look.v?look.v*.6180339887%1*2*P:AIM0); // look.t: this way; else a random way that belongs to the seed; menus: upper right
  CUR=id;BODIES=[];const o=s.draw(c,x,y,r,fc)||{},bodies=BODIES;BODIES=null;
  const faces=o.f&&fc!=='none'?faceList(o,bodies,r,fc,look,REAL&&RL.dark(id)):[];
- if(part!=='body')for(const q of faces)face(c,q.x,q.y,q.r,q.f,q.ink,{s:q.v,L:q.L,bk:q.bk});
- if(o.a)o.a();
+ if(!part)for(const q of faces)face(c,q.x,q.y,q.r,q.f,q.ink,{s:q.v,L:q.L,bk:q.bk});
+ if(o.a&&part!=='bare')o.a();
  c.restore();if(!ro)return{faces,a:o.a};
  // turned: say where the faces ended up, for the blinking
  const C=Math.cos(ro),N=Math.sin(ro);for(const q of faces){const X=q.x-x,Y=q.y-y;q.x=x+X*C-Y*N;q.y=y+X*N+Y*C;q.t=ro}
  return{faces,a:o.a&&(k=>{k.save();k.translate(x,y);k.rotate(ro);k.translate(-x,-y);o.a();k.restore()})};
 }
+/* The same with another main colour: the body is drawn on a canvas of its own and coloured there, then come the faces, untouched, and what lies over them.
+   Only the part that c can show is made, so a giant costs no more than the paper */
+const TONES=new Map();
+function toneOf(id,l){const k=[id,REAL,FLAT,l.n||0].join('|');let t=TONES.get(k);if(t)return t;const E=ext(36,ST[id]),cv=document.createElement('canvas');cv.width=cv.height=2*E;const c=cv.getContext('2d',{willReadFrequently:true}),px=PIX;PIX=0;drawStamp(c,id,E,E,36,'none',{n:l.n},'body');PIX=px;
+ t=SD_TINT.tone(c.getImageData(0,0,2*E,2*E).data);if(!REAL||RL.ready(pic(id,l.n),0))TONES.set(k,t);return t}
+function tinted(c,id,x,y,r,f,look,part){const l=Object.assign({},look);delete l.tint;const t=toneOf(id,l),E=ext(r,ST[id]),m=c.getTransform().inverse(),W=c.canvas.width,H=c.canvas.height,P=[[0,0],[W,0],[0,H],[W,H]].map(([a,b])=>[a*m.a+b*m.c+m.e,a*m.b+b*m.d+m.f]),X=P.map(p=>p[0]),Y=P.map(p=>p[1]);
+ const x0=Math.floor(Math.max(x-E,Math.min(...X))),y0=Math.floor(Math.max(y-E,Math.min(...Y))),w=Math.max(1,Math.ceil(Math.min(x+E,Math.max(...X)))-x0),h=Math.max(1,Math.ceil(Math.min(y+E,Math.max(...Y)))-y0);
+ const layer=(over,part)=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;const q=cv.getContext('2d',{willReadFrequently:true});q.translate(-x0,-y0);const o=drawStamp(q,id,x,y,r,f,l,part||'body');if(over){if(!o.a)return o;q.clearRect(x0,y0,w,h);q.save();q.lineJoin=q.lineCap='round';o.a(q);q.restore()}
+  const im=q.getImageData(0,0,w,h);SD_TINT.apply(im.data,look.tint,t);q.putImageData(im,0,0);c.drawImage(cv,x0,y0);return o};
+ const wears=!part&&(f&&f!=='none'||ST[id].face),o=layer(false,wears?'bare':part);if(wears){c.save();c.lineJoin=c.lineCap='round';for(const q of o.faces)face(c,q.x,q.y,q.r,q.f,q.ink,{s:q.v,t:q.t||0,L:q.L,bk:q.bk});c.restore();layer(true)}
+ return{faces:o.faces,a:o.a&&(()=>layer(true))}}
 // the stamp's main face, plus one more on each smaller body as the face size goes past 1: the biggest body first, all of them near the top
 function faceList(o,bodies,r,fc,look,dark){
  const k=look.s||1,v=look.v||0,[fx,fy,fr]=o.f,ink=o.ink||(dark?'#fff':undefined),out=[{x:fx,y:fy,r:fr*k,f:fc,ink,v,bk:ST[CUR].beak||o.open}];
@@ -699,7 +710,7 @@ function pencil(cv,c,id,f,r,look){
  TR.set(k,t);K.draw(cv,c,t,r)}
 function render(id,f,r,style,col,look){
  const E=ext(r,ST[id]),cv=document.createElement('canvas');cv.width=cv.height=E*2;const c=cv.getContext('2d',{willReadFrequently:true});
- if(style==='outline'&&window.SD_COLORING){pencil(cv,c,id,f,r,look);return cv}
+ if(style==='outline'&&window.SD_COLORING){pencil(cv,c,id,f,r,look);if(look&&look.tint&&window.SD_TINT){const im=c.getImageData(0,0,E*2,E*2);SD_TINT.lines(im.data,look.tint);c.putImageData(im,0,0)}return cv}
  let body=null;FLAT=style!=='cartoon'&&style!=='sticker';PIX=style==='pixel'?block(r):0;
  try{drawStamp(c,id,E,E,r,f,look);
   if(style==='pixel'&&f!=='none'){body=document.createElement('canvas');body.width=body.height=E*2;drawStamp(body.getContext('2d'),id,E,E,r,'none')}}
@@ -710,7 +721,7 @@ const CACHE=new Map();
 // monsters, face parts and heads have no realistic version: they fall back to the cartoon
 const canReal=id=>!!RL&&RL.has(id);
 function plain(c,id,x,y,r,f,style,look,part){REAL=style==='real'&&canReal(id);try{return drawStamp(c,id,x,y,r,f,look,part)}finally{REAL=false}}
-const isPlain=s=>!s||s==='cartoon'||s==='real',cap=(r,style)=>Math.min(r,isPlain(style)?2000:700),lk=l=>l?(l.s||1)+','+(l.v||0)+','+(l.t===undefined?'':l.t)+','+(l.r||0)+','+(l.n||0):'';
+const isPlain=s=>!s||s==='cartoon'||s==='real',cap=(r,style)=>Math.min(r,isPlain(style)?2000:700),lk=l=>l?(l.s||1)+','+(l.v||0)+','+(l.t===undefined?'':l.t)+','+(l.r||0)+','+(l.n||0)+(l.tint||''):'';
 /* Draws a stamp in an art style and returns the half-size of the area it may cover. */
 function drawStyled(c,id,x,y,r,f,style,col,look){
  const s=ST[id];if(s&&s.k)r*=s.k; // giant stars land giant

@@ -92,9 +92,10 @@ function place(c,d,k,x,y,rot,r,m){c.save();c.translate(x,y);const z=r/d.r;
 // what stuck to a stamp, on a canvas that holds only that stamp
 function dress(c,d,x,y,rot,r,m){c.save();c.globalCompositeOperation='destination-out';place(c,d,'er',x,y,rot,r,m);c.restore();place(c,d,'im',x,y,rot,r,m)}
 /* A stamp was taken away: the pictures that the stamps on top of it keep must not show it any more. Their soft edges were mixed with its colours,
-   so those pixels are mixed again. Goes up through the pile: was / now = what the next one sees below it, before and after. cur: the paper there, gets the same */
-function forget(list,o,others,solo,cur){
- const{u:B,p:P}=full(o),was=new Uint32Array(P),now=new Uint32Array(B),live=new Uint8Array(was.length),fresh=new Map();for(let k=0;k<was.length;k++)live[k]=was[k]!==B[k]?1:0;
+   so those pixels are mixed again. Goes up through the pile: was / now = what the next one sees below it, before and after. cur: the paper there, gets the same.
+   to: {p, rec} when o is not gone but looks different now: its new picture and the record that takes its place */
+function forget(list,o,others,solo,cur,to){
+ const{u:B0,p:P}=full(o),B=to?to.p:B0,was=new Uint32Array(P),now=new Uint32Array(B),live=new Uint8Array(was.length),fresh=new Map();for(let k=0;k<was.length;k++)live[k]=was[k]!==B[k]?1:0;
  for(const q of others){const x0=Math.max(o.bx,q.bx),y0=Math.max(o.by,q.by),x1=Math.min(o.bx+o.w,q.bx+q.w),y1=Math.min(o.by+o.h,q.by+q.h);if(x1<=x0||y1<=y0)continue;
   const{u,p}=full(q);let v=null,w,A,ub,pb,vb,wb;
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=(y-q.by)*q.w+x-q.bx,k=(y-o.by)*o.w+x-o.bx;if(!live[k]||u[i]!==was[k])continue;
@@ -105,7 +106,19 @@ function forget(list,o,others,solo,cur){
   if(v)fresh.set(q,packed(Object.assign({},q),v,w))}
  // o's own pixels are already back to what was under it; here come the mixed edges of the ones on top
  const c=U(cur);for(let k=0;k<c.length;k++)if(live[k]&&was[k]!==P[k]&&c[k]===was[k])c[k]=now[k];
- return list.filter(q=>q!==o).map(q=>fresh.get(q)||q)}
+ return(to?list.map(q=>q===o?to.rec:q):list.filter(q=>q!==o)).map(q=>fresh.get(q)||q)}
+/* Stamp o gets the look of o2 (same shape, other colours) where it lies: what is on top stays on top. pic: o2 alone, like solo(o). paint(data, use): colours
+   what was painted on it. -> {now: the paper there · list · rec · clean: there was nothing on it and nothing over it} */
+function swap(o,o2,ctx,list,solo,pic,paint){const w=o.w,h=o.h,cur=ctx.getImageData(o.bx,o.by,w,h),c=U(cur),{u,p}=full(o),others=list.slice(list.indexOf(o)+1),A=px(solo(o)),cover=new Uint8Array(w*h);let clean=true,mine=0;
+ const t=cvOf(new ImageData(new Uint8ClampedArray(u.slice().buffer),w,h)),tc=t.getContext('2d',{willReadFrequently:true});tc.drawImage(pic,0,0);const n=U(tc.getImageData(0,0,w,h));
+ for(let i=0;i<n.length;i++)if(p[i]===u[i])n[i]=u[i];
+ for(const q of others){const x0=Math.max(o.bx,q.bx),y0=Math.max(o.by,q.by),x1=Math.min(o.bx+w,q.bx+q.w),y1=Math.min(o.by+h,q.by+q.h);if(x1<=x0||y1<=y0)continue;const f=full(q),Q=px(solo(q));
+  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=(y-o.by)*w+x-o.bx,k=(y-q.by)*q.w+x-q.bx;if(Q[k*4+3]>0&&f.p[k]!==f.u[k]){cover[i]=1;clean=false}}}
+ const on=new Uint8Array(w*h);for(let i=0;i<c.length;i++){if(cover[i]||p[i]===u[i])continue;if(c[i]===p[i])c[i]=n[i];else if(A[i*4+3]>100&&c[i]!==u[i]){on[i]=1;mine++;clean=false}}
+ if(mine)paint(cur.data,i=>on[i]===1);
+ const rec=packed(Object.assign({},o,o2),u,n),l=forget(list,o,others,solo,cur,{p:n,rec});return{now:cvOf(cur),list:l,rec,clean}}
+// what stuck to a stamp, coloured too
+function dye(d,paint){const[e,i]=unpack(d.z,d.w*d.h);paint(new Uint8ClampedArray(i.buffer));const r=Object.assign({},d,{z:pack(e,i)});return r}
 // the border of the marked cells m, grown by gap cells: loops of points in cells, without holes and crumbs
 function around(m,w,h,gap){
  const g=SD_COLORING.grow(m,w,h,Math.max(1.5,gap)),area=P=>{let s=0;for(let i=0;i<P.length;i+=2){const j=(i+2)%P.length;s+=P[i]*P[j+1]-P[j]*P[i+1]}return s/2};
@@ -123,5 +136,5 @@ function outline(cv,gap){
  const a=c.getImageData(0,0,N,N).data,m=new Uint8Array(N*N);for(let i=0;i<m.length;i++)m[i]=a[i*4+3]>60?1:0;
  return around(m,N,N,gap/k).map(P=>P.map(v=>(v-N/2)*k))}
 const meets=(a,b)=>a.bx<b.bx+b.w&&b.bx<a.bx+a.w&&a.by<b.by+b.h&&b.by<a.by+a.h;
-window.SD_MOVE={record,bytes,full,adopt,store,state,lift,dress,shape,outline,meets};
+window.SD_MOVE={record,bytes,full,adopt,store,state,lift,dress,shape,outline,meets,swap,dye};
 })();

@@ -10,7 +10,7 @@ val webAssets = layout.buildDirectory.dir("webassets")
 val printerFile = (providers.gradleProperty("printer").orNull ?: "private/printer.txt").let { webRoot.resolve(it) }.takeIf { it.isFile }
 val copyWeb by tasks.registering(Sync::class) {
     from(webRoot) {
-        include("index.html", "real.js", "stamps.js", "shapes.js", "space.js", "photos.js", "coloring.js", "movers.js", "select.js", "sounds.js", "chomper.js", "devour.js", "spray.js", "fly.js", "maps/*.webp", "space/*.webp", "photos/*.webp", "manifest.webmanifest", "icon-192.png", "fonts/*.woff2", "voice/*.mp3")
+        include("index.html", "real.js", "stamps.js", "shapes.js", "space.js", "photos.js", "coloring.js", "movers.js", "select.js", "tint.js", "sounds.js", "chomper.js", "devour.js", "spray.js", "fly.js", "maps/*.webp", "space/*.webp", "photos/*.webp", "manifest.webmanifest", "icon-192.png", "fonts/*.woff2", "voice/*.mp3")
         // the photo face and recorded voice for the chomper: only on the computer that has them, never in git
         include("private/face-*.webp", "private/chomp-*.ogg", "private/laugh-*.ogg", "private/villain-*.ogg", "private/raspberry*", "private/name.txt")
     }

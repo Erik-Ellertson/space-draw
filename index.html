@@ -165,7 +165,7 @@ body:not(.ysty) #mtab span:first-child,.ysty #mtab span:last-child{background:#f
 #mvh svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 #mvh[hidden]{display:none}
 .mv:not(.pk) .mods,.mv:not(.pk) .sizers{opacity:.35;pointer-events:none}
-.sizers{display:grid;gap:2px}
+.sizers{display:grid;gap:2px}.sizers[hidden]{display:none}
 .sizer{display:flex;align-items:center;gap:10px;padding:0 4px}
 #fsizer.off{opacity:.35}
 #fsizer input,#spdr input{height:36px}
@@ -397,6 +397,7 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
    <div class="mod" id="facem"><span class="ml" aria-hidden="true">Face</span><div class="sc"><div class="row" id="faces" aria-label="Face for this stamp"></div></div></div>
    <div class="mod" id="stylem"><span class="ml" aria-hidden="true">Style</span><div class="sc"><div class="row" id="styles" aria-label="Art style for this stamp"></div></div></div>
   </div>
+  <div class="seg" id="fmode" role="group" aria-label="Fill kind" hidden></div>
   <div class="seg" id="emode" role="group" aria-label="Eraser kind" hidden></div>
   <div class="seg" id="hmode" role="group" aria-label="Black hole kind" hidden><button data-m="swirl"><svg viewBox="0 0 24 24"><path d="M12 12a2 2 0 012 2c0 2-2 3-4 3-3 0-5-2-5-5 0-4 3-7 7-7 5 0 8 4 8 8"/></svg>Swirl</button><button data-m="eat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.4" fill="currentColor"/><path d="M3 4l4 1-1 3zM20 3l1 4-4 0zM21 20l-4-1 2-3zM4 21l0-4 3 1z" fill="currentColor" stroke-width="1"/></svg>Swallow</button></div>
   <div class="spm" id="spm" hidden>
@@ -614,6 +615,7 @@ input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--acc)}
 <script src="spray.js"></script>
 <script src="fly.js"></script>
 <script src="coloring.js"></script>
+<script src="tint.js"></script>
 <script src="movers.js"></script>
 <script src="select.js"></script>
 <script>
@@ -653,7 +655,7 @@ const ERASERS=[
 const isEr=t=>t==='eraser'||t==='hole'||t==='chomp';
 const lget=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lset=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
-const S={tool:'brush',color:'#3557d6',bg:lget('spacedoodles.bg')||'stars',size:14,ssize:50,hsize:60,csize:46,psize:26,hmode:lget('spacedoodles.hole')==='eat'?'eat':'swirl',fscale:1,seed:1+(Math.random()*2e9|0),mmode:lget('spacedoodles.move')==='lasso'?'lasso':'hand',er:isEr(lget('spacedoodles.eraser'))?lget('spacedoodles.eraser'):'eraser',cat:'planets',sub:'planets',open:true,stamp:'earth',face:'none',faces:{},style:'cartoon',rot:0,fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
+const S={tool:'brush',color:'#3557d6',bg:lget('spacedoodles.bg')||'stars',size:14,ssize:50,hsize:60,csize:46,psize:26,hmode:lget('spacedoodles.hole')==='eat'?'eat':'swirl',fscale:1,seed:1+(Math.random()*2e9|0),fmode:lget('spacedoodles.fill')==='tint'?'tint':'fill',mmode:lget('spacedoodles.move')==='lasso'?'lasso':'hand',er:isEr(lget('spacedoodles.eraser'))?lget('spacedoodles.eraser'):'eraser',cat:'planets',sub:'planets',open:true,stamp:'earth',face:'none',faces:{},style:'cartoon',rot:0,fingers:true,penSeen:false,cur:null,sound:lget('spacedoodles.sound')!=='off'};
 /* ---------- settings (tap the title) ----------
  null = automatic. Kept in one little JSON note on the device. */
 const O=Object.assign({vol:80,real:true,voice:true,robot:null,ha:true,hee:false,ho:true,gasp:false,pitch:35,crunch:true,photo:true,spo:'sun',spy:'cartoon',spf:'none',sps:'can',spv:500,gfx:'auto',blink:null,fly:null},(()=>{try{return JSON.parse(lget('spacedoodles.opts')||'{}')}catch(e){return{}}})());
@@ -772,7 +774,7 @@ function commit(o){
   else{bctx.drawImage(o.src||paper,x,y,w,h,x,y,w,h);ai=bctx.getImageData(x,y,w,h)}}
  catch(e){syncBase();return}
  dropFrom(pos);
- const en={id:++seq,x,y,w,h,b:{raw:bi},a:{raw:ai},st:nob&&nob.rec?nob.rec.q.id+' '+nob.rec.q.style:''};if(o.gb!==undefined){en.gb=o.gb;en.ga=o.ga}if(o.g)en.g=o.g;
+ const en={id:++seq,x,y,w,h,b:{raw:bi},a:{raw:ai},st:nob&&(nob.rec||nob.now)?(q=>q.id+' '+q.style)((nob.rec||nob.now).q):''};if(o.gb!==undefined){en.gb=o.gb;en.ga=o.ga}if(o.g)en.g=o.g;
  objCommit(en,o,nob,bi,ai);
  rawBytes+=bi.data.length*2;
  hist.push(en);pos=hist.length;dirty=true;soon();btns();encode(en);
@@ -902,13 +904,13 @@ let gsp=null;
 /* The face a stamp wears: animals and monsters start with one that suits them, and a face picked for either group stays with that group.
    Everything else shares one choice, which starts as no face. */
 const faceOf=(id,style)=>{const s=ST[id];if(SEL)return S.sface;return s.dflt?S.faces[s.cat]||SD.firstFace(id,style):S.face};
-const stampNow=()=>{const q={id:S.stamp,face:faceOf(S.stamp,S.style),style:S.style,col:S.color,r:S.ssize*DPR,fs:S.fscale,seed:S.seed,n:nowN()};if(SEL&&S.sm)q.m=S.sm;return q};
-const look=(q,rot)=>({s:q.fs,v:q.seed,r:rot||0,n:q.n||0});
+const stampNow=()=>{const q={id:S.stamp,face:faceOf(S.stamp,S.style),style:S.style,col:S.color,r:S.ssize*DPR,fs:S.fscale,seed:S.seed,n:nowN()};if(SEL&&S.sm)q.m=S.sm;if(SEL&&S.stint)q.tint=S.stint;return q};
+const look=(q,rot)=>({s:q.fs,v:q.seed,r:rot||0,n:q.n||0,tint:q.tint});
 /* Realistic animals come in several pictures (breeds): after each stamp the next one is up, and tapping the stamp or Realistic once more skips ahead.
    NX: which picture is next, for each stamp. A picked stamp has its own (S.sn). */
 const NX={},nowN=()=>S.style!=='real'||SD.variants(S.stamp)<2?0:SEL?S.sn||0:NX[S.stamp]||0;
 function nextN(){const n=SD.variants(S.stamp);if(S.style!=='real'||n<2)return false;const k=(nowN()+1)%n;if(SEL)S.sn=k;else NX[S.stamp]=k;SD.load(S.stamp,k);if(!SEL)SD.load(S.stamp,(k+1)%n);return true}
-function stampSprite(q){const k=[q.id,q.face,q.style,q.col,q.r,q.fs,q.seed,q.n||0,LV()].join('|');if(!gsp||gsp.k!==k){
+function stampSprite(q){const k=[q.id,q.face,q.style,q.col,q.r,q.fs,q.seed,q.n||0,q.tint||'',LV()].join('|');if(!gsp||gsp.k!==k){
  if(!SD.ready(q.id,q.r,q.style,q.n))SD.load(q.id,q.n).then(()=>{gsp=null;gk=null}); // the detailed map is still on its way: soft version for now
  gsp={k,s:SD.sprite(q.id,q.r,q.face,q.style,q.col,look(q))}}return gsp.s}
 function stampGhost(q,x,y,rot){const X=Math.round(x),Y=Math.round(y),sp=stampSprite(q),k='s'+gsp.k;
@@ -1022,7 +1024,7 @@ function liftOff(o){const n=bgN,B=new Uint32Array(bgPx.buffer,bgPx.byteOffset,n*
 // the stamps on top got new records, but look the same
 function keepSolo(a,b,o){let i=0;for(const q of a){if(q===o)continue;const n=b[i++];if(n!==q&&SOLO.get(q))SOLO.put(n,SOLO.get(q),n.w*n.h*4)}}
 function floatAt(m){gh.style.opacity=1;const q=m.q,d=m.deco;if(!d){stampGhost(q,m.x,m.y,m.rot);return}
- const k='d'+[q.id,q.face,q.style,q.col,q.r,q.fs,q.seed,q.n||0].join('|');if(gk!==k){const E=SD.stampExt(q.id,q.r,q.style)+1,c=gplace(m.x,m.y,E,E>420?.5:1);drawStyled(c,q.id,gE,gE,q.r,q.face,q.style,q.col,look(q));SD_MOVE.dress(c,d,gE,gE,0,q.r);gk=k}
+ const k='d'+[q.id,q.face,q.style,q.col,q.r,q.fs,q.seed,q.n||0,q.tint||''].join('|');if(gk!==k){const E=SD.stampExt(q.id,q.r,q.style)+1,c=gplace(m.x,m.y,E,E>420?.5:1);drawStyled(c,q.id,gE,gE,q.r,q.face,q.style,q.col,look(q));SD_MOVE.dress(c,d,gE,gE,0,q.r);gk=k}
  gmove(Math.round(m.x),Math.round(m.y),m.rot,q.m)}
 // put it down again, as one step of the history
 function land(o,L,m){const X=Math.round(m.x),Y=Math.round(m.y),rec={q:m.q,x:X,y:Y,rot:m.rot};if(m.deco)rec.deco=m.deco;begin();ctx.drawImage(L.under,o.bx,o.by);grow(o.bx,o.by,0);grow(o.bx+o.w,o.by+o.h,0);
@@ -1049,7 +1051,7 @@ function mvUp(ok){if(TF){tfUp(ok);return}if(BX){bxUp(ok);return}const m=MV;MV=nu
  const was=SEL===m.o,n=land(m.o,m.L,m);SFX.boing();if(was){if(n){SEL=n;S.rot=n.rot;dialUI()}else unpick()}}
 /* A picked stamp borrows the panel: its look goes into S, and what the Stamps tool had there waits in KEEP */
 function pick(o){if(SEL===o)return;unpick();KEEP={stamp:S.stamp,style:S.style,color:S.color,ssize:S.ssize,fscale:S.fscale,rot:S.rot,seed:S.seed};
- SEL=o;const q=o.q;Object.assign(S,{stamp:q.id,style:q.style,ssize:q.r/DPR,fscale:q.fs,rot:o.rot,seed:q.seed,sface:q.face,sn:q.n||0,sm:q.m});if(q.style==='shadow')S.color=q.col;panelNow()}
+ SEL=o;const q=o.q;Object.assign(S,{stamp:q.id,style:q.style,ssize:q.r/DPR,fscale:q.fs,rot:o.rot,seed:q.seed,sface:q.face,sn:q.n||0,sm:q.m,stint:q.tint});if(q.style==='shadow')S.color=q.col;panelNow()}
 function unpick(){flushEdit();GR=[];FM=null;if(!SEL)return;SEL=null;Object.assign(S,KEEP);KEEP=null;panelNow()}
 function panelNow(){rows();$('sz').value=fromSize(S.ssize,SZ.stamp);$('fsz').value=Math.round(1000*Math.log(S.fscale/.25)/Math.log(8));wedge();thumbsF();thumbsY();dialUI();if(S.tool!=='stamp')marks()}
 /* ---------- several at once, and other shapes ----------
@@ -1122,7 +1124,7 @@ function twoDown(e){if(S.tool!=='move'||PI||!last||(TF&&TF.on))return false;cons
  const l=chosen();PI={id:e.pointerId,a0:last,b0:b,a:last,b,G0};TF={l,k:'pinch',on:true,p0:last,F:SD_SELECT.frame(l,outl,DPR,SEL?SEL.rot:GA),G:G0};tfMove(last);return true}
 addEventListener('keydown',e=>{if(S.tool!=='move'||act!==null||busy||document.querySelector('.ov:not([hidden])'))return;if(e.key==='Escape'&&chosen().length){unpick();marks()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){e.preventDefault();choose(movable())}});
 // something in the panel changed: show it at once, and make it a step of the history when things settle
-const lookKey=(q,rot)=>[q.id,q.face,q.style,q.style==='shadow'?q.col:'',q.r.toFixed(2),q.fs.toFixed(3),rot.toFixed(4),q.style==='real'?q.n||0:0,q.m||''].join('|');
+const lookKey=(q,rot)=>[q.id,q.face,q.style,q.style==='shadow'?q.col:'',q.r.toFixed(2),q.fs.toFixed(3),rot.toFixed(4),q.style==='real'?q.n||0:0,q.m||'',q.tint||''].join('|');
 function edited(){if(!SEL||MV||busy)return;const q=stampNow();if(!ED&&lookKey(q,S.rot)===lookKey(SEL.q,SEL.rot))return;
  if(!SD.ready(q.id,q.r,q.style,q.n)){SD.load(q.id,q.n).then(()=>edited());return}
  {const l=toLift(SEL);if(!ED&&!l.every(rdy)){loadObjs(l).then(()=>edited());return}}
@@ -1237,6 +1239,7 @@ function end(e){
  if(mvr()){mvUp(e.type==='pointerup');last=null;oclear();marks();if(FR.length)animSoon();soon();return}
  if(S.tool==='stamp'&&e.type==='pointerup'&&last){begin();placeStamp(last.x,last.y,S.rot);SFX.boing()}
  if(e.type==='pointerup'&&last){
+  if(S.tool==='fill'&&S.fmode==='tint'){tintAt(last);last=null;oclear();return}
   if(S.tool==='fill'){begin();full=flood(last.x,last.y,S.color);if(full)SFX.bloop()}
  }
  commit(full?{full}:S.tool==='hole'||S.tool==='chomp'?{kill:true}:null);faceKeep();if(FR.length)animSoon();
@@ -1429,6 +1432,25 @@ function flood(fx,fy,hex){
  ctx.putImageData(img,0,0,ex0,ey0,ex1-ex0+1,ey1-ey0+1);box=[ex0,ey0,ex1+1,ey1+1];return img;
 }
 
+/* ---------- Tint: Fill's other way ----------
+ A stamp keeps its place in the pile and gets the colour as part of its look, so it can still be moved and changed; the same colour once more takes it off again.
+ Anything else: what the last step that drew at that spot has put there (one brush stroke, one Fill) */
+const dyer=hex=>(d,use)=>SD_TINT.apply(d,hex,SD_TINT.tone(d,use),use);
+async function tintAt(p){const at=rev,o=pickAt(p),hex=S.color;
+ if(o){const q=Object.assign({},o.q),l=toLift(o);if(q.style==='shadow'){if(q.col===hex)return;q.col=hex}else if(q.tint===hex)delete q.tint;else q.tint=hex;
+  if(!l.every(rdy)){await loadObjs(l);if(rev!==at||act!==null||busy)return}
+  const paint=dyer(hex),n={q};if(o.deco)n.deco=SD_MOVE.dye(o.deco,paint);const r=SD_MOVE.swap(o,n,bctx,OBJ,solo,picOf({q,x:o.x,y:o.y,rot:o.rot,deco:n.deco},[o.bx,o.by,o.w,o.h]),paint);
+  if(r.clean&&!q.m&&!o.deco)faceRec(q,o.x,o.y,o.rot,{u:cvOf(new ImageData(new Uint8ClampedArray(SD_MOVE.full(o).u.slice().buffer),o.w,o.h)),ux:o.bx,uy:o.by});else newFR=null;
+  keepSolo(OBJ,r.list,null);begin();ctx.drawImage(r.now,o.bx,o.by);grow(o.bx,o.by,0);grow(o.bx+o.w,o.by+o.h,0);NOB={list:r.list,now:r.rec};commit(null);faceKeep();ALV.set(r.rec,{rev,ok:true});SFX.bloop();if(FR.length)animSoon();return}
+ const X=Math.floor(p.x),Y=Math.floor(p.y);if(X<0||Y<0||X>=base.width||Y>=base.height)return;const now=bctx.getImageData(X,Y,1,1).data;
+ for(let i=pos-1;i>=0;i--){const e=hist[i];if(X<e.x||Y<e.y||X>=e.x+e.w||Y>=e.y+e.h)continue;let b,a;busy=true;try{b=await sideOf(e,'b');a=await sideOf(e,'a')}catch(_){return}finally{busy=false}
+  const k=((Y-e.y)*e.w+X-e.x)*4,as=(d,j,c,m)=>Math.abs(d[j]-c[m])+Math.abs(d[j+1]-c[m+1])+Math.abs(d[j+2]-c[m+2]);if(as(a,k,b,k)<9||as(a,k,now,0)>6)continue;
+  const im=bctx.getImageData(e.x,e.y,e.w,e.h),d=im.data,A=new Uint32Array(a.buffer,a.byteOffset,a.length/4),B=new Uint32Array(b.buffer,b.byteOffset,A.length),D=new Uint32Array(d.buffer),use=j=>D[j]===A[j]&&A[j]!==B[j];const own=new Uint8Array(D.length);for(let j=0;j<own.length;j++)own[j]=use(j)?1:0;
+  dyer(hex)(d,j=>own[j]===1);begin();ctx.putImageData(im,e.x,e.y);grow(e.x,e.y,0);grow(e.x+e.w,e.y+e.h,0);commit(null);SFX.bloop();return}
+ toast('Tap something you drew')}
+// the pixels of one side of a step, from its PNG when they are no longer in memory
+async function sideOf(e,s){const v=e[s];if(v.raw)return v.raw.data;const m=await createImageBitmap(v.blob),c=document.createElement('canvas');c.width=e.w;c.height=e.h;const t=c.getContext('2d',{willReadFrequently:true});t.drawImage(m,0,0);m.close&&m.close();return t.getImageData(0,0,e.w,e.h).data}
+
 /* ---------- UI ---------- */
 const tools=$('tools'),colors=$('colors'),cats=$('cats'),stamps=$('stamps'),faces=$('faces'),styles=$('styles');
 tools.insertAdjacentHTML('afterbegin',TOOLS.map(([id,l,p])=>`<button class="tool" data-t="${id}" aria-pressed="false">${SV}${p}</svg>${l}</button>`).join('')); // Undo and Redo are already there, they come last
@@ -1501,7 +1523,7 @@ const toSize=(t,[lo,hi,k])=>lo*Math.pow(hi/lo,Math.pow(t/1000,k)),
  fromSize=(v,[lo,hi,k])=>Math.round(1000*Math.pow(Math.min(1,Math.max(0,Math.log(v/lo)/Math.log(hi/lo))),1/k));
 // silhouettes show the colours instead of faces; parts have no face to change
 function rows(){const st=stOpt(),pal=S.tool==='stamp',sp=S.tool==='spray',rk=sp&&O.spo==='rocks';er=isEr(S.tool),bc=document.body.classList;bc.toggle('st',st);bc.toggle('sp',sp);bc.toggle('nar',!st&&!sp);$('emode').hidden=!er;cats.parentNode.hidden=stamps.parentNode.hidden=!pal;$('stylem').hidden=!st;$('mods').hidden=!st&&(!sp||rk);colors.hidden=(st&&S.style!=='shadow')||sp||er;$('spm').hidden=$('spdr').hidden=!sp;const hasFace=ST[S.stamp].face&&ST[S.stamp].face!=='none',nof=S.style==='shadow'||(ST[S.stamp].cat==='parts'&&!ST[S.stamp].face);$('facem').hidden=nof&&!sp;$('mtab').hidden=!st;$('mtab').disabled=nof;bc.toggle('ysty',st&&(nof||!!S.sty));for(const b of faces.children)if(b.dataset.f==='mix')b.hidden=!sp;press(faces,'f',sp?O.spf:faceOf(S.stamp,S.style));
- $('fsizer').hidden=!st||nof;$('fsizer').classList.toggle('off',faceOf(S.stamp,S.style)==='none'&&!hasFace);$('hmode').hidden=S.tool!=='hole';
+ $('fsizer').hidden=!st||nof;$('fsizer').classList.toggle('off',faceOf(S.stamp,S.style)==='none'&&!hasFace);$('hmode').hidden=S.tool!=='hole';$('fmode').hidden=S.tool!=='fill';document.querySelector('.sizers').hidden=S.tool==='fill';
  // Realistic is only offered where there is a realistic version; other stamps show as cartoon meanwhile
  const rl=SD.canReal(S.stamp);for(const b of styles.children)if(b.dataset.y==='real')b.hidden=!rl;press(styles,'y',S.style==='real'&&!rl?'cartoon':S.style);edges()}
 let spT=0;
@@ -1514,6 +1536,8 @@ $('spm').onclick=e=>{const b=e.target.closest('button');if(!b)return;
 $('spd').value=O.spv;$('spd').addEventListener('input',e=>{O.spv=+e.target.value;saveOpts()});
 function hmodeUI(){press($('hmode'),'m',S.hmode)}
 $('hmode').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.hmode=b.dataset.m;lset('spacedoodles.hole',S.hmode);hmodeUI()};hmodeUI();
+$('fmode').innerHTML=[['fill','Fill',TOOLS.find(t=>t[0]==='fill')[2]],['tint','Tint','<g stroke-width="1.2"><circle cx="12" cy="12" r="10" fill="#fff"/><path d="M12 2a10 10 0 0 1 0 20z" fill="var(--paint)"/><path d="M5.500 9.500q3-2 6.500 0M4 14.500q4 2.500 8 0" stroke-width="1.6" opacity=".45"/><path d="M12 9.500q3.500 2 6.500 0M12 14.500q4 2.500 8 0" stroke-width="1.6"/></g>']].map(([m,l,p])=>`<button data-m="${m}">${SV}${p}</svg>${l}</button>`).join('');
+$('fmode').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.fmode=b.dataset.m;lset('spacedoodles.fill',S.fmode);press($('fmode'),'m',S.fmode)};press($('fmode'),'m',S.fmode);
 $('mmode').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.mmode=b.dataset.m;lset('spacedoodles.move',S.mmode);press($('mmode'),'m',S.mmode);marks()};press($('mmode'),'m',S.mmode);
 // face size: a quarter of normal, normal two thirds along, and at the end big enough to poke over the edge
 const wedge=()=>{for(const k of['sz','fsz'])$(k).parentNode.style.setProperty('--v',$(k).value/1000)};
@@ -1556,9 +1580,9 @@ dial.addEventListener('keydown',e=>{const k={ArrowRight:1,ArrowUp:1,ArrowLeft:-1
 let dotCv=null;
 function dot(){const el=$('dot'),tile=stOpt()&&ST[S.stamp].tile||'';for(const e of[faces,styles])e.style.setProperty('--tile',tile||'var(--pan2)');for(const e of[el,dial])e.style.background=tile;
  if(stOpt()){edited();if(!dotCv||dotCv.parentNode!==el){el.innerHTML='';dotCv=document.createElement('canvas');c2d(dotCv);dotCv.style.width=dotCv.style.height='42px';el.appendChild(dotCv)}
-  const dw=tScale(dotCv,42),fc=faceOf(S.stamp,S.style),vn=nowN(),k=[S.stamp,fc,S.style,S.color,S.fscale,LV(),dial.clientWidth,vn].join('|');if(dotCv.dataset.k!==k){if(!SD.ready(S.stamp,0,S.style,vn))SD.load(S.stamp,vn).then(()=>{if(stOpt()){if(dotCv)dotCv.dataset.k='';dot()}});else{drawThumb(dotCv,S.stamp,fc,42,S.style,S.color,{s:S.fscale,n:vn,up:true,d:dw});dotCv.dataset.k=k}}
+  const dw=tScale(dotCv,42),fc=faceOf(S.stamp,S.style),vn=nowN(),k=[S.stamp,fc,S.style,S.color,S.fscale,LV(),dial.clientWidth,vn,SEL&&S.stint||''].join('|');if(dotCv.dataset.k!==k){if(!SD.ready(S.stamp,0,S.style,vn))SD.load(S.stamp,vn).then(()=>{if(stOpt()){if(dotCv)dotCv.dataset.k='';dot()}});else{drawThumb(dotCv,S.stamp,fc,42,S.style,S.color,{s:S.fscale,n:vn,up:true,d:dw,tint:SEL&&S.stint});dotCv.dataset.k=k}}
   const tf=`rotate(${S.rot}rad)${SEL&&S.sm?` matrix(${S.sm},0,0)`:''} scale(${.12+.88*fromSize(S.ssize,SZ.stamp)/1000})`;dotCv.style.transform=tf;const dc=dial.firstChild;dc.style.transform=tf;
-  if(dotCv.dataset.k===k&&dc.dataset.k!==k&&dial.offsetParent){drawThumb(c2d(dc).canvas,S.stamp,fc,64,S.style,S.color,{s:S.fscale,n:vn,up:true,d:tScale(dc,64)});dc.dataset.k=k}return}
+  if(dotCv.dataset.k===k&&dc.dataset.k!==k&&dial.offsetParent){drawThumb(c2d(dc).canvas,S.stamp,fc,64,S.style,S.color,{s:S.fscale,n:vn,up:true,d:tScale(dc,64),tint:SEL&&S.stint});dc.dataset.k=k}return}
  dotCv=null;
  if(S.tool==='chomp'){el.innerHTML='<canvas width="92" height="92" style="width:46px;height:46px"></canvas>';const h=30+56*fromSize(S.csize,SZ.chomp)/1000;SD_CHOMPER.draw(c2d(el.firstChild),43,46+h*.36,h,.5,0);return}
  if(S.tool==='spray'){el.innerHTML='<canvas></canvas>';const c=el.firstChild,z=16+30*fromSize(S.psize,SZ.spray)/1000,id=O.spo==='rocks'?'halebopp':'saturn',put=()=>{c2d(c);drawThumb(c,id,sprayF()==='mix'?'happy':sprayF(),46,O.spy);c.style.width=c.style.height=z+'px'};if(SD.ready(id,0,O.spy))put();else SD.load(id).then(put);return}

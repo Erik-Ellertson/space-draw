@@ -45,6 +45,7 @@ Then open the site in Chrome on the phone and tap **Install app** (in Settings: 
 - `coloring.js` – finds the lines for coloring pages, for single stamps and for whole drawings
 - `movers.js` – picks a stamp up again: what belongs to it, what lies under it and on it, and the line around it
 - `select.js` – several stamps at once: what a box or loop catches, the frame with its handles, and the matrix math of resizing, stretching, leaning and turning
+- `tint.js` – another color for a whole stamp or stroke, with its light and dark kept
 - `real.js` – the Realistic look: planets, moons and stars shaded pixel by pixel
 - `space/` – see-through pictures for the realistic rockets, spacecraft, galaxies and nebulae (see Credits)
 - `photos/` – see-through pictures for the realistic animals, balls, shapes and things (see Credits)
