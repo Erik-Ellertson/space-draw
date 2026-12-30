@@ -125,22 +125,97 @@ function pen(px,w,R,inside,u,lw,add){
  const at=(A,a,b,j)=>(A[j]*(1-a)+A[j+1]*a)*(1-b)+(A[j+W]*(1-a)+A[j+W+1]*a)*b;
  for(let y=R.y0;y<=R.y1;y++)for(let x=R.x0;x<=R.x1;x++){const i=y*w+x;if(!inside(i))continue;const a=(x-x0+.5)/z-.5,b=(y-y0+.5)/z-.5,c=a|0,d=b|0,j=d*W+c,v=Math.max(at(O,a-c,b-d,j)*z*.5,at(dark,a-c,b-d,j)*z*.14)+.5;add(i,v<0?0:v>1?1:v)}
  return loops(wide,W,H).map(L=>{const r=smooth(Float32Array.from(L),true,Math.max(2,Math.round(1.5*q)));return Array.from(r,(v,i)=>v*z+(i%2?y0:x0))}).map(L=>{L.push(L[0],L[1]);return L})}
+/* Real edges. A glow or a cloud changes color all the time but has no edge, so what counts is the step: how much more the color changes right here than just before
+   and behind. z: work at 1/z of the size. -> {G: the step at every spot, E: thin lines along the clear ones, K: their direction (0-3), A: the exact one (0-180 degrees), w, h} */
+function steps(px,W,H,z,s){
+ const w=W/z|0,h=H/z|0,N=w*h,a=Math.max(1,Math.round(2*s/z)),m=3*a+1,G=new Float32Array(N),K=new Uint8Array(N),A=new Uint8Array(N),D=[1,w+1,w,w-1],E=new Uint8Array(N),st=[],I=new Float32Array(N);
+ for(let c=0;c<3;c++){if(z===1)for(let i=0;i<N;i++)I[i]=px[i*4+c];else for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){let t=0;for(let b=0;b<z;b++)for(let e=0,k=((y*z+b)*W+x*z)*4+c;e<z;e++,k+=4)t+=px[k];I[i]=t/z/z}
+  const q=calm(I,w,h,2,160);
+  for(let y=m;y<h-m;y++)for(let x=m;x<w-m;x++){const i=y*w+x;for(let k=0;k<4;k++){const d=D[k]*a,p=q[i+d],n=q[i-d],e=Math.abs(p-n);if(e<3||e<=G[i])continue;const v=e-.5*(Math.abs(q[i+3*d]-p)+Math.abs(n-q[i-3*d]));if(v>G[i]){G[i]=v;K[i]=k;A[i]=255}}}
+  for(let i=0;i<N;i++)if(A[i]===255)A[i]=(Math.atan2(q[i+w]-q[i-w]+.5*(q[i+w+1]+q[i+w-1]-q[i-w+1]-q[i-w-1]),q[i+1]-q[i-1]+.5*(q[i+w+1]+q[i-w+1]-q[i+w-1]-q[i-w-1]))*180/Math.PI+360)%180|0}
+ for(let y=m;y<h-m;y++)for(let x=m;x<w-m;x++){const i=y*w+x,g=G[i];if(g<10)continue;const d=D[K[i]];if(g>=G[i-d]&&g>G[i+d]){E[i]=1;if(g>=24){E[i]=2;st.push(i)}}}
+ while(st.length){const i=st.pop();for(let y=-2;y<3;y++)for(let x=-2;x<3;x++){const q=i+y*w+x;if(E[q]===1){E[q]=2;st.push(q)}}}
+ for(let i=0;i<N;i++)E[i]=E[i]===2?1:0;return{G,E,K,A,w,h}}
+// the circle through a list of points: [x, y, radius, how far off the points are]
+function circle(P,a,b){
+ let n=0,x=0,y=0;for(let i=a;i<b;i+=2){x+=P[i];y+=P[i+1];n++}x/=n;y/=n;let uu=0,vv=0,uv=0,p=0,q=0;for(let i=a;i<b;i+=2){const u=P[i]-x,v=P[i+1]-y,k=u*u+v*v;uu+=u*u;vv+=v*v;uv+=u*v;p+=u*k;q+=v*k}
+ const d=2*(uu*vv-uv*uv);if(Math.abs(d)<1e-6)return null;const X=(p*vv-q*uv)/d,Y=(q*uu-p*uv)/d,r=Math.sqrt(X*X+Y*Y+(uu+vv)/n);let e=0;for(let i=a;i<b;i+=2)e+=Math.abs(Math.hypot(P[i]-x-X,P[i+1]-y-Y)-r);return[x+X,y+Y,r,e/n]}
+/* Suns, planets and moons are round, also where a neighbor hides a part of them or their edge drowns in a glow. Pieces of edge that lie on one circle become that circle.
+   What it uses up is taken out of e.E -> [{x, y, r, arcs: [[from, to] angles that can be seen]}] */
+function rounds(e,s,skip){
+ const{G,A,w,h}=e,out=[],none=new Uint8Array(w*h),least=11*s,L=strokes(Uint8Array.from(e.E),none,w,h,s,none),cand=[],first=Uint8Array.from(e.E);let E=e.E;
+ for(const P of L)for(const len of[90,200,440,900])for(let a=0;a+44<=P.length;a+=len>>1){const b=Math.min(P.length,a+(len&~1)),c=circle(P,a,b);if(c&&c[3]<.55&&c[2]>least&&c[2]<Math.max(w,h)&&(b-a)/2>c[2]*.3)cand.push(c);if(b===P.length)break}
+ // how much of it is there: for every few pixels along it 2 = an edge, 1 = a hint of one, 0 = nothing, -1 = off the paper or behind another one
+ const look=(c,wide)=>{const n=Math.max(24,Math.round(c[2]*2.1)),V=new Int8Array(n),pts=[];let on=0,all=0;for(let i=0;i<n;i++){const t=i/n*2*Math.PI,u=Math.cos(t),o=Math.sin(t);let best=0;const X=c[0]+u*c[2],Y=c[1]+o*c[2];
+   if(X<4||Y<4||X>w-5||Y>h-5){V[i]=-1;continue}const k=t*180/Math.PI%180;
+   for(let d=-wide;d<=wide;d+=.7){const x=Math.round(X+u*d),y=Math.round(Y+o*d),j=y*w+x,q=Math.abs(A[j]-k),v=q>90?180-q:q;if(v>16)continue;if(E[j]){best=2;pts.push(x,y);break}if(G[j]>5)best=1}
+   if(best<2&&out.some(q=>Math.hypot(X-q.x,Y-q.y)<q.r-3)){V[i]=-1;continue}V[i]=best;all++;if(best===2)on++;else if(best===1)on+=.35}
+  return{V,on,all,cov:all?on/all:0,pts}};
+ for(let k=0;k<400&&cand.length;k++){let best=null,m=0;for(let i=cand.length-1;i>=0;i--){const c=cand[i],q=c.rev===out.length&&c.l?c.l:c.l=look(c,1.5);c.rev=out.length;if(q.on<c[2]*.7||q.cov<.3){if(q.on<c[2]*.5)cand.splice(i,1);continue}const v=q.cov*Math.sqrt(q.on);if(v>m){m=v;best=c}}
+  if(!best)break;cand.splice(cand.indexOf(best),1);let c=best;for(const t of[2.6,1.8]){const q=look(c,t),n=circle(q.pts,0,q.pts.length);if(!n||Math.abs(n[2]-c[2])>c[2]*.15+3)break;c=n}
+  const q=look(c,1.8);if(q.cov<.42||q.on<c[2]*1.1||skip&&skip(c))continue;
+  out.push({x:c[0],y:c[1],r:c[2]});
+  // its own shaded rim gives a second line right inside
+  const I=Math.max(4,Math.min(9*s,c[2]*.06)),O=4,R=c[2]+O;for(let y=Math.max(0,c[1]-R|0);y<Math.min(h,c[1]+R+1);y++)for(let x=Math.max(0,c[0]-R|0);x<Math.min(w,c[0]+R+1);x++){const d=Math.hypot(x-c[0],y-c[1])-c[2];if(d>-I&&d<O)E[y*w+x]=0}}
+ // visible parts: not where another one lies on top. Small gaps are closed, and all of them when most of it is there
+ E=first;for(const c of out){c.arcs=[];const q=look([c.x,c.y,c.r],1.8),n=q.V.length,see=new Uint8Array(n),gap=q.cov>.5?n:n*.09;for(let i=0;i<n;i++)see[i]=q.V[i]>0?1:0;
+  for(let i=0;i<n;i++){if(see[i]||!see[(i+n-1)%n])continue;let l=0;while(l<n&&!see[(i+l)%n])l++;for(let j=0;j<l;j++)if(q.V[(i+j)%n]===0?l<=gap:l<5)see[(i+j)%n]=1;i+=l}
+  // a hint inside another circle is not enough: short bits there are only its texture
+  const from=see.indexOf(0);if(from<0){c.arcs.push([0,2*Math.PI]);continue}
+  for(let i=1;i<=n;i++){const a=(from+i)%n;if(!see[a])continue;let l=0;while(l<n&&see[(a+l)%n])l++;if(l>Math.max(6,n*.03))c.arcs.push([a/n*2*Math.PI,(a+l-1)/n*2*Math.PI]);i+=l}}
+ return out}
+/* A night sky poured with Fill would only eat ink: one big connected dark area along the edge of the page, a good part of it exactly one color. It turns into paper, together with what shows of it through a ring.
+   dark: the dark pixels · crisp(i): is something much lighter close by · inside(i): is this a part of something round (its night side, no sky) · keep(i): surely no sky
+   -> {off: the sky, lost: how many pixels, bulk: dark areas, mute: those of them that fade away and have no shape to ink} */
+function skies(dark,w,h,s,crisp,px,inside,keep){
+ const N=w*h,T=6*s,off=new Uint8Array(N),mute=new Uint8Array(N),dd=dist(dark,w,h),core=new Uint8Array(N),seen=new Uint8Array(N),q=new Int32Array(N),kept=[],P=new Uint32Array(px.buffer,px.byteOffset,N);let lost=0,sky=null;for(let i=0;i<N;i++)core[i]=dd[i]>T?1:0;
+ const bulk=grow(core,w,h,T+1.5);for(let i=0;i<N;i++)if(!dark[i])bulk[i]=0;
+ const far=i=>Math.abs(px[i*4]-sky[0])+Math.abs(px[i*4+1]-sky[1])+Math.abs(px[i*4+2]-sky[2]),clear=L=>{for(const p of L)if(!inside(p)&&!keep(p)){off[p]=1;bulk[p]=0}};
+ for(let i=0;i<N;i++){if(!bulk[i]||seen[i])continue;let a=0,b=0,rim=0,on=0;q[b++]=i;seen[i]=1;
+  while(a<b){const p=q[a++],x=p%w;for(let d=0;d<4;d++){const r=d===0?(x?p-1:-1):d===1?(x<w-1?p+1:-1):d===2?p-w:p+w;if(r<0||r>=N)continue;if(bulk[r]){if(!seen[r]){seen[r]=1;q[b++]=r}}else{rim++;if(crisp(p))on++}}}
+  const L=q.slice(0,b);if(on<rim*.7)for(const p of L)mute[p]=1;
+  let edge=0;for(const p of L)if(p<w||p>=N-w||p%w===0||p%w===w-1)edge++;
+  if(b>N*.12&&edge>(w+h)*.16){const m=new Map();for(let k=0;k<b;k+=7)m.set(P[L[k]],(m.get(P[L[k]])||0)+1);let c=0,n=0;for(const[v,t]of m)if(t>n){n=t;c=v}if(n*7>b*.1){sky=[c&255,c>>8&255,c>>16&255];lost+=b;clear(L);continue}}
+  kept.push(L)}
+ if(sky){for(const L of kept){let t=0;for(const p of L)t+=far(p);if(t<L.length*110)clear(L)}
+  const near=grow(off,w,h,5*s);for(let i=0;i<N;i++)if(near[i]&&dark[i]&&!bulk[i]&&!inside(i)&&!keep(i)&&far(i)<75)off[i]=1}
+ return{off,lost,bulk,mute,sky}}
 /* A whole drawing as a coloring page, the way someone would ink it by hand. Only black and white. Every stamp has a clear outline of its own.
    Drawn stamps keep their own lines; photos are drawn with a pen (pen); faces stay as they are, in black and white.
-   o.own: who drew which pixel (owners), if known, and o.size: how big each step was -> {grey: the page without the new lines, edges: outlines, lines: thinner ones inside, stars} */
+   o.own: who drew which pixel (owners), if known, o.size: how big each step was, and o.kind: what kind of thing it has painted -> {grey: the page without the new lines, edges: outlines, lines: thinner ones inside, stars} */
 function page(px,w,h,o){
  const N=w*h,s=o.s||1,bg=o.bg,n=o.n,fg=new Uint8Array(N),same=new Uint8Array(N),R=k=>Math.max(1,Math.round(k*s)),clamp=v=>v<0?0:v>1?1:v;
  // 1. drawing or bare paper (what a step has painted is drawing, even black fur on a night sky), and how light every spot is. Strong colors count as light: they are there to be colored in
  let pl=0;for(let i=0;i<n*n;i++)pl+=bg[i*4]*.3+bg[i*4+1]*.59+bg[i*4+2]*.11;
- const night=pl/(n*n)<110,soft=night?0:24;
+ const P32=new Uint32Array(px.buffer,px.byteOffset,N),T32=new Uint32Array(new Uint8ClampedArray(bg).buffer);for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)same[i]=P32[i]===T32[(y%n)*n+x%n]?1:0;
+ const dim=new Uint8Array(N);let dk0=0;for(let i=0;i<N;i++){const k=i*4,r=px[k],g=px[k+1],b=px[k+2];if(!same[i]&&Math.max(r*.3+g*.59+b*.11,.8*Math.max(r,g,b))<92){dim[i]=1;if(!o.kind||!o.own||!o.own[i]||o.kind[o.own[i]-1]===3)dk0++}} // dk0: dark paint that is no stamp
+ // nothing in it that glows and no sky: then there is no need to look for real edges and circles
+ const plain=!!o.own&&!!o.kind&&dk0<N*.12&&o.kind.every(k=>k===0||k===3);
+ const z=Math.max(1,Math.round(1.8*s)),ew=w/z|0,eh=h/z|0,ed=plain?{E:new Uint8Array(ew*eh)}:steps(px,w,h,z,s),hd=new Uint8Array(ew*eh);if(!plain)for(let y=0,i=0;y<eh;y++)for(let x=0;x<ew;x++,i++)hd[i]=ed.G[i]>6||x<6||y<6||x>ew-7||y>eh-7?1:0; // no edges are known right at the border of the picture
+ const hg=plain?hd:grow(hd,ew,eh,2),cell=i=>Math.min(eh-1,(i/w|0)/z|0)*ew+Math.min(ew-1,i%w/z|0),hard=plain?()=>true:i=>hg[cell(i)];
+ const h2=new Uint8Array(ew*eh);if(!plain)for(let i=0;i<h2.length;i++)h2[i]=ed.G[i]>20?1:0;const hg2=plain?h2:grow(h2,ew,eh,1.5);
+ const bs=R(3),mw=Math.ceil(w/bs),mh=Math.ceil(h/bs),top=new Uint8Array(mw*mh);for(let y=0,i=0;y<h;y++)for(let x=0,m=(y/bs|0)*mw;x<w;x++,i++){const k=i*4,v=Math.max(px[k],px[k+1],px[k+2]),j=m+(x/bs|0);if(v>top[j])top[j]=v}
+ const crisp=i=>{const x=i%w/bs|0,y=(i/w|0)/bs|0,v=Math.max(px[i*4],px[i*4+1],px[i*4+2])+60;for(let b=Math.max(0,y-1);b<=Math.min(mh-1,y+1);b++)for(let a=Math.max(0,x-1);a<=Math.min(mw-1,x+1);a++)if(top[b*mw+a]>v)return true;return false};
+ // eyes and teeth: pure white with a dark line around. They keep their shape whatever is behind them, and no other line goes through them
+ const eyes=new Uint8Array(N);if(!plain){const wt=new Uint8Array(N),seen=new Uint8Array(N),st=[];for(let i=0;i<N;i++)wt[i]=px[i*4]>250&&px[i*4+1]>250&&px[i*4+2]>250?1:0;
+  const out=i=>Math.abs(px[i*4]-27)+Math.abs(px[i*4+1]-31)+Math.abs(px[i*4+2]-59)<60;
+  for(let i=0;i<N;i++){if(!wt[i]||seen[i])continue;const L=[];let X=0,Y=0,rim=0,on=0;st.push(i);seen[i]=1;while(st.length){const p=st.pop(),x=p%w;L.push(p);X+=x;Y+=p/w|0;for(const q of[x?p-1:p,x<w-1?p+1:p,p-w,p+w])if(q>=0&&q<N&&wt[q]&&!seen[q]){seen[q]=1;st.push(q)}}
+   if(L.length<14*s*s||L.length>N*.01)continue;X/=L.length;Y/=L.length;
+   for(const p of L){const x=p%w,y=p/w|0;for(const[a,b]of[[-1,0],[1,0],[0,-1],[0,1]]){if(a*(x-X)+b*(y-Y)<=0||wt[p+a+b*w])continue;rim++;for(let k=1;k<=3.5*s;k++){const A=x+a*k,B=y+b*k;if(A>=0&&B>=0&&A<w&&B<h&&out(B*w+A)){on++;break}}}}
+   if(on>rim*.5)for(const p of L)eyes[p]=1}
+  sweep(eyes,w,h,Math.round(1500*s*s),0)}
+ const ring=plain?eyes:grow(eyes,w,h,2*s),around=plain?eyes:grow(eyes,w,h,5*s);
+ let balls=plain?[]:rounds(ed,s/z,c=>eyes[Math.min(h-1,c[1]*z|0)*w+Math.min(w-1,c[0]*z|0)]);
+ const disc=new Uint8Array(ew*eh);for(const c of balls){const Q=c.r-1;for(let y=Math.max(0,Math.ceil(c.y-Q));y<=Math.min(eh-1,c.y+Q);y++){const m=Math.sqrt(Math.max(0,Q*Q-(y-c.y)**2));disc.fill(1,y*ew+Math.max(0,Math.ceil(c.x-m)),y*ew+Math.min(ew,Math.floor(c.x+m)+1))}}
+ const sky=plain?{off:new Uint8Array(N),bulk:new Uint8Array(N),mute:new Uint8Array(N),lost:0}:skies(dim,w,h,s,crisp,px,i=>disc[cell(i)],i=>o.own&&o.kind&&o.own[i]&&o.kind[o.own[i]-1]===0),dusk=pl/(n*n)<110,night=dusk||sky.lost>N*.2,soft=night?0:24;
  let V=new Float32Array(N),Y=new Float32Array(N);
- for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){const t=((y%n)*n+x%n)*4,k=i*4,r=px[k],g=px[k+1],b=px[k+2],far=Math.abs(r-bg[t])+Math.abs(g-bg[t+1])+Math.abs(b-bg[t+2]);fg[i]=far>54||far>soft&&o.own&&o.own[i]?1:0;same[i]=far<9?1:0;Y[i]=r*.3+g*.59+b*.11;V[i]=Math.max(Y[i],.8*Math.max(r,g,b))}
+ for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){const c=T32[(y%n)*n+x%n],k=i*4,r=px[k],g=px[k+1],b=px[k+2],far=Math.abs(r-(c&255))+Math.abs(g-(c>>8&255))+Math.abs(b-(c>>16&255));const u=o.own&&o.own[i],kd=u&&o.kind?o.kind[u-1]:0,glow=kd===1||kd===2;fg[i]=ring[i]||!sky.off[i]&&(glow?far>(dusk?75:54)||disc[cell(i)]:far>54||far>soft&&u)?1:0;same[i]=far<9?1:0;Y[i]=r*.3+g*.59+b*.11;V[i]=Math.max(Y[i],.8*Math.max(r,g,b))}
  let f=grow(fg,w,h,1.6*s);{const z=new Uint8Array(N);for(let i=0;i<N;i++)z[i]=f[i]?0:1;const g=grow(z,w,h,1.6*s);for(let i=0;i<N;i++)f[i]=g[i]?0:1}
  sweep(f,w,h,40*s*s,0);sweep(f,w,h,14*s*s,1);
- // white fur on cream paper is not a hole in the animal: a patch of 'paper' is only paper if a good part of it is exactly that
- {const seen=new Uint8Array(N),q=new Int32Array(N);for(let i=0;i<N;i++){if(fg[i]||seen[i])continue;let a=0,b=0,m=0;q[b++]=i;seen[i]=1;
-  while(a<b){const p=q[a++],x=p%w;m+=same[p];if(x&&!fg[p-1]&&!seen[p-1]){seen[p-1]=1;q[b++]=p-1}if(x<w-1&&!fg[p+1]&&!seen[p+1]){seen[p+1]=1;q[b++]=p+1}if(p>=w&&!fg[p-w]&&!seen[p-w]){seen[p-w]=1;q[b++]=p-w}if(p<N-w&&!fg[p+w]&&!seen[p+w]){seen[p+w]=1;q[b++]=p+w}}
-  if(m<b*.3)for(let k=0;k<b;k++)f[q[k]]=fg[q[k]]=1}}
+ // white fur on cream paper is not a hole in the animal: a patch of 'paper' is only paper if a good part of it is exactly that. Nor is the white-hot spot of a sun, which has no edge around it
+ {const seen=new Uint8Array(N),q=new Int32Array(N);for(let i=0;i<N;i++){if(fg[i]||seen[i])continue;let a=0,b=0,m=0,rim=0,on=0;q[b++]=i;seen[i]=1;
+  while(a<b){const p=q[a++],x=p%w;m+=same[p]|sky.off[p];if(x&&fg[p-1]||x<w-1&&fg[p+1]||p>=w&&fg[p-w]||p<N-w&&fg[p+w]){rim++;if(hard(p))on++}if(x&&!fg[p-1]&&!seen[p-1]){seen[p-1]=1;q[b++]=p-1}if(x<w-1&&!fg[p+1]&&!seen[p+1]){seen[p+1]=1;q[b++]=p+1}if(p>=w&&!fg[p-w]&&!seen[p-w]){seen[p-w]=1;q[b++]=p-w}if(p<N-w&&!fg[p+w]&&!seen[p+w]){seen[p+w]=1;q[b++]=p+w}}
+  if(m<b*.3||b<N*.02&&on<rim*.4)for(let k=0;k<b;k++)f[q[k]]=fg[q[k]]=1}}
  for(let i=0;i<N;i++)if(!fg[i])V[i]=Y[i]=255;
  const inner=dist(f,w,h),big=new Uint8Array(N);for(let i=0;i<N;i++)big[i]=inner[i]>3.1*s?1:0;const body=grow(big,w,h,3.9*s); // body: not just a thin line
  // on dark paper the soft rim of everything is dark too: it takes the lightness from just inside
@@ -148,30 +223,45 @@ function page(px,w,h,o){
   for(const i of ring){let a=0,b=0,m=0;for(const q of[i-1,i+1,i-w,i+w,i-w-1,i-w+1,i+w-1,i+w+1])if(inner[q]>inner[i]){a+=V[q];b+=Y[q];m++}if(m){V[i]=a/m;Y[i]=b/m}}}
  // 2. the stamps: 1 + the number of the step; 0 = paper. Bits that stick out between others go to their neighbour
  const reg=new Uint16Array(N);for(let i=0;i<N;i++)if(f[i])reg[i]=1+(o.own?o.own[i]:0);tidy(reg,w,h,()=>240*s*s,0);
- const wide=blur(Float32Array.from(V),w,h,R(5)),info=new Map(),P32=new Uint32Array(px.buffer,px.byteOffset,N);
+ const wide=blur(Float32Array.from(V),w,h,R(5)),info=new Map();
  // what each one is: its box, its size, how much of it has the grain of a photo, and whether it is all one color
  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,k=reg[i];if(!k)continue;let t=info.get(k);if(!t)info.set(k,t={k,x0:x,x1:x,y0:y,y1:y,a:0,g:0,c:0,m:[0,0,0],d:0,e:0,v:0});
   if(x<t.x0)t.x0=x;if(x>t.x1)t.x1=x;if(y>t.y1)t.y1=y;t.a++;t.m[0]+=px[i*4];t.m[1]+=px[i*4+1];t.m[2]+=px[i*4+2];
   if(inner[i]>3*s){const d=Math.abs(Y[i]*4-Y[i-1]-Y[i+1]-Y[i-w]-Y[i+w])/4;if(d<12){t.c++;if(P32[i]===P32[i+1]&&P32[i]===P32[i+w])t.e++;if(V[i]>48&&V[i]<244){t.v++;if(d>1.2)t.g++}}}}
  // a photo hardly ever has two equal pixels side by side, and it has grain: a lot when it was made smaller, less when it is big (measured on all stamps)
  const usual=o.size&&o.size.length>4?o.size.slice().sort((a,b)=>a-b)[o.size.length>>1]:520*s; // for stamps older than the history
- for(const t of info.values()){t.m=t.m.map(v=>v/t.a);t.z=o.size&&o.size[t.k-2]<Math.max(w,h)*.98?o.size[t.k-2]:Math.min(usual,Math.max(t.x1-t.x0,t.y1-t.y0));t.photo=t.c>60*s*s&&t.e<t.c*.21&&t.g>t.v*Math.min(.33,Math.max(.09,.33-(t.z-130)*.0008))}
+ for(const t of info.values()){t.m=t.m.map(v=>v/t.a);t.z=o.size&&o.size[t.k-2]<Math.max(w,h)*.98?o.size[t.k-2]:Math.min(usual,Math.max(t.x1-t.x0,t.y1-t.y0));t.shade=t.c>60*s*s&&t.e<t.c*.21;t.photo=t.shade&&t.g>t.v*Math.min(.33,Math.max(.09,.33-(t.z-130)*.0008))}
  for(let i=0;i<N;i++){const t=reg[i]&&info.get(reg[i]);if(t&&Math.abs(px[i*4]-t.m[0])+Math.abs(px[i*4+1]-t.m[1])+Math.abs(px[i*4+2]-t.m[2])<40)t.d++}
  for(const t of info.values())t.flat=t.d>t.a*.85;
+ /* Glowing things (stars, nebulae, planets with air) blend into what is behind them, so who drew a pixel does not say where they end. The real edges do.
+    soft: most of its border is no edge at all. hard(i): is there an edge right here? */
+ for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){const i=y*w+x,a=reg[i];for(const q of[i+1,i+w]){const b=reg[q];if(a===b)continue;const v=hard(i);for(const k of[a,b]){const t=k&&info.get(k);if(t){t.rim=(t.rim||0)+1;if(!v){t.off=(t.off||0)+1;const u=(k===a?i:q)*4,c=((y%n)*n+x%n)*4;if(px[u]>bg[c]-5&&px[u+1]>bg[c+1]-5&&px[u+2]>bg[c+2]-5)t.up=(t.up||0)+1}}}}}
+ // space: glowing and round things. New drawings know which stamps these are (o.kind: 1 = this, 2 = a galaxy or nebula: glows but has a shape of its own, 0 = another stamp, 3 = no stamp); in older ones it shows: a photo, and a good part of its border is no edge (on dark paper that is true for black fur as well, but light only adds: a glow is never darker than the paper), or it fills a circle
+ for(const t of info.values()){const k=o.kind&&t.k>1?o.kind[t.k-2]:undefined;t.space=k===1||k===undefined&&!t.flat&&(t.shade&&t.off>t.rim*.12&&(!dusk||t.up>t.off*.8)||sky.lost>0&&t.e<t.c*.21&&t.g>t.v*.13&&(t.g<t.v*.6||t.k===1));t.sure=k!==undefined}
+ const spot=(c,q,u)=>{const x=Math.round((c.x+Math.cos(q)*c.r*u)*z),y=Math.round((c.y+Math.sin(q)*c.r*u)*z);return x>=0&&y>=0&&x<w&&y<h?info.get(reg[y*w+x]):undefined};
+ const most=c=>{const m=new Map();let n=0;for(const u of[.45,.75,.93])for(let q=0;q<6.28;q+=.2){const t=spot(c,q,u);if(t){n++;m.set(t,(m.get(t)||0)+1)}}let b=null,v=0;for(const[t,k]of m)if(k>v){v=k;b=t}return[b,v/(n||1),m,n]};
+ for(const c of balls){const[t,v]=most(c),A=Math.PI*(c.r*z)**2;if(t&&t.k>1&&!t.sure&&!t.flat&&(sky.lost||t.photo&&(dusk||t.off>t.rim*.02))&&v>.6&&t.a>A*.4&&t.a<A*2.2)t.space=true}
+ balls=balls.filter(c=>{const[,,m,n]=most(c);let k=0;for(const[t,q]of m)if(t.space||t.k===1&&t.photo)k+=q;return k>n*.6});
+ const near=new Uint8Array(ew*eh);for(const c of balls)for(const[a,b]of c.arcs)for(let t=a;t<=b;t+=.7/c.r){const x=Math.round(c.x+Math.cos(t)*c.r),y=Math.round(c.y+Math.sin(t)*c.r);if(x>=0&&y>=0&&x<ew&&y<eh)near[y*ew+x]=1}
+ const nearBall=grow(near,ew,eh,Math.max(2,5*s/z)),atBall=i=>nearBall[cell(i)];
+ const aura=new Uint8Array(ew*eh);for(const c of balls){const Q=c.r*1.5;for(let y=Math.max(0,c.y-Q|0);y<Math.min(eh,c.y+Q);y++)for(let x=Math.max(0,c.x-Q|0);x<Math.min(ew,c.x+Q);x++)if((x-c.x)**2+(y-c.y)**2<Q*Q)aura[y*ew+x]=1}
+ // is this spot a part of something glowing or round? Everything without a history is one thing, so there only what is round and its glow counts
+ const sp=i=>{const t=info.get(reg[i]);return!!t&&(t.space||t.k===1&&t.photo&&aura[cell(i)]===1)};
  // 3. faces on photos were drawn: their dark blue ink and their pure white are easy to tell from fur
  const drawn=new Uint8Array(N),white=new Uint8Array(N),dk=i=>Math.abs(px[i*4]-27)+Math.abs(px[i*4+1]-31)+Math.abs(px[i*4+2]-59);
- for(let i=0;i<N;i++)if(reg[i]&&info.get(reg[i]).photo){if(dk(i)<16)drawn[i]=1;else if(px[i*4]>251&&px[i*4+1]>251&&px[i*4+2]>251)white[i]=1}
+ for(let i=0;i<N;i++)if(reg[i]&&(info.get(reg[i]).photo||sp(i))){if(dk(i)<16){if(!sky.off[i])drawn[i]=1}else if(px[i*4]>251&&px[i*4+1]>251&&px[i*4+2]>251)white[i]=1}
  sweep(drawn,w,h,Math.round(9*s*s),1);sweep(white,w,h,Math.round(14*s*s),1);
- const nearDrawn=grow(drawn,w,h,1.6*s),face=grow(drawn,w,h,4*s);for(let i=0;i<N;i++)if(white[i])face[i]=1;
+ const inFace=Uint8Array.from(drawn);sweep(inFace,w,h,Math.round(1500*s*s),0);const nearDrawn=grow(drawn,w,h,1.6*s),rimD=grow(drawn,w,h,1.1),face=grow(drawn,w,h,4*s);for(let i=0;i<N;i++)if(white[i])face[i]=1;
  // 4. ink. Drawn things: their dark lines and areas, black or white and nothing between. Photos: the pen, and the face as it is
  const grey=new Uint8Array(N).fill(255),ink=new Uint8Array(N),curves=[],put=(i,b)=>{if(b>.4)ink[i]=1;grey[i]=255-b*232};
- for(let i=0;i<N;i++){if(!reg[i])continue;let b=0;if(info.get(reg[i]).photo){if(face[i]&&!white[i])b=clamp(1.25-dk(i)/130)}
+ for(let i=0;i<N;i++){if(!reg[i])continue;let b=0;const t=info.get(reg[i]);if(sp(i)){if(eyes[i]||inFace[i])b=clamp((92-V[i])/26*5-2);else if(ring[i]&&V[i]<130)b=1;else if(rimD[i]&&!white[i])b=clamp(1.25-dk(i)/130);else if(sky.bulk[i]&&!sky.mute[i])b=1}
+  else if(t.photo){if(face[i]&&!white[i])b=clamp(1.25-dk(i)/130)}
   else{const k=1-(V[i]+6)/(wide[i]+6),p=clamp((k-.16)/.3)*clamp((200-V[i])/70);b=clamp((Math.max(clamp((92-V[i])/26),p*p*(3-2*p))-.5)*5+.5);
    if(!body[i]){const q=((i/w|0)%n*n+i%w%n)*4;b=Math.max(b,clamp((Math.abs(px[i*4]-bg[q])+Math.abs(px[i*4+1]-bg[q+1])+Math.abs(px[i*4+2]-bg[q+2]))/200))}} // a thin line of any color is a line
   put(i,b)}
- for(const t of info.values())if(t.photo){if(t.a>t.z*t.z*.03)pen(px,w,t,i=>reg[i]===t.k&&!face[i],Math.max(.8*s,t.z/215),1.7*s,put).forEach(L=>curves.push(L))}
+ for(const t of info.values())if(t.photo&&!t.space){if(t.a>t.z*t.z*.03)pen(px,w,t,t.k>1?i=>reg[i]===t.k&&!face[i]:i=>reg[i]===1&&!face[i]&&!sp(i),Math.max(.8*s,t.z/215),1.7*s,put).forEach(L=>curves.push(L))}
  // white lines on a dark animal (its brows, its mouth) are black where the page is white
- {const wd=dist(white,w,h),seen=new Uint8Array(N),st=[];for(let i=0;i<N;i++){if(!white[i]||seen[i])continue;const L=[];let m=0,dn=0,so=0;st.push(i);seen[i]=1;while(st.length){const p=st.pop();L.push(p);if(wd[p]>m)m=wd[p];for(const q of[p-1,p+1,p-w,p+w]){if(q<0||q>=N)continue;if(white[q]){if(!seen[q]){seen[q]=1;st.push(q)}}else{if(drawn[q]||nearDrawn[q])dn++;if(ink[q]&&!nearDrawn[q])so++}}}
+ {const wd=dist(white,w,h),seen=new Uint8Array(N),st=[];for(let i=0;i<N;i++){if(!white[i]||seen[i]||ring[i]&&sp(i))continue;const L=[];let m=0,dn=0,so=0;st.push(i);seen[i]=1;while(st.length){const p=st.pop();L.push(p);if(wd[p]>m)m=wd[p];for(const q of[p-1,p+1,p-w,p+w]){if(q<0||q>=N)continue;if(white[q]){if(!seen[q]){seen[q]=1;st.push(q)}}else{if(drawn[q]||nearDrawn[q])dn++;if(ink[q]&&!nearDrawn[q])so++}}}
   if(!dn&&m<4*s&&so<L.length*.2&&L.length>30*s*s)for(const p of L){grey[p]=23;ink[p]=1}}}
  // 5. lines between two colors of a drawn stamp that have no line yet
  const line=new Uint8Array(N),nearInk=grow(ink,w,h,2.6*s);
@@ -179,15 +269,24 @@ function page(px,w,h,o){
  const G=new Float32Array(N),A=new Uint8Array(N),E=new Uint8Array(N),st=[],OFF=[1,w+1,w,w-1];
  for(let c=0;c<3;c++){const a=new Float32Array(N);for(let i=0;i<N;i++)a[i]=f[i]?px[i*4+c]:255;const q=calm(a,w,h,R(3),700);
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,X=q[i+1]-q[i-1],Z=q[i+w]-q[i-w],m=X*X+Z*Z;if(m>G[i]){G[i]=m;const t=Math.abs(Z)/(Math.abs(X)+1e-6);A[i]=t<.414?0:t>2.414?2:X*Z>0?1:3}}}
- for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,g=Math.sqrt(G[i])*s;if(g<10||!reg[i]||info.get(reg[i])&&info.get(reg[i]).photo||inner[i]<2.6*s||nearInk[i])continue;const q=OFF[A[i]];if(G[i]>=G[i-q]&&G[i]>G[i+q]){E[i]=1;if(g>=30){E[i]=2;st.push(i)}}}
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,g=Math.sqrt(G[i])*s;if(g<10||!reg[i]||nearInk[i])continue;if(sp(i)){if(face[i]||!hard(i)||atBall(i))continue}else if(inner[i]<2.6*s||info.get(reg[i])&&info.get(reg[i]).photo)continue;const q=OFF[A[i]];if(G[i]>=G[i-q]&&G[i]>G[i+q]){E[i]=1;if(g>=30){E[i]=2;st.push(i)}}}
  while(st.length){const i=st.pop();for(const q of[1,-1,w,-w,w+1,w-1,-w+1,-w-1])if(E[i+q]===1){E[i+q]=2;st.push(i+q)}}
- for(let i=0;i<N;i++)E[i]=E[i]===2?1:0;sweep(E,w,h,Math.round(20*s),1);{const g=grow(E,w,h,1);for(let i=0;i<N;i++)if(g[i])line[i]=1}
+ for(let i=0;i<N;i++)E[i]=E[i]===2?1:0;{const d=blur(Float32Array.from(E),w,h,R(8));for(let i=0;i<N;i++)if(E[i]&&d[i]>.15&&sp(i))E[i]=0}sweep(E,w,h,Math.round(20*s),1);{const g=grow(E,w,h,1);for(let i=0;i<N;i++)if(g[i])line[i]=1}
  // 6. outlines: around everything, and between two stamps wherever they meet. Strokes of one color do not cut each other up
  const edge=new Uint8Array(N),close=grow(ink,w,h,1.5*s);
- for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){const i=y*w+x;for(const q of[i+1,i+w]){const a=reg[i],b=reg[q];if(a===b||!a||!b)continue;const S=info.get(a),U=info.get(b);if(!S||!U)continue;if((S.flat||U.flat)&&(close[i]||(S.flat&&U.flat&&Math.abs(S.m[0]-U.m[0])+Math.abs(S.m[1]-U.m[1])+Math.abs(S.m[2]-U.m[2])<30)))continue;edge[i]=1}}
- for(let i=0;i<N;i++)if(f[i]&&inner[i]<=1.7*s&&body[i]&&(night||!close[i]))edge[i]=1;
+ for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){const i=y*w+x;for(const q of[i+1,i+w]){const a=reg[i],b=reg[q];if(a===b||!a||!b)continue;const S=info.get(a),U=info.get(b);if(!S||!U||(S.space||U.space)&&(!(S.space&&U.space?hg2[cell(i)]:hard(i))||atBall(i)))continue;if((S.flat||U.flat)&&(close[i]||(S.flat&&U.flat&&Math.abs(S.m[0]-U.m[0])+Math.abs(S.m[1]-U.m[1])+Math.abs(S.m[2]-U.m[2])<30)))continue;edge[i]=1}}
+ for(let i=0;i<N;i++)if(f[i]&&inner[i]<=1.7*s&&body[i]&&(night||!close[i])&&(!sp(i)||hg2[cell(i)]&&!atBall(i)))edge[i]=1;
+ for(let i=0;i<N;i++)if((ring[i]||inFace[i]||around[i])&&sp(i))edge[i]=line[i]=0;
  sweep(edge,w,h,Math.round(12*s*s),1);{const g=grow(edge,w,h,2.2*s);for(let i=0;i<N;i++)if(g[i])line[i]=0}sweep(line,w,h,Math.round(16*s),1);
- const none=new Uint8Array(N);return{grey,edges:strokes(edge,none,w,h,s,none),lines:strokes(line,none,w,h,s,none).concat(curves),fills:[],stars:o.stars&&o.stars.length?freeStars(f,w,h,o,s):[]}}
+ // the edges that nothing has drawn yet: rings, bands, spots. Where they crowd together it is only texture
+ const none=new Uint8Array(N),E2=ed.E;let rest=[];if(!plain){const crowd=blur(Float32Array.from(E2),ew,eh,Math.max(2,Math.round(7*s/z))),taken=new Uint8Array(ew*eh);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(edge[i]||line[i]||ink[i]||face[i]||around[i]||!sp(i))taken[Math.min(eh-1,y/z|0)*ew+Math.min(ew-1,x/z|0)]=1}
+ const tk=grow(taken,ew,eh,2.5*s/z);for(let i=0;i<E2.length;i++)if(E2[i]&&(tk[i]||nearBall[i]||crowd[i]>.17))E2[i]=0;sweep(E2,ew,eh,Math.round(34*s/z),1);
+ const e0=new Uint8Array(ew*eh);rest=strokes(E2,e0,ew,eh,s/z,e0).map(P=>P.map(v=>v*z))}
+ const arcs=[];for(const c of balls)for(const[a,b]of c.arcs){const P=[],n=Math.max(8,Math.ceil((b-a)*c.r*z/4));for(let k=0;k<=n;k++){const t=a+(b-a)*k/n;P.push((c.x+.5+Math.cos(t)*c.r)*z,(c.y+.5+Math.sin(t)*c.r)*z)}arcs.push(P)}
+ const clear=(L,ball)=>{const out=[];for(const P of L){let a=0;for(let k=0;k<=P.length;k+=2){const i=k<P.length?Math.min(h-1,Math.max(0,P[k+1]|0))*w+Math.min(w-1,Math.max(0,P[k]|0)):-1;if(i<0||(ring[i]||inFace[i])&&sp(i)||ball&&reg[i]&&!sp(i)){if(k-a>=6)out.push(a||k<P.length?P.slice(a,k):P);a=k+2}}}return out};
+ const inside=clear(strokes(line,none,w,h,s,none)),long=P=>P.length>260*s&&sp(Math.min(h-1,P[P.length>>1|1]|0)*w+Math.min(w-1,P[(P.length>>1|1)-1]|0));
+ return{grey,edges:strokes(edge,none,w,h,s,none).concat(clear(arcs,true),inside.filter(long)),lines:inside.filter(P=>!long(P)).concat(curves,clear(rest)),fills:[],stars:o.stars&&o.stars.length?freeStars(f,w,h,o,s):[]}}
 // smooth, but with its edges (a guided filter)
 function calm(I,w,h,r,eps){const N=w*h,m=blur(Float32Array.from(I),w,h,r),q=new Float32Array(N);for(let i=0;i<N;i++)q[i]=I[i]*I[i];blur(q,w,h,r);const b=new Float32Array(N);
  for(let i=0;i<N;i++){const v=Math.max(0,q[i]-m[i]*m[i]),a=v/(v+eps);q[i]=a;b[i]=m[i]*(1-a)}blur(q,w,h,r);blur(b,w,h,r);for(let i=0;i<N;i++)b[i]+=q[i]*I[i];return b}

@@ -744,7 +744,8 @@ function begin(){box=null}
 function grow(x,y,r){const a=x-r,b=y-r,c=x+r,d=y+r;if(!box)box=[a,b,c,d];else{if(a<box[0])box[0]=a;if(b<box[1])box[1]=b;if(c>box[2])box[2]=c;if(d>box[3])box[3]=d}}
 function growAll(){FLY.clear();box=[0,0,paper.width,paper.height]}
 /* o.full: a full-canvas ImageData that already holds the result (fill, black hole), so the paper isn't read back.
-   o.gb / o.ga: the background before / after, for steps that change it (new picture, open). */
+   o.gb / o.ga: the background before / after, for steps that change it (new picture, open).
+   Each step also remembers in st which stamp it put down and in which style ('' = none): the coloring page wants to know. */
 function commit(o){
  o=o||{};const b=box,nob=NOB;box=null;NOB=null;if(!b)return;rev++;animStop();
  const x=Math.max(0,Math.floor(b[0])),y=Math.max(0,Math.floor(b[1])),w=Math.min(paper.width,Math.ceil(b[2]))-x,h=Math.min(paper.height,Math.ceil(b[3]))-y;
@@ -757,7 +758,7 @@ function commit(o){
   else{bctx.drawImage(paper,x,y,w,h,x,y,w,h);ai=bctx.getImageData(x,y,w,h)}}
  catch(e){syncBase();return}
  dropFrom(pos);
- const en={id:++seq,x,y,w,h,b:{raw:bi},a:{raw:ai}};if(o.gb!==undefined){en.gb=o.gb;en.ga=o.ga}
+ const en={id:++seq,x,y,w,h,b:{raw:bi},a:{raw:ai},st:nob&&nob.rec?nob.rec.q.id+' '+nob.rec.q.style:''};if(o.gb!==undefined){en.gb=o.gb;en.ga=o.ga}
  objCommit(en,o,nob,bi,ai);
  rawBytes+=bi.data.length*2;
  hist.push(en);pos=hist.length;dirty=true;soon();btns();encode(en);
@@ -773,7 +774,7 @@ function encode(en){chain=chain.then(async()=>{
  // only a safety net for phone storage: the very oldest steps go once history passes ~200 MB
  let n=0,t=diskBytes;while(t>DISK_MAX&&n<pos-HOT)t-=size(hist[n++]);
  if(n){dropFrom(0,n);pos-=n;btns()}
- const row={id:en.id,x:en.x,y:en.y,w:en.w,h:en.h,b:en.b.blob,a:en.a.blob};if(en.gb!==undefined){row.gb=en.gb;row.ga=en.ga}
+ const row={id:en.id,x:en.x,y:en.y,w:en.w,h:en.h,b:en.b.blob,a:en.a.blob,st:en.st};if(en.gb!==undefined){row.gb=en.gb;row.ga=en.ga}
  idb('hist','readwrite',st=>st.put(row)).catch(()=>{});
  trim();
 })}
@@ -809,7 +810,7 @@ async function restoreHist(){
  const by=new Map(rows.map(r=>[r.id,r]));
  // keep only the unbroken run of steps around the saved spot
  let lo=st.pos,hi=st.pos;while(lo>0&&by.has(st.ids[lo-1]))lo--;while(hi<st.ids.length&&by.has(st.ids[hi]))hi++;
- hist=st.ids.slice(lo,hi).map(id=>{const r=by.get(id),e={id,x:r.x,y:r.y,w:r.w,h:r.h,b:{blob:r.b},a:{blob:r.a}};if(r.gb!==undefined){e.gb=r.gb;e.ga=r.ga}return e});pos=st.pos-lo;
+ hist=st.ids.slice(lo,hi).map(id=>{const r=by.get(id),e={id,x:r.x,y:r.y,w:r.w,h:r.h,b:{blob:r.b},a:{blob:r.a},st:r.st};if(r.gb!==undefined){e.gb=r.gb;e.ga=r.ga}return e});pos=st.pos-lo;
  diskBytes=hist.reduce((t,e)=>t+size(e),0);
  const keep=new Set(hist.map(e=>e.id)),stale=rows.filter(r=>!keep.has(r.id)).map(r=>r.id);
  if(stale.length)idb('hist','readwrite',s=>{for(const id of stale)s.delete(id)}).catch(()=>{});
@@ -1667,9 +1668,11 @@ async function whoDrew(px,w,h){
   if(!d){const b=await createImageBitmap(e.b.blob);if(c.width<e.w)c.width=e.w;if(c.height<e.h)c.height=e.h;x.clearRect(0,0,e.w,e.h);x.drawImage(b,0,0);b.close&&b.close();d=x.getImageData(0,0,e.w,e.h)}
   O.add(i+1,e.x,e.y,e.w,e.h,d.data)}}catch(e){}
  if(STOP())throw pgStop;return O.done()}
+// what a step has painted, for the coloring page: 0 a stamp, 1 something round and glowing in space, 2 a galaxy or nebula, 3 no stamp, undefined = from before steps knew it
+const GLOW={planets:1,moons:1,stars:1,comets:1,galaxies:2,nebulae:2},kindOf=e=>{if(!e.st)return e.st===''?3:undefined;const[id,style]=e.st.split(' ');return style==='real'&&ST[id]&&GLOW[ST[id].cat]||0};
 async function pgMake(){
  if(pgFresh())return PG;const w=base.width,h=base.height,at=rev;
- const px=bctx.getImageData(0,0,w,h).data,im=await SD_COLORING.make(px,w,h,{bg:bgPx,n:bgN,stars:bgT.stars||[],s:DPR,own:await whoDrew(px,w,h),size:hist.slice(0,pos).map(e=>Math.max(e.w,e.h))});
+ const px=bctx.getImageData(0,0,w,h).data,im=await SD_COLORING.make(px,w,h,{bg:bgPx,n:bgN,stars:bgT.stars||[],s:DPR,own:await whoDrew(px,w,h),size:hist.slice(0,pos).map(e=>Math.max(e.w,e.h)),kind:hist.slice(0,pos).map(kindOf)});
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').putImageData(im,0,0);
  return PG={rev:at,cv,sheet:im.sheet,blob:await new Promise(r=>cv.toBlob(r,'image/png'))}}
 function saveUI(){
