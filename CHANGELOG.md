@@ -3,6 +3,30 @@
 What changed in each version, newest first. Categories: Added, Changed, Fixed, Removed, Security, Internal (nothing you notice in the app).
 Notes for 1.13 and the first versions are on the [releases page](https://github.com/Erik-Ellertson/space-draw/releases).
 
+## [1.15] - 2026-12-30
+
+### Added
+- Move picks several stamps at once: pull a box around them, or draw a loop with Lasso. A tap adds a stamp to the loop or takes it away again.
+- Picked stamps can be resized, stretched, leaned and turned together, with handles or with two fingers. Undo takes it all back in one step.
+- Fill has a second way, Tint: another color for a whole stamp, stroke or filled area. Light, shade, outlines and faces stay.
+- Realistic planets and moons turn slowly.
+- Realistic stars flicker, get spots and throw flares.
+- Two switches in Settings for turning planets and living stars. They start switched off on Low graphics and when the device asks for less motion.
+
+### Changed
+- Coloring page: a night sky made with Fill stays white instead of becoming one big black area.
+- Coloring page: stars, planets and moons get clean outlines, also where they overlap, and their busy texture is left out.
+- The Size slider, which did nothing for Fill, is no longer shown there.
+
+### Fixed
+- Coloring page: eyes and teeth keep their shape on any background, and no line crosses a face.
+- Coloring page: the dark sea of a blue planet no longer turns into black scribbles.
+
+### Internal
+- Every undo step remembers which stamp it put down, so the coloring page does not have to guess.
+- New files `select.js`, `tint.js` and `alive.js`.
+- New checks `nightsky`, `ovals`, `several`, `tint` and `alive`.
+
 ## [1.14] - 2026-12-29
 
 ### Added
@@ -23,4 +47,5 @@ Notes for 1.13 and the first versions are on the [releases page](https://github.
 ### Internal
 - New check `many`: a full-size Sun and 60 stamps stay movable, also after a restart and after an update from 1.13.
 
+[1.15]: https://github.com/Erik-Ellertson/space-draw/compare/v1.14...v1.15
 [1.14]: https://github.com/Erik-Ellertson/space-draw/compare/v1.13...v1.14
