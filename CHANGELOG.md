@@ -3,6 +3,25 @@
 What changed in each version, newest first. Categories: Added, Changed, Fixed, Removed, Security, Internal (nothing you notice in the app).
 Notes for 1.13 and the first versions are on the [releases page](https://github.com/Erik-Ellertson/space-draw/releases).
 
+## [1.16] - 2026-12-31
+
+### Added
+- Settings shows the version, under About at the bottom.
+
+### Changed
+- Turning planets and living stars start right after the stamp lands, slowly at first, instead of standing still for two seconds and then jumping in.
+- They move twice as smoothly, and big ones stay sharp on High graphics.
+- A planet with a star's glow or a gas cloud across it keeps still. Lines and solid stamps on a planet still let it turn.
+
+### Fixed
+- Planets behind a glow or a gas cloud looked torn, half turning and half standing still.
+- Living stars left thin threads and a jagged bright edge where their painted eruption had been.
+- Planets stopped turning for good after looking through other stamps, for example the moons.
+- A planet that was drawn on came back turned to another side.
+
+### Internal
+- The check `files` compares the version in the app, the Android build and this file. The check `alive` covers the glow, the quick start and the planet that stopped.
+
 ## [1.15] - 2026-12-30
 
 ### Added
